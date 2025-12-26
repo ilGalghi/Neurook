@@ -26,5 +26,11 @@
     "black": "Nero",
     "gameDrawn": "Partita patta",
     "analyze": "Analizza",
-    "analyzing": "Analisi in corso..."
+    "analyzing": "Analisi in corso...",
+    "settings": "Impostazioni",
+    "generalSettings": "Impostazioni Generali",
+    "appearance": "Aspetto",
+    "home": "Home",
+    "light": "Chiaro",
+    "dark": "Scuro"
 }

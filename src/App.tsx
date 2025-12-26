@@ -1,13 +1,15 @@
 import { Chessboard } from '@/components/Chess/Chessboard'
 import { ChatInterface } from '@/components/AI/ChatInterface'
+import { SettingsPage } from '@/components/Settings/SettingsPage'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Globe, Moon, Sun } from 'lucide-react'
+import { Settings, Gamepad2 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 
 function App() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [view, setView] = useState<'chess' | 'settings'>('chess');
 
   // Shared game state for AI context
   const [currentFen, setCurrentFen] = useState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
@@ -36,10 +38,6 @@ function App() {
     }
   }, [theme]);
 
-  const toggleLang = () => {
-    i18n.changeLanguage(i18n.language === 'en' ? 'it' : 'en');
-  };
-
   const toggleTheme = () => {
     setTheme(t => t === 'dark' ? 'light' : 'dark');
   };
@@ -48,46 +46,63 @@ function App() {
     <div className="h-screen w-screen bg-background flex text-foreground overflow-auto font-sans min-h-screen">
       {/* Sidebar */}
       <div className="w-16 bg-muted border-r flex flex-col items-center py-4 gap-4">
-        <div className="font-bold text-xl text-primary">CN</div>
+        <div className="font-bold text-xl text-primary mb-4">CN</div>
 
-        <div className="mt-auto flex flex-col gap-4">
-          <Button variant="ghost" size="icon" onClick={toggleTheme}>
-            {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+        <div className="flex flex-col gap-2 w-full px-2">
+          <Button
+            variant={view === 'chess' ? "secondary" : "ghost"}
+            size="icon"
+            onClick={() => setView('chess')}
+            title={t('home')}
+            className="w-full"
+          >
+            <Gamepad2 className="h-5 w-5" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={toggleLang}>
-            <Globe className="h-5 w-5" />
-            <span className="sr-only">{t('language')}</span>
+          <Button
+            variant={view === 'settings' ? "secondary" : "ghost"}
+            size="icon"
+            onClick={() => setView('settings')}
+            title={t('settings')}
+            className="w-full"
+          >
+            <Settings className="h-5 w-5" />
           </Button>
         </div>
       </div>
 
       {/* Main Content */}
       <main className="flex-1 flex gap-4 p-4 overflow-visible min-w-[800px]">
-        <div className="flex-1 flex justify-center items-center bg-card/50 rounded-lg border">
-          <Chessboard
-            onStateChange={(fen, evaluation) => {
-              setCurrentFen(fen);
-              setCurrentEval(evaluation);
-            }}
-            onHistoryChange={(history) => {
-              setMoveHistory(history);
-            }}
-          />
-        </div>
+        {view === 'chess' ? (
+          <>
+            <div className="flex-1 flex justify-center items-center bg-card/50 rounded-lg border">
+              <Chessboard
+                onStateChange={(fen, evaluation) => {
+                  setCurrentFen(fen);
+                  setCurrentEval(evaluation);
+                }}
+                onHistoryChange={(history) => {
+                  setMoveHistory(history);
+                }}
+              />
+            </div>
 
-        <div className="w-96 flex flex-col gap-4">
-          <div className="h-1/3 flex flex-col bg-card border rounded overflow-hidden">
-            <div className="bg-muted p-2 border-b font-bold text-sm">
-              {t('history')}
+            <div className="w-96 flex flex-col gap-4">
+              <div className="h-1/3 flex flex-col bg-card border rounded overflow-hidden">
+                <div className="bg-muted p-2 border-b font-bold text-sm">
+                  {t('history')}
+                </div>
+                <div className="flex-1 p-2 text-sm font-mono overflow-auto text-muted-foreground whitespace-pre-wrap">
+                  {formatPGN(moveHistory)}
+                </div>
+              </div>
+              <div className="flex-1">
+                <ChatInterface fen={currentFen} evaluation={currentEval} />
+              </div>
             </div>
-            <div className="flex-1 p-2 text-sm font-mono overflow-auto text-muted-foreground whitespace-pre-wrap">
-              {formatPGN(moveHistory)}
-            </div>
-          </div>
-          <div className="flex-1">
-            <ChatInterface fen={currentFen} evaluation={currentEval} />
-          </div>
-        </div>
+          </>
+        ) : (
+          <SettingsPage theme={theme} toggleTheme={toggleTheme} />
+        )}
       </main>
     </div>
   )

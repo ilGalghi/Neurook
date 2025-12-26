@@ -26,5 +26,11 @@
     "black": "Black",
     "gameDrawn": "Game drawn",
     "analyze": "Analyze",
-    "analyzing": "Analyzing..."
+    "analyzing": "Analyzing...",
+    "settings": "Settings",
+    "generalSettings": "General Settings",
+    "appearance": "Appearance",
+    "home": "Home",
+    "light": "Light",
+    "dark": "Dark"
 }
