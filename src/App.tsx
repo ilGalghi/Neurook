@@ -1,9 +1,10 @@
 import { Chessboard } from '@/components/Chess/Chessboard'
 import { ChatInterface } from '@/components/AI/ChatInterface'
 import { SettingsPage } from '@/components/Settings/SettingsPage'
+import { HelpDialog } from '@/components/HelpDialog'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Settings, Gamepad2 } from 'lucide-react'
+import { Settings, Gamepad2, HelpCircle } from 'lucide-react'
 import { useState, useEffect } from 'react'
 
 function App() {
@@ -11,6 +12,7 @@ function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [view, setView] = useState<'chess' | 'settings'>('chess');
   const [showBestMove, setShowBestMove] = useState(true);
+  const [showHelp, setShowHelp] = useState(false);
 
   // Shared game state for AI context
   const [currentFen, setCurrentFen] = useState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
@@ -67,6 +69,15 @@ function App() {
             className="w-full"
           >
             <Settings className="h-5 w-5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setShowHelp(true)}
+            title={t('help')}
+            className="w-full"
+          >
+            <HelpCircle className="h-5 w-5" />
           </Button>
         </div>
       </div>
@@ -134,6 +145,9 @@ function App() {
           <Settings className="h-5 w-5" />
         </Button>
       </div>
+
+      {/* Help Dialog */}
+      <HelpDialog isOpen={showHelp} onClose={() => setShowHelp(false)} />
     </div>
   )
 }

@@ -40,5 +40,21 @@
     "game": "Gioco",
     "showBestMove": "Mostra Mossa Migliore",
     "showBestMoveDescription": "Mostra freccia e suggerimento della mossa migliore",
-    "about": "Informazioni"
+    "about": "Informazioni",
+    "help": "Aiuto",
+    "helpTitle": "Come usare Caissa Node",
+    "helpSubtitle": "Guida rapida alle funzionalità",
+    "helpPlayTitle": "Giocare a Scacchi",
+    "helpPlayDesc": "Trascina i pezzi per muoverli. Giochi con il Bianco contro Stockfish (Nero). Scegli la difficoltà dal menu in alto a sinistra prima di iniziare.",
+    "helpBestMoveTitle": "Mossa Migliore",
+    "helpBestMoveDesc": "Una freccia arancione mostra la mossa migliore calcolata dal motore. Puoi disattivarla nelle impostazioni.",
+    "helpAITitle": "Analisi AI",
+    "helpAIDesc": "Clicca 'Analizza Miglior Mossa' o 'Analizza Ultima Mossa' per ricevere una spiegazione dettagliata dal tutor AI.",
+    "helpChatTitle": "Chat con il Tutor",
+    "helpChatDesc": "Usa la chat per fare domande sugli scacchi. Il tutor AI conosce la posizione attuale e può darti consigli.",
+    "helpHistoryTitle": "Cronologia Mosse",
+    "helpHistoryDesc": "Il pannello cronologia mostra tutte le mosse della partita in notazione algebrica standard (PGN).",
+    "helpUndoTitle": "Annulla Mossa",
+    "helpUndoDesc": "Clicca il pulsante 'Indietro' per annullare la tua ultima mossa e quella del computer.",
+    "helpFooter": "Buona partita! ♟️"
 }

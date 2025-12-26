@@ -40,5 +40,21 @@
     "game": "Game",
     "showBestMove": "Show Best Move",
     "showBestMoveDescription": "Display arrow and best move suggestion",
-    "about": "About"
+    "about": "About",
+    "help": "Help",
+    "helpTitle": "How to use Caissa Node",
+    "helpSubtitle": "Quick guide to features",
+    "helpPlayTitle": "Playing Chess",
+    "helpPlayDesc": "Drag pieces to move them. You play as White against Stockfish (Black). Choose difficulty from the top-left menu before starting.",
+    "helpBestMoveTitle": "Best Move",
+    "helpBestMoveDesc": "An orange arrow shows the best move calculated by the engine. You can disable it in settings.",
+    "helpAITitle": "AI Analysis",
+    "helpAIDesc": "Click 'Analyze Best Move' or 'Analyze Last Move' to get a detailed explanation from the AI tutor.",
+    "helpChatTitle": "Chat with Tutor",
+    "helpChatDesc": "Use the chat to ask chess questions. The AI tutor knows the current position and can give you advice.",
+    "helpHistoryTitle": "Move History",
+    "helpHistoryDesc": "The history panel shows all moves in standard algebraic notation (PGN).",
+    "helpUndoTitle": "Undo Move",
+    "helpUndoDesc": "Click the 'Undo' button to take back your last move and the computer's response.",
+    "helpFooter": "Have a great game! ♟️"
 }
