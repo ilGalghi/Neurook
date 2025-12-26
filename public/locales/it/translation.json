@@ -1,0 +1,17 @@
+{
+    "appTitle": "Caissa Node",
+    "newGame": "Nuova Partita",
+    "evaluation": "Valutazione",
+    "mate": "Matto",
+    "depth": "Profondità",
+    "bestMove": "Miglior Mossa",
+    "skillLevel": "Livello Abilità",
+    "suggestMove": "Suggerisci Mossa",
+    "history": "Cronologia",
+    "aiTutor": "Tutor AI",
+    "askAi": "Chiedi al Tutor...",
+    "send": "Invia",
+    "noKey": "Manca API Key",
+    "language": "Lingua",
+    "theme": "Tema"
+}

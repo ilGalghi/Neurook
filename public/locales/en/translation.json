@@ -1,0 +1,17 @@
+{
+    "appTitle": "Caissa Node",
+    "newGame": "New Game",
+    "evaluation": "Evaluation",
+    "mate": "Mate",
+    "depth": "Depth",
+    "bestMove": "Best Move",
+    "skillLevel": "Skill Level",
+    "suggestMove": "Suggest Move",
+    "history": "History",
+    "aiTutor": "AI Tutor",
+    "askAi": "Ask Tutor...",
+    "send": "Send",
+    "noKey": "API Key Missing",
+    "language": "Language",
+    "theme": "Theme"
+}

@@ -1,0 +1,77 @@
+import { Chessboard } from '@/components/Chess/Chessboard'
+import { ChatInterface } from '@/components/AI/ChatInterface'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { Globe, Moon, Sun } from 'lucide-react'
+import { useState, useEffect } from 'react'
+
+function App() {
+  const { t, i18n } = useTranslation();
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+
+  // Shared game state for AI context
+  const [currentFen, setCurrentFen] = useState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+  const [currentEval, setCurrentEval] = useState<any>(null);
+
+  useEffect(() => {
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [theme]);
+
+  const toggleLang = () => {
+    i18n.changeLanguage(i18n.language === 'en' ? 'it' : 'en');
+  };
+
+  const toggleTheme = () => {
+    setTheme(t => t === 'dark' ? 'light' : 'dark');
+  };
+
+  return (
+    <div className="h-screen w-screen bg-background flex text-foreground overflow-hidden font-sans">
+      {/* Sidebar */}
+      <div className="w-16 bg-muted border-r flex flex-col items-center py-4 gap-4">
+        <div className="font-bold text-xl text-primary">CN</div>
+
+        <div className="mt-auto flex flex-col gap-4">
+          <Button variant="ghost" size="icon" onClick={toggleTheme}>
+            {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </Button>
+          <Button variant="ghost" size="icon" onClick={toggleLang}>
+            <Globe className="h-5 w-5" />
+            <span className="sr-only">{t('language')}</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <main className="flex-1 flex gap-4 p-4 overflow-hidden">
+        <div className="flex-1 flex justify-center items-center bg-card/50 rounded-lg border">
+          <Chessboard onStateChange={(fen, evaluation) => {
+            setCurrentFen(fen);
+            setCurrentEval(evaluation);
+          }} />
+        </div>
+
+        <div className="w-96 flex flex-col gap-4">
+          <div className="h-1/3 flex flex-col bg-card border rounded overflow-hidden">
+            <div className="bg-muted p-2 border-b font-bold text-sm">
+              {t('history')}
+            </div>
+            <div className="flex-1 p-2 text-sm font-mono overflow-auto text-muted-foreground whitespace-pre-wrap">
+              {/* Placeholder for PGN. Real implementation would update this via game state lifted up */}
+              1. e4 e5 2. Nf3 Nc6 ...
+            </div>
+          </div>
+          <div className="flex-1">
+            <ChatInterface fen={currentFen} evaluation={currentEval} />
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}
+
+export default App

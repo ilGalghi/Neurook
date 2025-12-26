@@ -1,0 +1,245 @@
+import { useState, useEffect, useRef } from 'react';
+import { Chess } from 'chess.js';
+import { Chessboard as ReactChessboardBase } from 'react-chessboard';
+const ReactChessboard = ReactChessboardBase as any;
+import { useStockfish } from '@/hooks/useStockfish';
+import { Button } from '@/components/ui/button';
+import { AnalysisPanel } from './AnalysisPanel';
+import { useTranslation } from 'react-i18next';
+import { RefreshCw } from 'lucide-react';
+import { geminiService } from '@/lib/ai/gemini';
+import type { EngineEvaluation } from '@/hooks/useStockfish';
+
+interface ChessboardProps {
+    onStateChange?: (fen: string, evaluation: EngineEvaluation | null) => void;
+}
+
+export const Chessboard = ({ onStateChange }: ChessboardProps) => {
+    const { t } = useTranslation();
+    const [game, setGame] = useState(new Chess());
+    const { isReady, evaluation, setPosition, go, setSkillLevel, sendCommand } = useStockfish();
+    const [fen, setFen] = useState(game.fen());
+    const [difficulty, setDifficulty] = useState(20);
+    const [optionSquares, setOptionSquares] = useState<Record<string, any>>({});
+    const lastEngineMoveRef = useRef<string | null>(null);
+
+    // Init Gemini if Env key is present
+    useEffect(() => {
+        const envKey = import.meta.env.VITE_GEMINI_API_KEY;
+        if (envKey) {
+            console.log("Chessboard: Initializing Gemini with Env Key");
+            geminiService.init(envKey);
+        }
+    }, []);
+
+    // Update engine when fen changes
+    useEffect(() => {
+        if (isReady) {
+            setPosition(fen);
+            go({ depth: 20 });
+        }
+    }, [fen, isReady, setPosition, go]);
+
+    // Notify parent of state changes
+    useEffect(() => {
+        onStateChange?.(fen, evaluation);
+    }, [fen, evaluation, onStateChange]);
+
+    // Handle Difficulty
+    useEffect(() => {
+        if (isReady) {
+            setSkillLevel(difficulty === 24 ? 20 : difficulty); // 24 is arbitrary internal value for MAX
+            if (difficulty === 24) {
+                sendCommand('setoption name UCI_LimitStrength value false');
+            } else {
+                // Approx ELO mapping
+                // Stockfish Skill 0~1350, 20~2850+? 
+                const elo = 800 + (difficulty / 20) * (2500 - 800); // basic scaling
+                sendCommand('setoption name UCI_LimitStrength value true');
+                sendCommand(`setoption name UCI_Elo value ${Math.floor(elo)}`);
+            }
+        }
+    }, [difficulty, isReady, setSkillLevel, sendCommand]);
+
+    // Engine plays automatically when it's black's turn
+    useEffect(() => {
+        // Only act if:
+        // 1. Engine is ready
+        // 2. It's black's turn (game.turn() === 'b')
+        // 3. We have a bestMove from the engine
+        // 4. This bestMove hasn't been played yet (avoid double moves)
+        if (isReady &&
+            game.turn() === 'b' &&
+            evaluation?.bestMove &&
+            evaluation.bestMove !== lastEngineMoveRef.current) {
+
+            const bestMove = evaluation.bestMove;
+            const from = bestMove.substring(0, 2);
+            const to = bestMove.substring(2, 4);
+
+            // Verify this is actually a move for a black piece
+            const pieceAtFrom = game.get(from as any);
+            if (!pieceAtFrom || pieceAtFrom.color !== 'b') {
+                console.log('Engine bestMove is not for black piece, waiting for new analysis...', bestMove);
+                return;
+            }
+
+            console.log('Engine playing:', bestMove);
+            window.ipcRenderer?.send('log', `Engine playing: ${bestMove}`);
+
+            lastEngineMoveRef.current = bestMove;
+            const promotion = bestMove.length > 4 ? bestMove[4] : undefined;
+
+            // Small delay to make the move visible
+            setTimeout(() => {
+                try {
+                    const gameCopy = new Chess(game.fen());
+                    const move = gameCopy.move({
+                        from,
+                        to,
+                        promotion
+                    });
+
+                    if (move) {
+                        console.log('Engine move executed:', move.san);
+                        setGame(gameCopy);
+                        setFen(gameCopy.fen());
+                    } else {
+                        console.error('Engine move failed:', bestMove);
+                    }
+                } catch (e) {
+                    console.error('Engine move error:', e);
+                }
+            }, 300);
+        }
+    }, [evaluation?.bestMove, game, isReady]);
+
+    const resetGame = () => {
+        const newGame = new Chess();
+        setGame(newGame);
+        setFen(newGame.fen());
+        setOptionSquares({});
+    };
+
+    // Simplified Difficulty Selector
+    const levels = [
+        { val: 0, label: "ELO 800" },
+        { val: 5, label: "ELO 1200" },
+        { val: 10, label: "ELO 1600" },
+        { val: 15, label: "ELO 2000" },
+        { val: 20, label: "ELO 2500" },
+        { val: 24, label: "MAX" },
+    ];
+
+    return (
+        <div className="flex gap-4 items-start h-full">
+            <div className="flex flex-col gap-4 items-center justify-center h-full">
+                <div className="flex justify-between w-full items-center">
+                    <select
+                        className="bg-background border rounded p-1 text-sm"
+                        value={difficulty}
+                        onChange={(e) => setDifficulty(Number(e.target.value))}
+                    >
+                        {levels.map(l => <option key={l.val} value={l.val}>{l.label}</option>)}
+                    </select>
+                    <div className="text-sm font-bold text-muted-foreground">{isReady ? "Engine Ready" : "Loading..."}</div>
+                </div>
+
+                <div className="w-[600px] h-[600px]">
+                    <ReactChessboard
+                        options={{
+                            position: fen,
+                            onPieceDrop: ({ sourceSquare, targetSquare }: { sourceSquare: string; targetSquare: string | null }) => {
+                                console.log('Drop:', sourceSquare, '->', targetSquare);
+                                window.ipcRenderer?.send('log', `Drop: ${sourceSquare} -> ${targetSquare}`);
+
+                                if (!targetSquare) {
+                                    console.log('Drop cancelled - no target square');
+                                    return false;
+                                }
+
+                                try {
+                                    const gameCopy = new Chess(game.fen());
+                                    const moves = gameCopy.moves({ verbose: true });
+                                    const isPromotion = moves.some((m: any) =>
+                                        m.from === sourceSquare && m.to === targetSquare && m.flags.includes('p')
+                                    );
+
+                                    const move = gameCopy.move({
+                                        from: sourceSquare,
+                                        to: targetSquare,
+                                        promotion: isPromotion ? 'q' : undefined,
+                                    });
+
+                                    console.log('Move Result:', move);
+                                    setOptionSquares({});
+
+                                    if (!move) {
+                                        console.warn("Invalid move attempted");
+                                        return false;
+                                    }
+
+                                    lastEngineMoveRef.current = null;
+                                    setGame(gameCopy);
+                                    setFen(gameCopy.fen());
+                                    return true;
+                                } catch (e) {
+                                    console.error('Move Error:', e);
+                                    setOptionSquares({});
+                                    return false;
+                                }
+                            },
+                            onPieceDrag: ({ piece, square }: { piece: any; square: string | null }) => {
+                                console.log('Drag Start:', square, piece);
+                                if (!square) return;
+
+                                const moves = game.moves({
+                                    square: square as any,
+                                    verbose: true
+                                });
+
+                                if (moves.length === 0) {
+                                    setOptionSquares({});
+                                    return;
+                                }
+
+                                const newSquares: Record<string, any> = {};
+                                moves.forEach((move: any) => {
+                                    newSquares[move.to] = {
+                                        background:
+                                            game.get(move.to as any) && game.get(move.to as any)?.color !== game.get(square as any)?.color
+                                                ? 'radial-gradient(circle, rgba(0,0,0,.1) 85%, transparent 85%)'
+                                                : 'radial-gradient(circle, rgba(0,0,0,.1) 25%, transparent 25%)',
+                                        borderRadius: '50%',
+                                    };
+                                });
+                                newSquares[square] = {
+                                    background: 'rgba(255, 255, 0, 0.4)',
+                                };
+                                setOptionSquares(newSquares);
+                            },
+                            squareStyles: optionSquares,
+                            darkSquareStyle: { backgroundColor: '#779954' },
+                            lightSquareStyle: { backgroundColor: '#e9edcc' },
+                            arrows: evaluation?.bestMove ? [{
+                                startSquare: evaluation.bestMove.substring(0, 2),
+                                endSquare: evaluation.bestMove.substring(2, 4),
+                                color: 'rgba(255, 170, 0, 0.8)'
+                            }] : [],
+                        }}
+                    />
+                </div>
+
+                <div className="flex gap-2 w-full">
+                    <Button onClick={resetGame} variant="outline" className="flex-1">
+                        <RefreshCw className="mr-2 h-4 w-4" /> {t('newGame')}
+                    </Button>
+                    <Button variant="secondary" className="flex-1" disabled={!evaluation?.bestMove}>
+                        {t('bestMove')}: {evaluation?.bestMove || '...'}
+                    </Button>
+                </div>
+            </div>
+            <AnalysisPanel evaluation={evaluation} />
+        </div>
+    );
+};
