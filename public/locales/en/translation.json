@@ -32,5 +32,7 @@
     "appearance": "Appearance",
     "home": "Home",
     "light": "Light",
-    "dark": "Dark"
+    "dark": "Dark",
+    "analyzeLastMove": "Analyze Last Move",
+    "analyzingLastMove": "Analyzing Move..."
 }

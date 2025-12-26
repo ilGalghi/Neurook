@@ -32,5 +32,7 @@
     "appearance": "Aspetto",
     "home": "Home",
     "light": "Chiaro",
-    "dark": "Scuro"
+    "dark": "Scuro",
+    "analyzeLastMove": "Analizza Ultima Mossa",
+    "analyzingLastMove": "Analisi mossa..."
 }

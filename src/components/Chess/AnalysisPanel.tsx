@@ -3,31 +3,51 @@ import type { EngineEvaluation } from '@/hooks/useStockfish';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { geminiService } from '@/lib/ai/gemini';
-import { Brain, Loader2 } from 'lucide-react';
+import { Brain, Loader2, ArrowLeft } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 
 interface AnalysisPanelProps {
     evaluation: EngineEvaluation | null;
     fen: string;
+    lastMove: string | null;
 }
 
-export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen }) => {
+export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, lastMove }) => {
     const { t, i18n } = useTranslation();
     const [analysis, setAnalysis] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [analyzingWhat, setAnalyzingWhat] = useState<'best' | 'last' | null>(null);
 
     useEffect(() => {
         setAnalysis(null);
+        setAnalyzingWhat(null);
     }, [evaluation?.bestMove, fen]);
 
-    const handleAnalyze = async () => {
+    const handleAnalyzeBest = async () => {
         if (!evaluation?.bestMove) return;
         setIsLoading(true);
+        setAnalyzingWhat('best');
         try {
             const result = await geminiService.analyzeBestMove(fen, evaluation.bestMove, evaluation, i18n.language);
             setAnalysis(result);
         } catch (error) {
             console.error("Analysis failed:", error);
+            setAnalyzingWhat(null);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleAnalyzeLast = async () => {
+        if (!lastMove) return;
+        setIsLoading(true);
+        setAnalyzingWhat('last');
+        try {
+            const result = await geminiService.analyzeUserMove(fen, lastMove, evaluation, i18n.language);
+            setAnalysis(result);
+        } catch (error) {
+            console.error("Analysis failed:", error);
+            setAnalyzingWhat(null);
         } finally {
             setIsLoading(false);
         }
@@ -51,32 +71,45 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen })
                     <span className="text-muted-foreground text-sm">{t('depth')}:</span>
                     <span className="font-mono">{evaluation?.depth || 0}</span>
                 </div>
-                <div className="flex flex-col gap-1">
-                    <span className="text-muted-foreground text-sm">{t('bestMove')}:</span>
-                    <span className="font-mono text-primary font-bold">{evaluation?.bestMove || '-'}</span>
+
+                <div className="flex flex-col gap-2 my-2">
+                    <div className="flex flex-col gap-1">
+                        <span className="text-muted-foreground text-sm">{t('bestMove')}:</span>
+                        <span className="font-mono text-primary font-bold">{evaluation?.bestMove || '-'}</span>
+                    </div>
 
                     {evaluation?.bestMove && (
-                        <div className="mt-2">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={handleAnalyze}
-                                disabled={isLoading}
-                                className="w-full"
-                            >
-                                {isLoading ? (
-                                    <>
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        {t('analyzing')}
-                                    </>
-                                ) : (
-                                    <>
-                                        <Brain className="mr-2 h-4 w-4" />
-                                        {t('analyze')}
-                                    </>
-                                )}
-                            </Button>
-                        </div>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleAnalyzeBest}
+                            disabled={isLoading}
+                            className="w-full"
+                        >
+                            {isLoading && analyzingWhat === 'best' ? (
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            ) : (
+                                <Brain className="mr-2 h-4 w-4" />
+                            )}
+                            {isLoading && analyzingWhat === 'best' ? t('analyzing') : t('analyze')}
+                        </Button>
+                    )}
+
+                    {lastMove && (
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={handleAnalyzeLast}
+                            disabled={isLoading}
+                            className="w-full"
+                        >
+                            {isLoading && analyzingWhat === 'last' ? (
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            ) : (
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                            )}
+                            {isLoading && analyzingWhat === 'last' ? t('analyzingLastMove') : t('analyzeLastMove')}
+                        </Button>
                     )}
                 </div>
 
@@ -86,7 +119,6 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen })
                     </div>
                 )}
             </div>
-
             <div className="flex-1 flex justify-center py-4">
                 <div className="h-full w-4 bg-muted rounded-full relative overflow-hidden border">
                     <div

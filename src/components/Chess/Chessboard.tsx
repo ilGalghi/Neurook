@@ -393,7 +393,11 @@ export const Chessboard = ({ onStateChange, onHistoryChange }: ChessboardProps) 
                     </Button>
                 </div>
             </div>
-            <AnalysisPanel evaluation={evaluation} fen={fen} />
+            <AnalysisPanel
+                evaluation={evaluation}
+                fen={fen}
+                lastMove={[...game.history({ verbose: true })].reverse().find(m => m.color === 'w')?.san || null}
+            />
         </div>
     );
 };

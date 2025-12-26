@@ -69,6 +69,37 @@ export class GeminiService {
         }
     }
 
+    async analyzeUserMove(fen: string, lastMove: string, evalData: any, language: string = 'en') {
+        if (!this.model) throw new Error("API Key not set");
+
+        const isItalian = language.startsWith('it');
+
+        const prompt = `
+        Act as a Chess Grandmaster Tutor.
+        Current Position FEN: ${fen}
+        The last move played was: ${lastMove}
+        Engine Evaluation: ${JSON.stringify(evalData)}
+        
+        Analyze this specific move (${lastMove}).
+        Was it a good move, a mistake, or a blunder?
+        Explain WHY in 2-3 sentences.
+        
+        IMPORTANT: Answer in ${isItalian ? 'ITALIAN' : 'ENGLISH'}.
+        Target audience: ${isItalian ? 'Italian' : 'English'} chess player.
+        Use clear and natural ${isItalian ? 'Italian' : 'English'} chess terminology.
+        Format your response using Markdown (bold for key terms or moves).
+        `;
+
+        try {
+            const result = await this.model.generateContent(prompt);
+            const response = await result.response;
+            return response.text();
+        } catch (e: any) {
+            console.error("Gemini API Error:", e);
+            throw e;
+        }
+    }
+
     async chat(message: string, context: { fen: string, evalData: any }) {
         if (!this.model) {
             console.error("GeminiService: API Key not set or model initialization failed.");
