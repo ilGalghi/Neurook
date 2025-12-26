@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { geminiService } from '@/lib/ai/gemini';
 import { Brain, Loader2 } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
 
 interface AnalysisPanelProps {
     evaluation: EngineEvaluation | null;
@@ -11,7 +12,7 @@ interface AnalysisPanelProps {
 }
 
 export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const [analysis, setAnalysis] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
 
@@ -23,7 +24,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen })
         if (!evaluation?.bestMove) return;
         setIsLoading(true);
         try {
-            const result = await geminiService.analyzeBestMove(fen, evaluation.bestMove, evaluation);
+            const result = await geminiService.analyzeBestMove(fen, evaluation.bestMove, evaluation, i18n.language);
             setAnalysis(result);
         } catch (error) {
             console.error("Analysis failed:", error);
@@ -80,8 +81,8 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen })
                 </div>
 
                 {analysis && (
-                    <div className="mt-2 p-3 bg-muted/50 rounded text-xs leading-relaxed max-h-[200px] overflow-y-auto border border-border">
-                        {analysis}
+                    <div className="mt-2 p-3 bg-muted/50 rounded text-xs leading-relaxed max-h-[200px] overflow-y-auto border border-border prose prose-invert prose-p:my-1 prose-headings:my-1 prose-strong:text-primary">
+                        <ReactMarkdown>{analysis}</ReactMarkdown>
                     </div>
                 )}
             </div>

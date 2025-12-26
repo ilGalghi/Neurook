@@ -17,7 +17,7 @@ export class GeminiService {
         }
         console.log("GeminiService: Initializing with key", apiKey.substring(0, 4) + '...');
         this.genAI = new GoogleGenerativeAI(apiKey);
-        this.model = this.genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+        this.model = this.genAI.getGenerativeModel({ model: "gemini-3-flash-preview" });
     }
 
     async getAnalysis(fen: string, evalData: any, history: string[]) {
@@ -38,8 +38,10 @@ export class GeminiService {
         return response.text();
     }
 
-    async analyzeBestMove(fen: string, bestMove: string, evalData: any) {
+    async analyzeBestMove(fen: string, bestMove: string, evalData: any, language: string = 'en') {
         if (!this.model) throw new Error("API Key not set");
+
+        const isItalian = language.startsWith('it');
 
         const prompt = `
         Act as a Chess Grandmaster Tutor.
@@ -50,6 +52,11 @@ export class GeminiService {
         Explain why ${bestMove} is a good move in this position.
         Explain the tactical or positional idea behind it.
         Keep it concise (max 3 sentences).
+        
+        IMPORTANT: Answer in ${isItalian ? 'ITALIAN' : 'ENGLISH'}.
+        Target audience: ${isItalian ? 'Italian' : 'English'} chess player.
+        Use clear and natural ${isItalian ? 'Italian' : 'English'} chess terminology.
+        Format your response using Markdown (bold for key terms or moves).
         `;
 
         try {
