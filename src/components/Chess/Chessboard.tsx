@@ -7,7 +7,7 @@ import { useStockfish } from '@/hooks/useStockfish';
 import { Button } from '@/components/ui/button';
 import { AnalysisPanel } from './AnalysisPanel';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, RotateCcw } from 'lucide-react';
 import { geminiService } from '@/lib/ai/gemini';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
 
@@ -219,6 +219,27 @@ export const Chessboard = ({ onStateChange, onHistoryChange }: ChessboardProps) 
         setOptionSquares({});
     };
 
+    const handleUndo = () => {
+        stop();
+        const gameCopy = new Chess();
+        gameCopy.loadPgn(game.pgn());
+
+        if (gameCopy.history().length === 0) return;
+
+        const move1 = gameCopy.undo();
+
+        if (move1 && move1.color === 'b' && gameCopy.history().length > 0) {
+            gameCopy.undo();
+        }
+
+        setGame(gameCopy);
+        setFen(gameCopy.fen());
+        setGameOverReason(null);
+        setWinner(null);
+        setOptionSquares({});
+        lastEngineMoveRef.current = null;
+    };
+
     // Simplified Difficulty Selector
     const levels = [
         { val: 0, label: "ELO 800" },
@@ -384,20 +405,25 @@ export const Chessboard = ({ onStateChange, onHistoryChange }: ChessboardProps) 
                     </div>
                 )}
 
+
+
                 <div className="flex gap-2 w-full">
-                    <Button onClick={resetGame} variant="outline" className="flex-1">
-                        <RefreshCw className="mr-2 h-4 w-4" /> {t('newGame')}
+                    <Button onClick={resetGame} variant="outline" className="flex-1" title={t('newGame')}>
+                        <RefreshCw className="mr-2 h-4 w-4" />
                     </Button>
-                    <Button variant="secondary" className="flex-1" disabled={!evaluation?.bestMove}>
+                    <Button onClick={handleUndo} variant="outline" className="flex-1" title={t('undo')} disabled={game.history().length === 0}>
+                        <RotateCcw className="mr-2 h-4 w-4" />
+                    </Button>
+                    <Button variant="secondary" className="flex-[2]" disabled={!evaluation?.bestMove}>
                         {t('bestMove')}: {evaluation?.bestMove || '...'}
                     </Button>
                 </div>
-            </div>
+            </div >
             <AnalysisPanel
                 evaluation={evaluation}
                 fen={fen}
                 lastMove={[...game.history({ verbose: true })].reverse().find(m => m.color === 'w')?.san || null}
             />
-        </div>
+        </div >
     );
 };

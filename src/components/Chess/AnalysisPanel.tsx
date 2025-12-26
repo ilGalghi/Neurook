@@ -3,7 +3,7 @@ import type { EngineEvaluation } from '@/hooks/useStockfish';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { geminiService } from '@/lib/ai/gemini';
-import { Brain, Loader2, ArrowLeft } from 'lucide-react';
+import { Loader2, Microscope, History } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 
 interface AnalysisPanelProps {
@@ -89,9 +89,9 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
                             {isLoading && analyzingWhat === 'best' ? (
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                             ) : (
-                                <Brain className="mr-2 h-4 w-4" />
+                                <Microscope className="mr-2 h-4 w-4" />
                             )}
-                            {isLoading && analyzingWhat === 'best' ? t('analyzing') : t('analyze')}
+                            {isLoading && analyzingWhat === 'best' ? t('analyzing') : t('analyzeBestMove')}
                         </Button>
                     )}
 
@@ -106,7 +106,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
                             {isLoading && analyzingWhat === 'last' ? (
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                             ) : (
-                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                <History className="mr-2 h-4 w-4" />
                             )}
                             {isLoading && analyzingWhat === 'last' ? t('analyzingLastMove') : t('analyzeLastMove')}
                         </Button>

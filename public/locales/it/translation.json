@@ -34,5 +34,7 @@
     "light": "Chiaro",
     "dark": "Scuro",
     "analyzeLastMove": "Analizza Ultima Mossa",
-    "analyzingLastMove": "Analisi mossa..."
+    "analyzingLastMove": "Analisi mossa...",
+    "analyzeBestMove": "Analizza Miglior Mossa",
+    "undo": "Indietro"
 }

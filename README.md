@@ -7,8 +7,9 @@ A modern chess application with AI-powered analysis and tutoring, built with Ele
 ## ✨ Features
 
 - **Interactive Chessboard** - Drag and drop pieces with legal move highlighting
-- **Stockfish Engine Integration** - Real-time position evaluation and best move suggestions
-- **AI Chess Tutor** - Powered by Google Gemini for natural language chess coaching
+- **Stockfish Engine Integration** - Real-time position evaluation and **best move suggestions for the player**
+- **Opponent Engine** - The Black pieces are played by **Stockfish** (running locally via WebAssembly)
+- **AI Chess Tutor** - Powered by **Google Gemini** for natural language chess coaching, explanation of moves, and analysis
 - **Adjustable Difficulty** - Play against the engine from ELO 800 to MAX strength
 - **Dark/Light Theme** - Toggle between themes for comfortable viewing
 - **Multi-language Support** - English and Italian translations

@@ -34,5 +34,7 @@
     "light": "Light",
     "dark": "Dark",
     "analyzeLastMove": "Analyze Last Move",
-    "analyzingLastMove": "Analyzing Move..."
+    "analyzingLastMove": "Analyzing Move...",
+    "analyzeBestMove": "Analyze Best Move",
+    "undo": "Undo"
 }
