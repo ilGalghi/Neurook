@@ -54,7 +54,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
     };
 
     return (
-        <div className="w-64 bg-card border rounded-md p-4 flex flex-col gap-4 h-[600px]">
+        <div className="w-full xl:w-64 bg-card border rounded-md p-4 flex flex-col gap-4 xl:h-[600px]">
             <h2 className="font-bold text-lg">{t('evaluation')}</h2>
             <div className="flex flex-col gap-2">
                 <div className="flex justify-between items-center">

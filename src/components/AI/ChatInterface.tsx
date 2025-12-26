@@ -72,7 +72,7 @@ export const ChatInterface = ({ fen = 'start', evaluation = {} }: ChatInterfaceP
     };
 
     return (
-        <div className="flex flex-col h-[400px] bg-card border rounded-md overflow-hidden">
+        <div className="flex flex-col h-full min-h-[300px] sm:min-h-[400px] bg-card border rounded-md overflow-hidden">
             <div className="bg-muted p-2 border-b font-bold flex justify-between items-center">
                 <span>AI Tutor</span>
                 {!hasKey && <span className="text-xs text-destructive">No API Key</span>}

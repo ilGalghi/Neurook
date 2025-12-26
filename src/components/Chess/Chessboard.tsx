@@ -251,8 +251,8 @@ export const Chessboard = ({ onStateChange, onHistoryChange }: ChessboardProps) 
     ];
 
     return (
-        <div className="flex gap-4 items-start h-full">
-            <div className="flex flex-col gap-4 items-center justify-center h-full relative">
+        <div className="flex flex-col xl:flex-row gap-4 items-center xl:items-start w-full">
+            <div className="flex flex-col gap-4 items-center justify-center relative w-full max-w-[600px]">
                 <div className="flex justify-between w-full items-center">
                     <select
                         className="bg-background border rounded p-1 text-sm disabled:opacity-50"
@@ -265,7 +265,7 @@ export const Chessboard = ({ onStateChange, onHistoryChange }: ChessboardProps) 
                     <div className="text-sm font-bold text-muted-foreground">{isReady ? "Engine Ready" : "Loading..."}</div>
                 </div>
 
-                <div className="w-[600px] h-[600px]">
+                <div className="w-full aspect-square">
                     <ReactChessboard
                         options={{
                             position: fen,

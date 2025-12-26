@@ -43,9 +43,9 @@ function App() {
   };
 
   return (
-    <div className="h-screen w-screen bg-background flex text-foreground overflow-auto font-sans min-h-screen">
-      {/* Sidebar */}
-      <div className="w-16 bg-muted border-r flex flex-col items-center py-4 gap-4">
+    <div className="h-screen w-screen bg-background flex flex-col md:flex-row text-foreground overflow-auto font-sans min-h-screen">
+      {/* Sidebar - Desktop */}
+      <div className="hidden md:flex w-16 bg-muted border-r flex-col items-center py-4 gap-4">
         <div className="font-bold text-xl text-primary mb-4">CN</div>
 
         <div className="flex flex-col gap-2 w-full px-2">
@@ -71,10 +71,10 @@ function App() {
       </div>
 
       {/* Main Content */}
-      <main className="flex-1 flex gap-4 p-4 overflow-visible min-w-[800px]">
+      <main className="flex-1 flex flex-col xl:flex-row gap-4 p-2 sm:p-4 overflow-auto">
         {view === 'chess' ? (
           <>
-            <div className="flex-1 flex justify-center items-center bg-card/50 rounded-lg border">
+            <div className="flex-1 flex justify-center items-center bg-card/50 rounded-lg border p-2 sm:p-4">
               <Chessboard
                 onStateChange={(fen, evaluation) => {
                   setCurrentFen(fen);
@@ -86,8 +86,8 @@ function App() {
               />
             </div>
 
-            <div className="w-96 flex flex-col gap-4">
-              <div className="h-1/3 flex flex-col bg-card border rounded overflow-hidden">
+            <div className="w-full xl:w-96 flex flex-col gap-4 shrink-0">
+              <div className="min-h-[120px] max-h-[200px] xl:h-1/3 flex flex-col bg-card border rounded overflow-hidden">
                 <div className="bg-muted p-2 border-b font-bold text-sm">
                   {t('history')}
                 </div>
@@ -95,7 +95,7 @@ function App() {
                   {formatPGN(moveHistory)}
                 </div>
               </div>
-              <div className="flex-1">
+              <div className="flex-1 min-h-[350px] xl:min-h-0">
                 <ChatInterface fen={currentFen} evaluation={currentEval} />
               </div>
             </div>
@@ -104,6 +104,27 @@ function App() {
           <SettingsPage theme={theme} toggleTheme={toggleTheme} />
         )}
       </main>
+
+      {/* Bottom Navigation - Mobile */}
+      <div className="md:hidden flex bg-muted border-t items-center justify-around py-2 shrink-0">
+        <Button
+          variant={view === 'chess' ? "secondary" : "ghost"}
+          size="icon"
+          onClick={() => setView('chess')}
+          title={t('home')}
+        >
+          <Gamepad2 className="h-5 w-5" />
+        </Button>
+        <div className="font-bold text-lg text-primary">CN</div>
+        <Button
+          variant={view === 'settings' ? "secondary" : "ghost"}
+          size="icon"
+          onClick={() => setView('settings')}
+          title={t('settings')}
+        >
+          <Settings className="h-5 w-5" />
+        </Button>
+      </div>
     </div>
   )
 }

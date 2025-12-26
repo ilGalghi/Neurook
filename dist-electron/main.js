@@ -9,7 +9,7 @@ const VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];
 const publicDir = process.env.VITE_PUBLIC || "";
 function createWindow() {
   win = new BrowserWindow({
-    width: 1200,
+    width: 1280,
     height: 800,
     icon: path.join(publicDir, "electron-vite.svg"),
     webPreferences: {
