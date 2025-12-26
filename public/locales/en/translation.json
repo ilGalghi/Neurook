@@ -24,5 +24,7 @@
     "winner": "Winner",
     "white": "White",
     "black": "Black",
-    "gameDrawn": "Game drawn"
+    "gameDrawn": "Game drawn",
+    "analyze": "Analyze",
+    "analyzing": "Analyzing..."
 }

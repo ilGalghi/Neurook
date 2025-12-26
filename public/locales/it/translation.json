@@ -24,5 +24,7 @@
     "winner": "Vincitore",
     "white": "Bianco",
     "black": "Nero",
-    "gameDrawn": "Partita patta"
+    "gameDrawn": "Partita patta",
+    "analyze": "Analizza",
+    "analyzing": "Analisi in corso..."
 }

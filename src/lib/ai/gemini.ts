@@ -38,6 +38,30 @@ export class GeminiService {
         return response.text();
     }
 
+    async analyzeBestMove(fen: string, bestMove: string, evalData: any) {
+        if (!this.model) throw new Error("API Key not set");
+
+        const prompt = `
+        Act as a Chess Grandmaster Tutor.
+        Position FEN: ${fen}
+        The engine suggests playing: ${bestMove}
+        Engine Evaluation: ${JSON.stringify(evalData)}
+        
+        Explain why ${bestMove} is a good move in this position.
+        Explain the tactical or positional idea behind it.
+        Keep it concise (max 3 sentences).
+        `;
+
+        try {
+            const result = await this.model.generateContent(prompt);
+            const response = await result.response;
+            return response.text();
+        } catch (e: any) {
+            console.error("Gemini API Error:", e);
+            throw e;
+        }
+    }
+
     async chat(message: string, context: { fen: string, evalData: any }) {
         if (!this.model) {
             console.error("GeminiService: API Key not set or model initialization failed.");

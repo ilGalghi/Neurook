@@ -393,7 +393,7 @@ export const Chessboard = ({ onStateChange, onHistoryChange }: ChessboardProps) 
                     </Button>
                 </div>
             </div>
-            <AnalysisPanel evaluation={evaluation} />
+            <AnalysisPanel evaluation={evaluation} fen={fen} />
         </div>
     );
 };
