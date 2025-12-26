@@ -86,34 +86,39 @@ export const Chessboard = ({ onStateChange, onHistoryChange }: ChessboardProps) 
         }
     }, []);
 
-    // Update engine when fen changes
+    // Unified Engine Configuration and Search
     useEffect(() => {
         if (isReady) {
+            // Determine settings based on whose turn it is
+            // If it's White's turn (Player), we want accurate analysis -> Max Strength
+            // If it's Black's turn (Bot), we want the Bot to play at the selected difficulty
+            // Note: If difficulty is MAX (24), then it's always Max Strength.
+
+            if (game.turn() === 'w' && difficulty !== 24) {
+                // Force Max Strength for analysis
+                sendCommand('setoption name UCI_LimitStrength value false');
+                sendCommand('setoption name Skill Level value 20');
+            } else {
+                // Apply User Selected Difficulty (or Max if user selected Max)
+                setSkillLevel(difficulty === 24 ? 20 : difficulty);
+                if (difficulty === 24) {
+                    sendCommand('setoption name UCI_LimitStrength value false');
+                } else {
+                    const elo = 800 + (difficulty / 20) * (2500 - 800);
+                    sendCommand('setoption name UCI_LimitStrength value true');
+                    sendCommand(`setoption name UCI_Elo value ${Math.floor(elo)}`);
+                }
+            }
+
             setPosition(fen);
             go({ depth: 20 });
         }
-    }, [fen, isReady, setPosition, go]);
+    }, [fen, difficulty, isReady, setPosition, go, setSkillLevel, sendCommand, game]);
 
     // Notify parent of state changes
     useEffect(() => {
         onStateChange?.(fen, evaluation);
     }, [fen, evaluation, onStateChange]);
-
-    // Handle Difficulty
-    useEffect(() => {
-        if (isReady) {
-            setSkillLevel(difficulty === 24 ? 20 : difficulty); // 24 is arbitrary internal value for MAX
-            if (difficulty === 24) {
-                sendCommand('setoption name UCI_LimitStrength value false');
-            } else {
-                // Approx ELO mapping
-                // Stockfish Skill 0~1350, 20~2850+? 
-                const elo = 800 + (difficulty / 20) * (2500 - 800); // basic scaling
-                sendCommand('setoption name UCI_LimitStrength value true');
-                sendCommand(`setoption name UCI_Elo value ${Math.floor(elo)}`);
-            }
-        }
-    }, [difficulty, isReady, setSkillLevel, sendCommand]);
 
     // Engine plays automatically when it's black's turn
     useEffect(() => {
@@ -229,9 +234,10 @@ export const Chessboard = ({ onStateChange, onHistoryChange }: ChessboardProps) 
             <div className="flex flex-col gap-4 items-center justify-center h-full relative">
                 <div className="flex justify-between w-full items-center">
                     <select
-                        className="bg-background border rounded p-1 text-sm"
+                        className="bg-background border rounded p-1 text-sm disabled:opacity-50"
                         value={difficulty}
                         onChange={(e) => setDifficulty(Number(e.target.value))}
+                        disabled={game.history().length > 0}
                     >
                         {levels.map(l => <option key={l.val} value={l.val}>{l.label}</option>)}
                     </select>
