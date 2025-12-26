@@ -36,5 +36,9 @@
     "analyzeLastMove": "Analizza Ultima Mossa",
     "analyzingLastMove": "Analisi mossa...",
     "analyzeBestMove": "Analizza Miglior Mossa",
-    "undo": "Indietro"
+    "undo": "Indietro",
+    "game": "Gioco",
+    "showBestMove": "Mostra Mossa Migliore",
+    "showBestMoveDescription": "Mostra freccia e suggerimento della mossa migliore",
+    "about": "Informazioni"
 }

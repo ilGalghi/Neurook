@@ -10,9 +10,10 @@ interface AnalysisPanelProps {
     evaluation: EngineEvaluation | null;
     fen: string;
     lastMove: string | null;
+    showBestMove?: boolean;
 }
 
-export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, lastMove }) => {
+export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, lastMove, showBestMove = true }) => {
     const { t, i18n } = useTranslation();
     const [analysis, setAnalysis] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -73,12 +74,14 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
                 </div>
 
                 <div className="flex flex-col gap-2 my-2">
-                    <div className="flex flex-col gap-1">
-                        <span className="text-muted-foreground text-sm">{t('bestMove')}:</span>
-                        <span className="font-mono text-primary font-bold">{evaluation?.bestMove || '-'}</span>
-                    </div>
+                    {showBestMove && (
+                        <div className="flex flex-col gap-1">
+                            <span className="text-muted-foreground text-sm">{t('bestMove')}:</span>
+                            <span className="font-mono text-primary font-bold">{evaluation?.bestMove || '-'}</span>
+                        </div>
+                    )}
 
-                    {evaluation?.bestMove && (
+                    {showBestMove && evaluation?.bestMove && (
                         <Button
                             variant="outline"
                             size="sm"

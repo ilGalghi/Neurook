@@ -36,5 +36,9 @@
     "analyzeLastMove": "Analyze Last Move",
     "analyzingLastMove": "Analyzing Move...",
     "analyzeBestMove": "Analyze Best Move",
-    "undo": "Undo"
+    "undo": "Undo",
+    "game": "Game",
+    "showBestMove": "Show Best Move",
+    "showBestMoveDescription": "Display arrow and best move suggestion",
+    "about": "About"
 }

@@ -22,6 +22,7 @@ const PROMOTION_PIECES: { piece: PieceSymbol; unicode: { w: string; b: string } 
 interface ChessboardProps {
     onStateChange?: (fen: string, evaluation: EngineEvaluation | null) => void;
     onHistoryChange?: (history: string[]) => void;
+    showBestMove?: boolean;
 }
 
 interface PendingPromotion {
@@ -31,7 +32,7 @@ interface PendingPromotion {
 
 type GameOverReason = 'checkmate' | 'stalemate' | 'draw' | 'threefold' | 'insufficient' | null;
 
-export const Chessboard = ({ onStateChange, onHistoryChange }: ChessboardProps) => {
+export const Chessboard = ({ onStateChange, onHistoryChange, showBestMove = true }: ChessboardProps) => {
     const { t } = useTranslation();
     const [game, setGame] = useState(new Chess());
     const { isReady, evaluation, setPosition, go, setSkillLevel, sendCommand } = useStockfish();
@@ -348,7 +349,7 @@ export const Chessboard = ({ onStateChange, onHistoryChange }: ChessboardProps) 
                             squareStyles: optionSquares,
                             darkSquareStyle: { backgroundColor: '#779954' },
                             lightSquareStyle: { backgroundColor: '#e9edcc' },
-                            arrows: evaluation?.bestMove ? [{
+                            arrows: (showBestMove && evaluation?.bestMove) ? [{
                                 startSquare: evaluation.bestMove.substring(0, 2),
                                 endSquare: evaluation.bestMove.substring(2, 4),
                                 color: 'rgba(255, 170, 0, 0.8)'
@@ -414,15 +415,18 @@ export const Chessboard = ({ onStateChange, onHistoryChange }: ChessboardProps) 
                     <Button onClick={handleUndo} variant="outline" className="flex-1" title={t('undo')} disabled={game.history().length === 0}>
                         <RotateCcw className="mr-2 h-4 w-4" />
                     </Button>
-                    <Button variant="secondary" className="flex-[2]" disabled={!evaluation?.bestMove}>
-                        {t('bestMove')}: {evaluation?.bestMove || '...'}
-                    </Button>
+                    {showBestMove && (
+                        <Button variant="secondary" className="flex-[2]" disabled={!evaluation?.bestMove}>
+                            {t('bestMove')}: {evaluation?.bestMove || '...'}
+                        </Button>
+                    )}
                 </div>
             </div >
             <AnalysisPanel
                 evaluation={evaluation}
                 fen={fen}
                 lastMove={[...game.history({ verbose: true })].reverse().find(m => m.color === 'w')?.san || null}
+                showBestMove={showBestMove}
             />
         </div >
     );
