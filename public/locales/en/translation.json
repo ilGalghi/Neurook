@@ -13,5 +13,16 @@
     "send": "Send",
     "noKey": "API Key Missing",
     "language": "Language",
-    "theme": "Theme"
+    "theme": "Theme",
+    "noMoves": "No moves yet",
+    "choosePromotion": "Choose Promotion",
+    "checkmate": "Checkmate!",
+    "stalemate": "Stalemate!",
+    "draw": "Draw!",
+    "threefoldRepetition": "Draw by threefold repetition!",
+    "insufficientMaterial": "Draw by insufficient material!",
+    "winner": "Winner",
+    "white": "White",
+    "black": "Black",
+    "gameDrawn": "Game drawn"
 }

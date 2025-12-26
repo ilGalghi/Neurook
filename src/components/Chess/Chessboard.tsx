@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Chess } from 'chess.js';
+import type { Square, PieceSymbol } from 'chess.js';
 import { Chessboard as ReactChessboardBase } from 'react-chessboard';
 const ReactChessboard = ReactChessboardBase as any;
 import { useStockfish } from '@/hooks/useStockfish';
@@ -10,11 +11,27 @@ import { RefreshCw } from 'lucide-react';
 import { geminiService } from '@/lib/ai/gemini';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
 
+// Promotion piece options
+const PROMOTION_PIECES: { piece: PieceSymbol; unicode: { w: string; b: string } }[] = [
+    { piece: 'q', unicode: { w: '♕', b: '♛' } },
+    { piece: 'r', unicode: { w: '♖', b: '♜' } },
+    { piece: 'b', unicode: { w: '♗', b: '♝' } },
+    { piece: 'n', unicode: { w: '♘', b: '♞' } },
+];
+
 interface ChessboardProps {
     onStateChange?: (fen: string, evaluation: EngineEvaluation | null) => void;
+    onHistoryChange?: (history: string[]) => void;
 }
 
-export const Chessboard = ({ onStateChange }: ChessboardProps) => {
+interface PendingPromotion {
+    from: Square;
+    to: Square;
+}
+
+type GameOverReason = 'checkmate' | 'stalemate' | 'draw' | 'threefold' | 'insufficient' | null;
+
+export const Chessboard = ({ onStateChange, onHistoryChange }: ChessboardProps) => {
     const { t } = useTranslation();
     const [game, setGame] = useState(new Chess());
     const { isReady, evaluation, setPosition, go, setSkillLevel, sendCommand } = useStockfish();
@@ -22,6 +39,43 @@ export const Chessboard = ({ onStateChange }: ChessboardProps) => {
     const [difficulty, setDifficulty] = useState(20);
     const [optionSquares, setOptionSquares] = useState<Record<string, any>>({});
     const lastEngineMoveRef = useRef<string | null>(null);
+
+    // Promotion dialog state
+    const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
+
+    // Game over state
+    const [gameOverReason, setGameOverReason] = useState<GameOverReason>(null);
+    const [winner, setWinner] = useState<'white' | 'black' | 'draw' | null>(null);
+
+    // Check for game over after each move
+    const checkGameOver = (g: Chess) => {
+        if (g.isCheckmate()) {
+            setGameOverReason('checkmate');
+            setWinner(g.turn() === 'w' ? 'black' : 'white');
+        } else if (g.isStalemate()) {
+            setGameOverReason('stalemate');
+            setWinner('draw');
+        } else if (g.isDraw()) {
+            if (g.isThreefoldRepetition()) {
+                setGameOverReason('threefold');
+            } else if (g.isInsufficientMaterial()) {
+                setGameOverReason('insufficient');
+            } else {
+                setGameOverReason('draw');
+            }
+            setWinner('draw');
+        } else {
+            setGameOverReason(null);
+            setWinner(null);
+        }
+    };
+
+    // Notify parent of history changes
+    useEffect(() => {
+        const history = game.history();
+        onHistoryChange?.(history);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [fen]); // Only trigger on fen change, not on game/callback reference changes
 
     // Init Gemini if Env key is present
     useEffect(() => {
@@ -93,7 +147,8 @@ export const Chessboard = ({ onStateChange }: ChessboardProps) => {
             // Small delay to make the move visible
             setTimeout(() => {
                 try {
-                    const gameCopy = new Chess(game.fen());
+                    const gameCopy = new Chess();
+                    gameCopy.loadPgn(game.pgn());
                     const move = gameCopy.move({
                         from,
                         to,
@@ -104,8 +159,15 @@ export const Chessboard = ({ onStateChange }: ChessboardProps) => {
                         console.log('Engine move executed:', move.san);
                         setGame(gameCopy);
                         setFen(gameCopy.fen());
+                        checkGameOver(gameCopy);
                     } else {
                         console.error('Engine move failed:', bestMove);
+                        // Fallback if PGN fails for some reason (shouldn't happen if game is valid)
+                        const fallbackGame = new Chess(game.fen());
+                        fallbackGame.move({ from, to, promotion });
+                        setGame(fallbackGame);
+                        setFen(fallbackGame.fen());
+                        checkGameOver(fallbackGame);
                     }
                 } catch (e) {
                     console.error('Engine move error:', e);
@@ -118,6 +180,37 @@ export const Chessboard = ({ onStateChange }: ChessboardProps) => {
         const newGame = new Chess();
         setGame(newGame);
         setFen(newGame.fen());
+        setOptionSquares({});
+        setGameOverReason(null);
+        setWinner(null);
+        setPendingPromotion(null);
+        lastEngineMoveRef.current = null;
+    };
+
+    // Handle promotion piece selection
+    const handlePromotionSelect = (piece: PieceSymbol) => {
+        if (!pendingPromotion) return;
+
+        try {
+            const gameCopy = new Chess();
+            gameCopy.loadPgn(game.pgn());
+            const move = gameCopy.move({
+                from: pendingPromotion.from,
+                to: pendingPromotion.to,
+                promotion: piece,
+            });
+
+            if (move) {
+                lastEngineMoveRef.current = null;
+                setGame(gameCopy);
+                setFen(gameCopy.fen());
+                checkGameOver(gameCopy);
+            }
+        } catch (e) {
+            console.error('Promotion move error:', e);
+        }
+
+        setPendingPromotion(null);
         setOptionSquares({});
     };
 
@@ -133,7 +226,7 @@ export const Chessboard = ({ onStateChange }: ChessboardProps) => {
 
     return (
         <div className="flex gap-4 items-start h-full">
-            <div className="flex flex-col gap-4 items-center justify-center h-full">
+            <div className="flex flex-col gap-4 items-center justify-center h-full relative">
                 <div className="flex justify-between w-full items-center">
                     <select
                         className="bg-background border rounded p-1 text-sm"
@@ -153,22 +246,28 @@ export const Chessboard = ({ onStateChange }: ChessboardProps) => {
                                 console.log('Drop:', sourceSquare, '->', targetSquare);
                                 window.ipcRenderer?.send('log', `Drop: ${sourceSquare} -> ${targetSquare}`);
 
-                                if (!targetSquare) {
-                                    console.log('Drop cancelled - no target square');
+                                if (!targetSquare || gameOverReason) {
+                                    console.log('Drop cancelled - no target square or game over');
                                     return false;
                                 }
 
                                 try {
-                                    const gameCopy = new Chess(game.fen());
+                                    const gameCopy = new Chess();
+                                    gameCopy.loadPgn(game.pgn());
                                     const moves = gameCopy.moves({ verbose: true });
                                     const isPromotion = moves.some((m: any) =>
                                         m.from === sourceSquare && m.to === targetSquare && m.flags.includes('p')
                                     );
 
+                                    // If promotion, show dialog instead of auto-promoting
+                                    if (isPromotion) {
+                                        setPendingPromotion({ from: sourceSquare as Square, to: targetSquare as Square });
+                                        return false; // Don't make move yet
+                                    }
+
                                     const move = gameCopy.move({
                                         from: sourceSquare,
                                         to: targetSquare,
-                                        promotion: isPromotion ? 'q' : undefined,
                                     });
 
                                     console.log('Move Result:', move);
@@ -182,6 +281,7 @@ export const Chessboard = ({ onStateChange }: ChessboardProps) => {
                                     lastEngineMoveRef.current = null;
                                     setGame(gameCopy);
                                     setFen(gameCopy.fen());
+                                    checkGameOver(gameCopy);
                                     return true;
                                 } catch (e) {
                                     console.error('Move Error:', e);
@@ -229,6 +329,54 @@ export const Chessboard = ({ onStateChange }: ChessboardProps) => {
                         }}
                     />
                 </div>
+
+                {/* Promotion Dialog Overlay */}
+                {pendingPromotion && (
+                    <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-50 rounded-lg">
+                        <div className="bg-card border rounded-lg p-6 shadow-xl">
+                            <h3 className="text-lg font-bold mb-4 text-center">{t('choosePromotion') || 'Scegli Promozione'}</h3>
+                            <div className="flex gap-4">
+                                {PROMOTION_PIECES.map(({ piece, unicode }) => (
+                                    <button
+                                        key={piece}
+                                        onClick={() => handlePromotionSelect(piece)}
+                                        className="w-16 h-16 text-5xl bg-muted hover:bg-primary/20 rounded-lg transition-colors flex items-center justify-center border-2 border-transparent hover:border-primary"
+                                    >
+                                        {unicode[game.turn()]}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Game Over Overlay */}
+                {gameOverReason && (
+                    <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-50 rounded-lg">
+                        <div className="bg-card border rounded-lg p-8 shadow-xl text-center">
+                            <h2 className="text-3xl font-bold mb-2">
+                                {gameOverReason === 'checkmate' && (t('checkmate') || 'Scacco Matto!')}
+                                {gameOverReason === 'stalemate' && (t('stalemate') || 'Stallo!')}
+                                {gameOverReason === 'draw' && (t('draw') || 'Patta!')}
+                                {gameOverReason === 'threefold' && (t('threefoldRepetition') || 'Patta per triplice ripetizione!')}
+                                {gameOverReason === 'insufficient' && (t('insufficientMaterial') || 'Patta per materiale insufficiente!')}
+                            </h2>
+                            {winner && winner !== 'draw' && (
+                                <p className="text-xl mb-6 text-muted-foreground">
+                                    {t('winner') || 'Vincitore'}: {winner === 'white' ? (t('white') || 'Bianco') : (t('black') || 'Nero')}
+                                </p>
+                            )}
+                            {winner === 'draw' && (
+                                <p className="text-xl mb-6 text-muted-foreground">
+                                    {t('gameDrawn') || 'Partita patta'}
+                                </p>
+                            )}
+                            <Button onClick={resetGame} size="lg" className="mt-4">
+                                <RefreshCw className="mr-2 h-5 w-5" /> {t('newGame')}
+                            </Button>
+                        </div>
+                    </div>
+                )}
 
                 <div className="flex gap-2 w-full">
                     <Button onClick={resetGame} variant="outline" className="flex-1">

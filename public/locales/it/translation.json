@@ -13,5 +13,16 @@
     "send": "Invia",
     "noKey": "Manca API Key",
     "language": "Lingua",
-    "theme": "Tema"
+    "theme": "Tema",
+    "noMoves": "Nessuna mossa",
+    "choosePromotion": "Scegli Promozione",
+    "checkmate": "Scacco Matto!",
+    "stalemate": "Stallo!",
+    "draw": "Patta!",
+    "threefoldRepetition": "Patta per triplice ripetizione!",
+    "insufficientMaterial": "Patta per materiale insufficiente!",
+    "winner": "Vincitore",
+    "white": "Bianco",
+    "black": "Nero",
+    "gameDrawn": "Partita patta"
 }

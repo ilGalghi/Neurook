@@ -12,6 +12,21 @@ function App() {
   // Shared game state for AI context
   const [currentFen, setCurrentFen] = useState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
   const [currentEval, setCurrentEval] = useState<any>(null);
+  const [moveHistory, setMoveHistory] = useState<string[]>([]);
+
+  // Format moves as PGN (1. e4 e5 2. Nf3 Nc6...)
+  const formatPGN = (moves: string[]): string => {
+    if (moves.length === 0) return t('noMoves') || 'Nessuna mossa';
+
+    let pgn = '';
+    for (let i = 0; i < moves.length; i++) {
+      if (i % 2 === 0) {
+        pgn += `${Math.floor(i / 2) + 1}. `;
+      }
+      pgn += moves[i] + ' ';
+    }
+    return pgn.trim();
+  };
 
   useEffect(() => {
     if (theme === 'dark') {
@@ -30,7 +45,7 @@ function App() {
   };
 
   return (
-    <div className="h-screen w-screen bg-background flex text-foreground overflow-hidden font-sans">
+    <div className="h-screen w-screen bg-background flex text-foreground overflow-auto font-sans min-h-screen">
       {/* Sidebar */}
       <div className="w-16 bg-muted border-r flex flex-col items-center py-4 gap-4">
         <div className="font-bold text-xl text-primary">CN</div>
@@ -47,12 +62,17 @@ function App() {
       </div>
 
       {/* Main Content */}
-      <main className="flex-1 flex gap-4 p-4 overflow-hidden">
+      <main className="flex-1 flex gap-4 p-4 overflow-visible min-w-[800px]">
         <div className="flex-1 flex justify-center items-center bg-card/50 rounded-lg border">
-          <Chessboard onStateChange={(fen, evaluation) => {
-            setCurrentFen(fen);
-            setCurrentEval(evaluation);
-          }} />
+          <Chessboard
+            onStateChange={(fen, evaluation) => {
+              setCurrentFen(fen);
+              setCurrentEval(evaluation);
+            }}
+            onHistoryChange={(history) => {
+              setMoveHistory(history);
+            }}
+          />
         </div>
 
         <div className="w-96 flex flex-col gap-4">
@@ -61,8 +81,7 @@ function App() {
               {t('history')}
             </div>
             <div className="flex-1 p-2 text-sm font-mono overflow-auto text-muted-foreground whitespace-pre-wrap">
-              {/* Placeholder for PGN. Real implementation would update this via game state lifted up */}
-              1. e4 e5 2. Nf3 Nc6 ...
+              {formatPGN(moveHistory)}
             </div>
           </div>
           <div className="flex-1">

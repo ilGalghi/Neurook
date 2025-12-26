@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { geminiService } from '@/lib/ai/gemini';
 import Markdown from 'react-markdown';
@@ -16,6 +16,16 @@ export const ChatInterface = ({ fen = 'start', evaluation = {} }: ChatInterfaceP
     const [apiKey, setApiKey] = useState('');
     const [hasKey, setHasKey] = useState(false);
     const [loading, setLoading] = useState(false);
+
+    // Ref for auto-scrolling - use container ref instead of end element
+    const messagesContainerRef = useRef<HTMLDivElement>(null);
+
+    // Auto-scroll to bottom when messages change
+    useEffect(() => {
+        if (messagesContainerRef.current) {
+            messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+        }
+    }, [messages]);
 
     useEffect(() => {
         const envKey = import.meta.env.VITE_GEMINI_API_KEY;
@@ -62,13 +72,13 @@ export const ChatInterface = ({ fen = 'start', evaluation = {} }: ChatInterfaceP
     };
 
     return (
-        <div className="flex flex-col h-full bg-card border rounded-md overflow-hidden">
+        <div className="flex flex-col h-[400px] bg-card border rounded-md overflow-hidden">
             <div className="bg-muted p-2 border-b font-bold flex justify-between items-center">
                 <span>AI Tutor</span>
                 {!hasKey && <span className="text-xs text-destructive">No API Key</span>}
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+            <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
                 {messages.map((m, i) => (
                     <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                         <div className={`rounded-lg p-3 max-w-[95%] text-sm ${m.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
