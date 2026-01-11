@@ -38,7 +38,7 @@ export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBest
     const [game, setGame] = useState(new Chess());
     const { isReady, evaluation, setPosition, go, setSkillLevel, sendCommand } = useStockfish();
     const [fen, setFen] = useState(game.fen());
-    const [difficulty, setDifficulty] = useState(20);
+    const [difficulty, setDifficulty] = useState(5);
     const [optionSquares, setOptionSquares] = useState<Record<string, any>>({});
     const lastEngineMoveRef = useRef<string | null>(null);
 

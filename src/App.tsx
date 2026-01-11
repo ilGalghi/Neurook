@@ -62,7 +62,7 @@ function App() {
             size="icon"
             onClick={() => setView('chess')}
             title={t('home')}
-            className="w-full"
+            className={`w-full transition-colors ${view === 'chess' ? 'bg-primary/10 text-primary' : ''}`}
           >
             <Gamepad2 className="h-5 w-5" />
           </Button>
@@ -71,7 +71,7 @@ function App() {
             size="icon"
             onClick={() => setView('profile')}
             title={t('profile')}
-            className="w-full"
+            className={`w-full transition-colors ${view === 'profile' ? 'bg-primary/10 text-primary' : ''}`}
           >
             <User className="h-5 w-5" />
           </Button>
@@ -80,7 +80,7 @@ function App() {
             size="icon"
             onClick={() => setView('settings')}
             title={t('settings')}
-            className="w-full"
+            className={`w-full transition-colors ${view === 'settings' ? 'bg-primary/10 text-primary' : ''}`}
           >
             <Settings className="h-5 w-5" />
           </Button>
@@ -147,13 +147,13 @@ function App() {
         </div>
       </main>
 
-      {/* Bottom Navigation - Mobile */}
       <div className="md:hidden flex bg-muted border-t items-center justify-around py-2 shrink-0" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}>
         <Button
           variant={view === 'chess' ? "secondary" : "ghost"}
           size="icon"
           onClick={() => setView('chess')}
           title={t('home')}
+          className={`transition-colors ${view === 'chess' ? 'bg-primary/10 text-primary' : ''}`}
         >
           <Gamepad2 className="h-5 w-5" />
         </Button>
@@ -162,6 +162,7 @@ function App() {
           size="icon"
           onClick={() => setView('profile')}
           title={t('profile')}
+          className={`transition-colors ${view === 'profile' ? 'bg-primary/10 text-primary' : ''}`}
         >
           <User className="h-5 w-5" />
         </Button>
@@ -170,6 +171,7 @@ function App() {
           size="icon"
           onClick={() => setView('settings')}
           title={t('settings')}
+          className={`transition-colors ${view === 'settings' ? 'bg-primary/10 text-primary' : ''}`}
         >
           <Settings className="h-5 w-5" />
         </Button>
