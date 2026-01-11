@@ -27,6 +27,7 @@
     "react-dom": "^19.2.0",
     "react-i18next": "^16.5.0",
     "react-markdown": "^10.1.0",
+    "recharts": "^3.6.0",
     "stockfish.js": "^10.0.2",
     "tailwind-merge": "^3.4.0"
   },

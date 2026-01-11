@@ -122,7 +122,7 @@ export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBest
             }
 
             setPosition(fen);
-            go({ depth: 20 });
+            go({ depth: 15 });
         }
     }, [fen, difficulty, isReady, setPosition, go, setSkillLevel, sendCommand, game]);
 

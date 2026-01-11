@@ -243,7 +243,7 @@ export const ProfilePage: React.FC = () => {
                             <p className="text-xs text-muted-foreground">{t('bestRating')}</p>
                         </div>
                         <div className="p-4 rounded-lg bg-muted/50 text-center">
-                            <p className="text-xl font-bold text-orange-500">{stats.longestStreak}</p>
+                            <p className="text-xl font-bold text-green-500">{stats.longestStreak}</p>
                             <p className="text-xs text-muted-foreground">{t('longestStreak')}</p>
                         </div>
                     </div>
