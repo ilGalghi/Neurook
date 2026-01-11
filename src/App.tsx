@@ -58,29 +58,41 @@ function App() {
 
         <div className="flex flex-col gap-2 w-full px-2">
           <Button
-            variant={view === 'chess' ? "secondary" : "ghost"}
+            variant="ghost"
             size="icon"
             onClick={() => setView('chess')}
             title={t('home')}
-            className={`w-full transition-colors ${view === 'chess' ? 'bg-primary/10 text-primary' : ''}`}
+            className={`w-full transition-colors ${
+              view === 'chess' 
+                ? 'bg-primary/10 text-primary hover:bg-primary/20' 
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
           >
             <Gamepad2 className="h-5 w-5" />
           </Button>
           <Button
-            variant={view === 'profile' ? "secondary" : "ghost"}
+            variant="ghost"
             size="icon"
             onClick={() => setView('profile')}
             title={t('profile')}
-            className={`w-full transition-colors ${view === 'profile' ? 'bg-primary/10 text-primary' : ''}`}
+            className={`w-full transition-colors ${
+              view === 'profile' 
+                ? 'bg-primary/10 text-primary hover:bg-primary/20' 
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
           >
             <User className="h-5 w-5" />
           </Button>
           <Button
-            variant={view === 'settings' ? "secondary" : "ghost"}
+            variant="ghost"
             size="icon"
             onClick={() => setView('settings')}
             title={t('settings')}
-            className={`w-full transition-colors ${view === 'settings' ? 'bg-primary/10 text-primary' : ''}`}
+            className={`w-full transition-colors ${
+              view === 'settings' 
+                ? 'bg-primary/10 text-primary hover:bg-primary/20' 
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
           >
             <Settings className="h-5 w-5" />
           </Button>
@@ -89,7 +101,7 @@ function App() {
             size="icon"
             onClick={() => setShowHelp(true)}
             title={t('help')}
-            className="w-full"
+            className="w-full text-muted-foreground hover:text-foreground"
           >
             <HelpCircle className="h-5 w-5" />
           </Button>
@@ -149,29 +161,41 @@ function App() {
 
       <div className="md:hidden flex bg-muted border-t items-center justify-around py-2 shrink-0" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}>
         <Button
-          variant={view === 'chess' ? "secondary" : "ghost"}
+          variant="ghost"
           size="icon"
           onClick={() => setView('chess')}
           title={t('home')}
-          className={`transition-colors ${view === 'chess' ? 'bg-primary/10 text-primary' : ''}`}
+          className={`transition-colors ${
+            view === 'chess' 
+              ? 'bg-primary/10 text-primary hover:bg-primary/20' 
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
         >
           <Gamepad2 className="h-5 w-5" />
         </Button>
         <Button
-          variant={view === 'profile' ? "secondary" : "ghost"}
+          variant="ghost"
           size="icon"
           onClick={() => setView('profile')}
           title={t('profile')}
-          className={`transition-colors ${view === 'profile' ? 'bg-primary/10 text-primary' : ''}`}
+          className={`transition-colors ${
+            view === 'profile' 
+              ? 'bg-primary/10 text-primary hover:bg-primary/20' 
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
         >
           <User className="h-5 w-5" />
         </Button>
         <Button
-          variant={view === 'settings' ? "secondary" : "ghost"}
+          variant="ghost"
           size="icon"
           onClick={() => setView('settings')}
           title={t('settings')}
-          className={`transition-colors ${view === 'settings' ? 'bg-primary/10 text-primary' : ''}`}
+          className={`transition-colors ${
+            view === 'settings' 
+              ? 'bg-primary/10 text-primary hover:bg-primary/20' 
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
         >
           <Settings className="h-5 w-5" />
         </Button>
