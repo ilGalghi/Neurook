@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Settings, Gamepad2, HelpCircle, User } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { usePlayerStats } from '@/hooks/usePlayerStats'
+import { storageService } from '@/lib/storage'
 
 function App() {
   const { t } = useTranslation();
@@ -16,6 +17,17 @@ function App() {
   const [showBestMove, setShowBestMove] = useState(true);
   const [showHelp, setShowHelp] = useState(false);
   const { recordGameResult } = usePlayerStats();
+
+  // Load saved theme
+  useEffect(() => {
+    const loadTheme = async () => {
+        const savedTheme = await storageService.get<'light' | 'dark'>('theme');
+        if (savedTheme) {
+            setTheme(savedTheme);
+        }
+    };
+    loadTheme();
+  }, []);
 
   // Shared game state for AI context
   const [currentFen, setCurrentFen] = useState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
@@ -42,6 +54,8 @@ function App() {
     } else {
       document.documentElement.classList.remove('dark');
     }
+    // Save theme whenever it changes
+    storageService.set('theme', theme);
   }, [theme]);
 
   const toggleTheme = () => {

@@ -93,5 +93,9 @@
     "avatarIcon": "Icona",
     "avatarColor": "Colore",
     "save": "Salva",
-    "playMoreGames": "Gioca più partite per vedere il grafico del rating"
+    "playMoreGames": "Gioca più partite per vedere il grafico del rating",
+    "matchHistory": "Cronologia Partite",
+    "victory": "Vittoria",
+    "defeat": "Sconfitta",
+    "noGamesPlayed": "Nessuna partita giocata ancora"
 }

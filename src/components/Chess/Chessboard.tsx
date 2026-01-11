@@ -6,6 +6,7 @@ const ReactChessboard = ReactChessboardBase as any;
 import { useStockfish } from '@/hooks/useStockfish';
 import { Button } from '@/components/ui/button';
 import { AnalysisPanel } from './AnalysisPanel';
+import { GameHeader } from './GameHeader';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, RotateCcw, AlertTriangle } from 'lucide-react';
 import { geminiService } from '@/lib/ai/gemini';
@@ -262,30 +263,18 @@ export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBest
         lastEngineMoveRef.current = null;
     };
 
-    // Simplified Difficulty Selector
-    const levels = [
-        { val: 0, label: "ELO 800" },
-        { val: 5, label: "ELO 1200" },
-        { val: 10, label: "ELO 1600" },
-        { val: 15, label: "ELO 2000" },
-        { val: 20, label: "ELO 2500" },
-        { val: 24, label: "MAX" },
-    ];
+
 
     return (
         <div className="flex flex-col xl:flex-row gap-4 items-center xl:items-start w-full">
             <div className="flex flex-col gap-4 items-center justify-center relative w-full max-w-[600px]">
-                <div className="flex justify-between w-full items-center">
-                    <select
-                        className="bg-background border rounded p-1 text-sm disabled:opacity-50"
-                        value={difficulty}
-                        onChange={(e) => setDifficulty(Number(e.target.value))}
-                        disabled={game.history().length > 0}
-                    >
-                        {levels.map(l => <option key={l.val} value={l.val}>{l.label}</option>)}
-                    </select>
-                    <div className="text-sm font-bold text-muted-foreground">{isReady ? "Engine Ready" : "Loading..."}</div>
-                </div>
+                <GameHeader 
+                    difficulty={difficulty}
+                    gameActive={game.history().length > 0 && !gameOverReason}
+                    onDifficultyChange={setDifficulty}
+                    orientation={game.turn() === 'w' ? 'white' : 'black'}
+                    isEngineReady={isReady}
+                />
 
                 <div className="w-full aspect-square">
                     <ReactChessboard

@@ -93,5 +93,9 @@
     "avatarIcon": "Icon",
     "avatarColor": "Color",
     "save": "Save",
-    "playMoreGames": "Play more games to see your rating chart"
+    "playMoreGames": "Play more games to see your rating chart",
+    "matchHistory": "Match History",
+    "victory": "Victory",
+    "defeat": "Defeat",
+    "noGamesPlayed": "No games played yet"
 }

@@ -7,6 +7,7 @@ export interface RatingHistoryEntry {
     rating: number;
     timestamp: number;
     result: 'win' | 'loss' | 'draw';
+    opponentDifficulty?: number; // Level 0-24
 }
 
 export interface PlayerStats {
@@ -151,7 +152,8 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
             const newHistoryEntry: RatingHistoryEntry = {
                 rating: newRating,
                 timestamp: Date.now(),
-                result
+                result,
+                opponentDifficulty: difficulty
             };
             const newHistory = [...prev.ratingHistory, newHistoryEntry].slice(-50);
             

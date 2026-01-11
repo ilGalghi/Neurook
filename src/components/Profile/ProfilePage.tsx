@@ -11,7 +11,9 @@ import {
     Edit3,
     Check,
     X,
-    RotateCcw
+    RotateCcw,
+    Clock,
+    Calendar
 } from 'lucide-react';
 import { usePlayerStats, type PlayerStats } from '@/hooks/usePlayerStats';
 import { Button } from '@/components/ui/button';
@@ -252,6 +254,70 @@ export const ProfilePage: React.FC = () => {
                     <div className="mt-4 p-4 rounded-lg bg-muted/50">
                         <p className="text-sm font-medium mb-2">{t('ratingHistory') || 'Rating History'}</p>
                         <RatingChart history={stats.ratingHistory || []} height={120} />
+                    </div>
+                </div>
+
+
+            
+             {/* Match History Card */}
+                <div className="group bg-card border rounded-xl p-5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2.5 rounded-xl bg-gradient-to-br from-green-500/20 to-emerald-500/20 text-green-500 dark:text-green-400">
+                            <Clock className="h-5 w-5" />
+                        </div>
+                        <h2 className="text-lg font-semibold">{t('matchHistory') || 'Match History'}</h2>
+                    </div>
+
+                    <div className="space-y-2">
+                        {stats.ratingHistory.length <= 1 ? (
+                            <div className="text-center text-muted-foreground py-8">
+                                {t('noGamesPlayed') || 'No games played yet'}
+                            </div>
+                        ) : (
+                            [...stats.ratingHistory].reverse().slice(0, 10).map((game, i) => {
+                                if (i === stats.ratingHistory.length - 1) return null; // Skip initial entry
+                                
+                                const isWin = game.result === 'win';
+                                const isLoss = game.result === 'loss';
+
+                                
+                                const date = new Date(game.timestamp);
+                                const isToday = date.toDateString() === new Date().toDateString();
+                                const dateStr = isToday 
+                                    ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                                    : date.toLocaleDateString();
+
+                                return (
+                                    <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
+                                        <div className="flex items-center gap-3">
+                                            <div className={`w-1.5 h-8 rounded-full ${
+                                                isWin ? 'bg-green-500' : isLoss ? 'bg-red-500' : 'bg-yellow-500'
+                                            }`} />
+                                            <div>
+                                                <p className="font-semibold text-sm">
+                                                    {isWin ? (t('victory') || 'Victory') : isLoss ? (t('defeat') || 'Defeat') : (t('draw') || 'Draw')}
+                                                </p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    vs Stockfish {game.opponentDifficulty !== undefined 
+                                                        ? `(Lvl ${game.opponentDifficulty === 24 ? 'MAX' : game.opponentDifficulty})` 
+                                                        : ''}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="text-right">
+                                            <div className="font-mono font-bold text-sm">
+                                                {game.rating}
+                                            </div>
+                                            <div className="text-xs text-muted-foreground flex items-center justify-end gap-1">
+                                                <Calendar className="w-3 h-3" />
+                                                {dateStr}
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })
+                        )}
                     </div>
                 </div>
 
