@@ -12,7 +12,7 @@ import {
 import { Moon, Sun, Palette, Globe, Info, Heart, Github, ChevronRight, Target, HelpCircle } from 'lucide-react';
 
 // Versione dell'app - presa direttamente per semplicità
-const APP_VERSION = "0.0.2";
+const APP_VERSION = "0.0.3";
 const APP_NAME = "Caissa-Node";
 
 interface SettingsPageProps {
