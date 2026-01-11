@@ -49,7 +49,19 @@ function App() {
   };
 
   return (
-    <div className="h-screen w-screen bg-background flex flex-col md:flex-row text-foreground overflow-auto font-sans min-h-screen">
+    <div className="h-screen w-screen bg-background flex flex-col md:flex-row text-foreground font-sans min-h-screen" 
+         style={{ 
+           paddingTop: 'env(safe-area-inset-top)',
+           paddingLeft: 'env(safe-area-inset-left)',
+           paddingRight: 'env(safe-area-inset-right)'
+         }}>
+      
+      {/* Mobile Top Bar */}
+      <div className="md:hidden flex items-center p-3 border-b bg-muted/50 shrink-0 gap-3">
+        <img src="/logo/web/icon-192.png" alt="Caissa Node" className="w-8 h-8 rounded-lg" />
+        <h1 className="font-semibold text-lg tracking-tight">Caissa Node</h1>
+      </div>
+
       {/* Sidebar - Desktop */}
       <div className="hidden md:flex w-16 bg-muted border-r flex-col items-center py-4 gap-4">
         <div className="mb-4">
@@ -155,6 +167,7 @@ function App() {
             toggleTheme={toggleTheme}
             showBestMove={showBestMove}
             setShowBestMove={setShowBestMove}
+            onOpenHelp={() => setShowHelp(true)}
           />
         </div>
       </main>

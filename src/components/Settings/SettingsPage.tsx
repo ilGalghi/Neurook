@@ -9,7 +9,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
-import { Moon, Sun, Palette, Globe, Info, Heart, Github, ChevronRight, Target } from 'lucide-react';
+import { Moon, Sun, Palette, Globe, Info, Heart, Github, ChevronRight, Target, HelpCircle } from 'lucide-react';
 
 // Versione dell'app - presa direttamente per semplicità
 const APP_VERSION = "0.0.2";
@@ -20,9 +20,10 @@ interface SettingsPageProps {
     toggleTheme: () => void;
     showBestMove: boolean;
     setShowBestMove: (value: boolean) => void;
+    onOpenHelp?: () => void;
 }
 
-export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, toggleTheme, showBestMove, setShowBestMove }) => {
+export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, toggleTheme, showBestMove, setShowBestMove, onOpenHelp }) => {
     const { t, i18n } = useTranslation();
 
     const changeLanguage = (value: string) => {
@@ -139,6 +140,20 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, toggleTheme, 
                     </div>
 
                     <div className="space-y-3">
+                        {onOpenHelp && (
+                            <button 
+                                onClick={onOpenHelp}
+                                className="w-full flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors text-left"
+                            >
+                                <div className="flex items-center gap-3">
+                                    <div className="bg-primary/10 p-1.5 rounded-full text-primary">
+                                        <HelpCircle className="h-4 w-4" />
+                                    </div>
+                                    <span className="font-medium">{t('help') || 'Guida / Tutorial'}</span>
+                                </div>
+                                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                            </button>
+                        )}
                         <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50">
                             <div className="flex items-center gap-3">
                                 <span className="text-2xl">♟️</span>
