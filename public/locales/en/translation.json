@@ -55,6 +55,8 @@
     "helpAIDesc": "Click 'Analyze Best Move' or 'Analyze Last Move' to get a detailed explanation from the AI tutor.",
     "helpChatTitle": "Chat with Tutor",
     "helpChatDesc": "Use the chat to ask chess questions. The AI tutor knows the current position and can give you advice.",
+    "aiAnalysisSection": "AI Analysis",
+    "aiAnalysisInfo": "Get powerful insights using Gemini AI",
     "helpHistoryTitle": "Move History",
     "helpHistoryDesc": "The history panel shows all moves in standard algebraic notation (PGN).",
     "helpUndoTitle": "Undo Move",

@@ -3,7 +3,7 @@ import type { EngineEvaluation } from '@/hooks/useStockfish';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { geminiService } from '@/lib/ai/gemini';
-import { Loader2, Microscope, History } from 'lucide-react';
+import { Loader2, Microscope, History, Sparkles } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 
 interface AnalysisPanelProps {
@@ -81,39 +81,56 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
                         </div>
                     )}
 
-                    {showBestMove && evaluation?.bestMove && (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleAnalyzeBest}
-                            disabled={isLoading}
-                            className="w-full"
-                        >
-                            {isLoading && analyzingWhat === 'best' ? (
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            ) : (
-                                <Microscope className="mr-2 h-4 w-4" />
-                            )}
-                            {isLoading && analyzingWhat === 'best' ? t('analyzing') : t('analyzeBestMove')}
-                        </Button>
-                    )}
 
-                    {lastMove && (
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={handleAnalyzeLast}
-                            disabled={isLoading}
-                            className="w-full"
-                        >
-                            {isLoading && analyzingWhat === 'last' ? (
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            ) : (
-                                <History className="mr-2 h-4 w-4" />
+                {/* AI Analysis Section */}
+                {(showBestMove && evaluation?.bestMove || lastMove) && (
+                    <div className="mt-4 border-t pt-4">
+                        <div className="flex items-center gap-2 mb-2">
+                             <Sparkles className="h-4 w-4 text-primary" />
+                             <h3 className="font-semibold text-sm">{t('aiAnalysisSection')}</h3>
+                        </div>
+                        <p className="text-xs text-muted-foreground mb-3">
+                            {t('aiAnalysisInfo')}
+                        </p>
+                        
+                        <div className="flex flex-col gap-2">
+                            {showBestMove && evaluation?.bestMove && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={handleAnalyzeBest}
+                                    disabled={isLoading}
+                                    className="w-full relative overflow-hidden group border-primary/20 hover:border-primary/50"
+                                >
+                                    <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                    {isLoading && analyzingWhat === 'best' ? (
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    ) : (
+                                        <Microscope className="mr-2 h-4 w-4" />
+                                    )}
+                                    {isLoading && analyzingWhat === 'best' ? t('analyzing') : t('analyzeBestMove')}
+                                </Button>
                             )}
-                            {isLoading && analyzingWhat === 'last' ? t('analyzingLastMove') : t('analyzeLastMove')}
-                        </Button>
-                    )}
+
+                            {lastMove && (
+                                <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={handleAnalyzeLast}
+                                    disabled={isLoading}
+                                    className="w-full"
+                                >
+                                    {isLoading && analyzingWhat === 'last' ? (
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    ) : (
+                                        <History className="mr-2 h-4 w-4" />
+                                    )}
+                                    {isLoading && analyzingWhat === 'last' ? t('analyzingLastMove') : t('analyzeLastMove')}
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                )}
                 </div>
 
                 {analysis && (

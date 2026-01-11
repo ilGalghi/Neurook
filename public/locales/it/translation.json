@@ -55,6 +55,8 @@
     "helpAIDesc": "Clicca 'Analizza Miglior Mossa' o 'Analizza Ultima Mossa' per ricevere una spiegazione dettagliata dal tutor AI.",
     "helpChatTitle": "Chat con il Tutor",
     "helpChatDesc": "Usa la chat per fare domande sugli scacchi. Il tutor AI conosce la posizione attuale e può darti consigli.",
+    "aiAnalysisSection": "Analisi AI",
+    "aiAnalysisInfo": "Ottieni potenti analisi usando Gemini AI",
     "helpHistoryTitle": "Cronologia Mosse",
     "helpHistoryDesc": "Il pannello cronologia mostra tutte le mosse della partita in notazione algebrica standard (PGN).",
     "helpUndoTitle": "Annulla Mossa",
