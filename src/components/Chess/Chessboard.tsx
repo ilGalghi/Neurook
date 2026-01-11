@@ -7,7 +7,7 @@ import { useStockfish } from '@/hooks/useStockfish';
 import { Button } from '@/components/ui/button';
 import { AnalysisPanel } from './AnalysisPanel';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw, RotateCcw } from 'lucide-react';
+import { RefreshCw, RotateCcw, AlertTriangle } from 'lucide-react';
 import { geminiService } from '@/lib/ai/gemini';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
 
@@ -43,6 +43,9 @@ export const Chessboard = ({ onStateChange, onHistoryChange, showBestMove = true
 
     // Promotion dialog state
     const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
+
+    // New Game Confirmation state
+    const [showNewGameConfirm, setShowNewGameConfirm] = useState(false);
 
     // Game over state
     const [gameOverReason, setGameOverReason] = useState<GameOverReason>(null);
@@ -183,6 +186,16 @@ export const Chessboard = ({ onStateChange, onHistoryChange, showBestMove = true
     }, [evaluation?.bestMove, game, isReady]);
 
     const resetGame = () => {
+        // If game is in progress and not over, ask for confirmation
+        if (game.history().length > 0 && !gameOverReason) {
+            setShowNewGameConfirm(true);
+            return;
+        }
+
+        confirmResetGame();
+    };
+
+    const confirmResetGame = () => {
         const newGame = new Chess();
         setGame(newGame);
         setFen(newGame.fen());
@@ -191,6 +204,7 @@ export const Chessboard = ({ onStateChange, onHistoryChange, showBestMove = true
         setWinner(null);
         setPendingPromotion(null);
         lastEngineMoveRef.current = null;
+        setShowNewGameConfirm(false);
     };
 
     // Handle promotion piece selection
@@ -402,6 +416,26 @@ export const Chessboard = ({ onStateChange, onHistoryChange, showBestMove = true
                             <Button onClick={resetGame} size="lg" className="mt-4">
                                 <RefreshCw className="mr-2 h-5 w-5" /> {t('newGame')}
                             </Button>
+                        </div>
+                    </div>
+                )}
+
+                {/* New Game Confirmation Overlay */}
+                {showNewGameConfirm && (
+                    <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-50 rounded-lg">
+                        <div className="bg-card border rounded-lg p-8 shadow-xl text-center max-w-sm mx-4">
+                            <AlertTriangle className="h-12 w-12 text-yellow-500 mx-auto mb-4" />
+                            <h3 className="text-xl font-bold mb-6">
+                                {t('newGameConfirm')}
+                            </h3>
+                            <div className="flex gap-4 justify-center">
+                                <Button onClick={() => setShowNewGameConfirm(false)} variant="outline">
+                                    {t('cancel')}
+                                </Button>
+                                <Button onClick={confirmResetGame} variant="destructive">
+                                    {t('yes')}
+                                </Button>
+                            </div>
                         </div>
                     </div>
                 )}

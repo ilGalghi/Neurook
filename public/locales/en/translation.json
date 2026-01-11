@@ -1,6 +1,9 @@
 {
     "appTitle": "Caissa Node",
     "newGame": "New Game",
+    "newGameConfirm": "Are you sure you want to start a new game?",
+    "yes": "Yes",
+    "cancel": "Cancel",
     "evaluation": "Evaluation",
     "mate": "Mate",
     "depth": "Depth",

@@ -1,6 +1,9 @@
 {
     "appTitle": "Caissa Node",
     "newGame": "Nuova Partita",
+    "newGameConfirm": "Sicuro di voler iniziare nuova partita?",
+    "yes": "Sì",
+    "cancel": "Annulla",
     "evaluation": "Valutazione",
     "mate": "Matto",
     "depth": "Profondità",
