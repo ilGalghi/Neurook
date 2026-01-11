@@ -48,6 +48,11 @@ function App() {
   const [currentEval, setCurrentEval] = useState<any>(null);
   const [moveHistory, setMoveHistory] = useState<string[]>([]);
   const [detectedOpenings, setDetectedOpenings] = useState<Set<string>>(new Set());
+  const [gameStatus, setGameStatus] = useState<{ isOver: boolean, winner: string | null, reason: string | null }>({
+    isOver: false,
+    winner: null,
+    reason: null
+  });
 
   // Handle Chat Message
   const handleSendMessage = async (input: string) => {
@@ -55,7 +60,11 @@ function App() {
       setIsAiThinking(true);
       
       try {
-          const response = await geminiService.chat(input, { fen: currentFen, evalData: currentEval || {} });
+          const response = await geminiService.chat(input, { 
+            fen: currentFen, 
+            evalData: currentEval || {},
+            gameStatus: gameStatus.isOver ? gameStatus : undefined
+          });
           setChatMessages(prev => [...prev, { role: 'ai', content: response }]);
       } catch (error: any) {
           setChatMessages(prev => [...prev, { role: 'ai', content: `Error: ${error.message || 'Unknown error'}` }]);
@@ -201,10 +210,21 @@ function App() {
               onHistoryChange={(history) => {
                 setMoveHistory(history);
               }}
-              onGameEnd={(result, difficulty) => {
+              onGameEnd={(result, difficulty, reason) => {
                 recordGameResult(result, difficulty);
+                setGameStatus({
+                  isOver: true,
+                  winner: result === 'win' ? 'white' : (result === 'loss' ? 'black' : null),
+                  reason: reason
+                });
               }}
               showBestMove={showBestMove}
+              onGameReset={() => {
+                setChatMessages([
+                  { role: 'ai', content: 'Hello! I am your AI Chess Tutor. Ask me anything about the position.' }
+                ]);
+                setGameStatus({ isOver: false, winner: null, reason: null });
+              }}
             />
           </div>
 

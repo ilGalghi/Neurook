@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { AnalysisPanel } from './AnalysisPanel';
 import { GameHeader } from './GameHeader';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw, RotateCcw, AlertTriangle } from 'lucide-react';
+import { RefreshCw, RotateCcw, AlertTriangle, X } from 'lucide-react';
 import { geminiService } from '@/lib/ai/gemini';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
 
@@ -23,8 +23,9 @@ const PROMOTION_PIECES: { piece: PieceSymbol; unicode: { w: string; b: string } 
 interface ChessboardProps {
     onStateChange?: (fen: string, evaluation: EngineEvaluation | null) => void;
     onHistoryChange?: (history: string[]) => void;
-    onGameEnd?: (result: 'win' | 'loss' | 'draw', difficulty: number) => void;
+    onGameEnd?: (result: 'win' | 'loss' | 'draw', difficulty: number, reason: string) => void;
     showBestMove?: boolean;
+    onGameReset?: () => void;
 }
 
 interface PendingPromotion {
@@ -34,7 +35,7 @@ interface PendingPromotion {
 
 type GameOverReason = 'checkmate' | 'stalemate' | 'draw' | 'threefold' | 'insufficient' | null;
 
-export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBestMove = true }: ChessboardProps) => {
+export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBestMove = true, onGameReset }: ChessboardProps) => {
     const { t } = useTranslation();
     const [game, setGame] = useState(new Chess());
     const { isReady, evaluation, setPosition, go, setSkillLevel, sendCommand } = useStockfish();
@@ -52,33 +53,40 @@ export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBest
     // Game over state
     const [gameOverReason, setGameOverReason] = useState<GameOverReason>(null);
     const [winner, setWinner] = useState<'white' | 'black' | 'draw' | null>(null);
+    const [showGameOverDialog, setShowGameOverDialog] = useState(false);
 
     // Check for game over after each move
     const checkGameOver = (g: Chess) => {
         if (g.isCheckmate()) {
             setGameOverReason('checkmate');
+            setWinner(g.turn() === 'w' ? 'black' : 'white');
+            setShowGameOverDialog(true);
             const winnerColor = g.turn() === 'w' ? 'black' : 'white';
-            setWinner(winnerColor);
-            // Player plays as White, so if White wins it's a 'win', Black wins is 'loss'
-            const result = winnerColor === 'white' ? 'win' : 'loss';
-            onGameEnd?.(result, difficulty);
+             const result = winnerColor === 'white' ? 'win' : 'loss';
+            onGameEnd?.(result, difficulty, 'Checkmate');
         } else if (g.isStalemate()) {
             setGameOverReason('stalemate');
             setWinner('draw');
-            onGameEnd?.('draw', difficulty);
+            setShowGameOverDialog(true);
+            onGameEnd?.('draw', difficulty, 'Stalemate');
         } else if (g.isDraw()) {
+            let reason = 'Draw';
             if (g.isThreefoldRepetition()) {
                 setGameOverReason('threefold');
+                reason = 'Threefold Repetition';
             } else if (g.isInsufficientMaterial()) {
                 setGameOverReason('insufficient');
+                reason = 'Insufficient Material';
             } else {
                 setGameOverReason('draw');
             }
             setWinner('draw');
-            onGameEnd?.('draw', difficulty);
+            setShowGameOverDialog(true);
+            onGameEnd?.('draw', difficulty, reason);
         } else {
             setGameOverReason(null);
             setWinner(null);
+            setShowGameOverDialog(false);
         }
     };
 
@@ -213,6 +221,8 @@ export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBest
         setPendingPromotion(null);
         lastEngineMoveRef.current = null;
         setShowNewGameConfirm(false);
+        setShowGameOverDialog(false);
+        onGameReset?.();
     };
 
     // Handle promotion piece selection
@@ -261,6 +271,7 @@ export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBest
         setWinner(null);
         setOptionSquares({});
         lastEngineMoveRef.current = null;
+        setShowGameOverDialog(false);
     };
 
 
@@ -389,9 +400,17 @@ export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBest
                 )}
 
                 {/* Game Over Overlay */}
-                {gameOverReason && (
+                {gameOverReason && showGameOverDialog && (
                     <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-50 rounded-lg">
-                        <div className="bg-card border rounded-lg p-8 shadow-xl text-center">
+                        <div className="bg-card border rounded-lg p-8 shadow-xl text-center relative">
+                            <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="absolute top-2 right-2 hover:bg-muted"
+                                onClick={() => setShowGameOverDialog(false)}
+                            >
+                                <X className="h-4 w-4" />
+                            </Button>
                             <h2 className="text-3xl font-bold mb-2">
                                 {gameOverReason === 'checkmate' && (t('checkmate') || 'Scacco Matto!')}
                                 {gameOverReason === 'stalemate' && (t('stalemate') || 'Stallo!')}

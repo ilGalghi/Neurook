@@ -24,7 +24,7 @@ export class GeminiService {
         if (!this.model) throw new Error("API Key not set");
 
         const prompt = `
-        Act as a Chess Grandmaster Tutor. 
+        Act as a Chess Grandmaster Tutor. The user playing against the engine is always White. 
         Analyze this position: FEN: ${fen}
         Engine Evaluation: ${JSON.stringify(evalData)}
         History: ${history.join(' ')}
@@ -44,7 +44,7 @@ export class GeminiService {
         const isItalian = language.startsWith('it');
 
         const prompt = `
-        Act as a Chess Grandmaster Tutor.
+        Act as a Chess Grandmaster Tutor. The user playing against the engine is always White.
         Position FEN: ${fen}
         The engine suggests playing: ${bestMove}
         Engine Evaluation: ${JSON.stringify(evalData)}
@@ -75,7 +75,7 @@ export class GeminiService {
         const isItalian = language.startsWith('it');
 
         const prompt = `
-        Act as a Chess Grandmaster Tutor.
+        Act as a Chess Grandmaster Tutor. The user playing against the engine is always White.
         Current Position FEN: ${fen}
         The last move played was: ${lastMove}
         Engine Evaluation: ${JSON.stringify(evalData)}
@@ -100,15 +100,26 @@ export class GeminiService {
         }
     }
 
-    async chat(message: string, context: { fen: string, evalData: any }) {
+    async chat(message: string, context: { fen: string, evalData: any, gameStatus?: { isOver: boolean, winner: string | null, reason: string | null } }) {
         if (!this.model) {
             console.error("GeminiService: API Key not set or model initialization failed.");
             window.ipcRenderer?.send('log', "GeminiService: API Key missing or init failed");
             throw new Error("API Key not set");
         }
 
+        let gameStatusInfo = "";
+        if (context.gameStatus?.isOver) {
+            gameStatusInfo = `
+            The game is OVER.
+            Result: ${context.gameStatus.winner ? (context.gameStatus.winner === 'white' ? 'White won' : 'Black won') : 'Draw'}.
+            Reason: ${context.gameStatus.reason}.
+            `;
+        }
+
         const prompt = `
          Context: FEN: ${context.fen}, Eval: ${JSON.stringify(context.evalData)}
+         The user playing against the engine is always White.
+         ${gameStatusInfo}
          User Question: ${message}
          
          Answer as a Chess Tutor.
