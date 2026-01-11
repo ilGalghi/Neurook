@@ -3,19 +3,25 @@ import { Button } from '@/components/ui/button';
 import { geminiService } from '@/lib/ai/gemini';
 import Markdown from 'react-markdown';
 
-interface ChatInterfaceProps {
-    fen?: string;
-    evaluation?: any;
+export interface ChatMessage {
+    role: 'user' | 'ai';
+    content: string;
 }
 
-export const ChatInterface = ({ fen = 'start', evaluation = {} }: ChatInterfaceProps) => {
-    const [messages, setMessages] = useState<{ role: 'user' | 'ai', content: string }[]>([
-        { role: 'ai', content: 'Hello! I am your AI Chess Tutor. Configure your API Key to start.' }
-    ]);
+interface ChatInterfaceProps {
+    messages: ChatMessage[];
+    onSendMessage: (message: string) => void;
+    loading: boolean;
+}
+
+export const ChatInterface = ({ 
+    messages,
+    onSendMessage,
+    loading
+}: ChatInterfaceProps) => {
     const [input, setInput] = useState('');
     const [apiKey, setApiKey] = useState('');
     const [hasKey, setHasKey] = useState(false);
-    const [loading, setLoading] = useState(false);
 
     // Ref for auto-scrolling - use container ref instead of end element
     const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -36,7 +42,6 @@ export const ChatInterface = ({ fen = 'start', evaluation = {} }: ChatInterfaceP
             geminiService.init(key);
             setApiKey(key);
             setHasKey(true);
-            setMessages([{ role: 'ai', content: 'Ready to help! Ask me anything about the position.' }]);
         }
     }, []);
 
@@ -45,30 +50,13 @@ export const ChatInterface = ({ fen = 'start', evaluation = {} }: ChatInterfaceP
             localStorage.setItem('GEMINI_API_KEY', apiKey);
             geminiService.init(apiKey);
             setHasKey(true);
-            setMessages(prev => [...prev, { role: 'ai', content: 'API Key saved!' }]);
         }
     };
 
-    const sendMessage = async () => {
+    const handleSend = () => {
         if (!input.trim() || !hasKey) return;
-
-        const userMsg = input;
-        setMessages(prev => [...prev, { role: 'user', content: userMsg }]);
+        onSendMessage(input);
         setInput('');
-        setLoading(true);
-
-        try {
-            // Use real FEN and evaluation from props
-            console.log('Sending message to AI:', userMsg, 'FEN:', fen);
-            const response = await geminiService.chat(userMsg, { fen, evalData: evaluation || {} });
-            console.log('AI Response:', response);
-            setMessages(prev => [...prev, { role: 'ai', content: response }]);
-        } catch (error: any) {
-            console.error('AI Error:', error);
-            setMessages(prev => [...prev, { role: 'ai', content: `Error: ${error.message || 'Unknown error'}` }]);
-        } finally {
-            setLoading(false);
-        }
     };
 
     return (
@@ -126,11 +114,11 @@ export const ChatInterface = ({ fen = 'start', evaluation = {} }: ChatInterfaceP
                             className="flex-1 bg-transparent border rounded px-2 py-1 text-sm outline-none focus:ring-1 ring-ring"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+                            onKeyDown={(e) => e.key === 'Enter' && handleSend()}
                             placeholder="Ask..."
                             disabled={loading}
                         />
-                        <Button size="sm" onClick={sendMessage} disabled={loading}>Send</Button>
+                        <Button size="sm" onClick={handleSend} disabled={loading}>Send</Button>
                     </div>
                 )}
             </div>

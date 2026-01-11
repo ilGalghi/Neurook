@@ -9,6 +9,10 @@ import { Settings, Gamepad2, HelpCircle, User } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { usePlayerStats } from '@/hooks/usePlayerStats'
 import { storageService } from '@/lib/storage'
+import { OPENINGS } from '@/lib/chess/openings'
+import { Toast } from '@/components/ui/Toast'
+import type { ChatMessage } from '@/components/AI/ChatInterface'
+import { geminiService } from '@/lib/ai/gemini'
 
 function App() {
   const { t } = useTranslation();
@@ -17,6 +21,16 @@ function App() {
   const [showBestMove, setShowBestMove] = useState(true);
   const [showHelp, setShowHelp] = useState(false);
   const { recordGameResult } = usePlayerStats();
+
+  // Chat State
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
+      { role: 'ai', content: 'Hello! I am your AI Chess Tutor. Ask me anything about the position.' }
+  ]);
+  const [isAiThinking, setIsAiThinking] = useState(false);
+
+  // Toast State
+  const [toastMessage, setToastMessage] = useState('');
+  const [showToast, setShowToast] = useState(false);
 
   // Load saved theme
   useEffect(() => {
@@ -33,8 +47,24 @@ function App() {
   const [currentFen, setCurrentFen] = useState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
   const [currentEval, setCurrentEval] = useState<any>(null);
   const [moveHistory, setMoveHistory] = useState<string[]>([]);
+  const [detectedOpenings, setDetectedOpenings] = useState<Set<string>>(new Set());
 
-  // Format moves as PGN (1. e4 e5 2. Nf3 Nc6...)
+  // Handle Chat Message
+  const handleSendMessage = async (input: string) => {
+      setChatMessages(prev => [...prev, { role: 'user', content: input }]);
+      setIsAiThinking(true);
+      
+      try {
+          const response = await geminiService.chat(input, { fen: currentFen, evalData: currentEval || {} });
+          setChatMessages(prev => [...prev, { role: 'ai', content: response }]);
+      } catch (error: any) {
+          setChatMessages(prev => [...prev, { role: 'ai', content: `Error: ${error.message || 'Unknown error'}` }]);
+      } finally {
+          setIsAiThinking(false);
+      }
+  };
+
+  // Format moves as PGN and Check for Openings
   const formatPGN = (moves: string[]): string => {
     if (moves.length === 0) return t('noMoves') || 'Nessuna mossa';
 
@@ -45,7 +75,31 @@ function App() {
       }
       pgn += moves[i] + ' ';
     }
-    return pgn.trim();
+    const cleanPGN = pgn.trim();
+
+    // Opening Detection Logic
+    // Only check if it's a new move sequence we haven't checked for this specific PGN
+    // Check against OPENINGS database
+    const openingName = OPENINGS[cleanPGN];
+    if (openingName && !detectedOpenings.has(cleanPGN)) {
+        // Determine who completed the opening move
+        const isWhite = moves.length % 2 !== 0;
+        const playerColor = isWhite ? (t('white') || 'White') : (t('black') || 'Black');
+        
+        // Found a new opening/variation!
+        const msg = `${playerColor}: ${openingName}`;
+        setToastMessage(msg);
+        setShowToast(true);
+        
+        // Add to chat
+        const infoMsg = `System: **${playerColor}** played **${openingName}**.`;
+        setChatMessages(prev => [...prev, { role: 'ai', content: infoMsg }]);
+        
+        // Mark as detected to avoid spamming for same PGN (though PGN changes every move)
+        setDetectedOpenings(prev => new Set(prev).add(cleanPGN));
+    }
+
+    return cleanPGN;
   };
 
   useEffect(() => {
@@ -164,8 +218,12 @@ function App() {
               </div>
             </div>
             <div className="flex-1 min-h-[350px] xl:min-h-0">
-              <ChatInterface fen={currentFen} evaluation={currentEval} />
-            </div>
+                <ChatInterface 
+                    messages={chatMessages}
+                    onSendMessage={handleSendMessage}
+                    loading={isAiThinking}
+                />
+              </div>
           </div>
         </div>
 
@@ -230,6 +288,13 @@ function App() {
 
       {/* Help Dialog */}
       <HelpDialog isOpen={showHelp} onClose={() => setShowHelp(false)} />
+
+      {/* Floating Elements */}
+      <Toast 
+        message={toastMessage} 
+        isVisible={showToast} 
+        onClose={() => setShowToast(false)} 
+      />
     </div>
   )
 }

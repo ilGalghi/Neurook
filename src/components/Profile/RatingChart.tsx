@@ -49,14 +49,14 @@ export const RatingChart: React.FC<RatingChartProps> = ({ history, height = 200 
     const gradientId = `colorRating_${isPositive ? 'up' : 'down'}`;
 
     return (
-        <div style={{ height, width: '100%' }}>
+        <div style={{ height, width: '100%' }} className="outline-none">
             <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
                     data={data}
                     margin={{
                         top: 10,
                         right: 10,
-                        left: -20,
+                        left: 0,
                         bottom: 0,
                     }}
                 >
