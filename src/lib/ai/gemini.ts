@@ -100,7 +100,7 @@ export class GeminiService {
         }
     }
 
-    async chat(message: string, context: { fen: string, evalData: any, gameStatus?: { isOver: boolean, winner: string | null, reason: string | null } }) {
+    async chat(message: string, context: { fen: string, pgn: string, evalData: any, gameStatus?: { isOver: boolean, winner: string | null, reason: string | null } }) {
         if (!this.model) {
             console.error("GeminiService: API Key not set or model initialization failed.");
             window.ipcRenderer?.send('log', "GeminiService: API Key missing or init failed");
@@ -117,7 +117,10 @@ export class GeminiService {
         }
 
         const prompt = `
-         Context: FEN: ${context.fen}, Eval: ${JSON.stringify(context.evalData)}
+         Context: 
+         Current FEN: ${context.fen}
+         Game History (PGN): ${context.pgn}
+         Eval: ${JSON.stringify(context.evalData)}
          The user playing against the engine is always White.
          ${gameStatusInfo}
          User Question: ${message}

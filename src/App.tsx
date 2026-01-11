@@ -61,7 +61,8 @@ function App() {
       
       try {
           const response = await geminiService.chat(input, { 
-            fen: currentFen, 
+            fen: currentFen,
+            pgn: formatPGN(moveHistory),
             evalData: currentEval || {},
             gameStatus: gameStatus.isOver ? gameStatus : undefined
           });
@@ -237,7 +238,7 @@ function App() {
                 {formatPGN(moveHistory)}
               </div>
             </div>
-            <div className="flex-1 min-h-[350px] xl:min-h-0">
+            <div className="flex-1 min-h-[350px] xl:min-h-0 max-h-[600px]">
                 <ChatInterface 
                     messages={chatMessages}
                     onSendMessage={handleSendMessage}

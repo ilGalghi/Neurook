@@ -10,6 +10,7 @@ export const OPENINGS: Record<string, string> = {
     "1. e4 e5 2. Nf3 Nf6": "Petrov's Defense",
     "1. e4 e5 2. f4": "King's Gambit",
     "1. e4 e5 2. Nc3": "Vienna Game",
+    "1. e4 e5 2. Ke2": "Bongcloud Attack",
 
     // Semi-Open Games (1. e4 other)
     "1. e4 c5": "Sicilian Defense",
