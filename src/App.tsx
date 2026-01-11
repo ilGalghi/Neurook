@@ -49,7 +49,9 @@ function App() {
     <div className="h-screen w-screen bg-background flex flex-col md:flex-row text-foreground overflow-auto font-sans min-h-screen">
       {/* Sidebar - Desktop */}
       <div className="hidden md:flex w-16 bg-muted border-r flex-col items-center py-4 gap-4">
-        <div className="font-bold text-xl text-primary mb-4">CN</div>
+        <div className="mb-4">
+          <img src="/logo/web/icon-192.png" alt="Caissa Node" className="w-10 h-10 rounded-xl" />
+        </div>
 
         <div className="flex flex-col gap-2 w-full px-2">
           <Button
@@ -135,7 +137,9 @@ function App() {
         >
           <Gamepad2 className="h-5 w-5" />
         </Button>
-        <div className="font-bold text-lg text-primary">CN</div>
+        <div className="">
+          <img src="/logo/web/icon-192.png" alt="Caissa Node" className="w-10 h-10 rounded-xl" />
+        </div>
         <Button
           variant={view === 'settings' ? "secondary" : "ghost"}
           size="icon"

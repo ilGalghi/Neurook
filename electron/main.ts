@@ -28,7 +28,7 @@ function createWindow() {
     win = new BrowserWindow({
         width: 1280,
         height: 800,
-        icon: path.join(publicDir, 'electron-vite.svg'),
+        icon: path.join(publicDir, 'logo/web/icon-512.png'),
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             nodeIntegration: true,
