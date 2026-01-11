@@ -126,7 +126,7 @@ function App() {
       </main>
 
       {/* Bottom Navigation - Mobile */}
-      <div className="md:hidden flex bg-muted border-t items-center justify-around py-2 shrink-0">
+      <div className="md:hidden flex bg-muted border-t items-center justify-around py-2 shrink-0" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}>
         <Button
           variant={view === 'chess' ? "secondary" : "ghost"}
           size="icon"

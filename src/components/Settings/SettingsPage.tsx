@@ -31,17 +31,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, toggleTheme, 
 
     return (
         <div className="flex-1 flex flex-col gap-6 p-4 sm:p-8 max-w-2xl mx-auto w-full">
-            {/* Header con gradiente */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent p-6 sm:p-8 border">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-primary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
-                <div className="relative">
-                    <h1 className="text-3xl sm:text-4xl font-bold mb-2 bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text">
-                        {t('settings')}
-                    </h1>
-                    <p className="text-muted-foreground text-sm sm:text-base">
-                        {t('generalSettings')}
-                    </p>
-                </div>
+            {/* Header moderno e minimale */}
+            <div className="pb-2 border-b">
+                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
+                    {t('settings')}
+                </h1>
+                <p className="text-muted-foreground text-sm mt-1">
+                    {t('generalSettings')}
+                </p>
             </div>
 
             {/* Settings Cards */}
