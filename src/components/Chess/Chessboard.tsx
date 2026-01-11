@@ -22,6 +22,7 @@ const PROMOTION_PIECES: { piece: PieceSymbol; unicode: { w: string; b: string } 
 interface ChessboardProps {
     onStateChange?: (fen: string, evaluation: EngineEvaluation | null) => void;
     onHistoryChange?: (history: string[]) => void;
+    onGameEnd?: (result: 'win' | 'loss' | 'draw', difficulty: number) => void;
     showBestMove?: boolean;
 }
 
@@ -32,7 +33,7 @@ interface PendingPromotion {
 
 type GameOverReason = 'checkmate' | 'stalemate' | 'draw' | 'threefold' | 'insufficient' | null;
 
-export const Chessboard = ({ onStateChange, onHistoryChange, showBestMove = true }: ChessboardProps) => {
+export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBestMove = true }: ChessboardProps) => {
     const { t } = useTranslation();
     const [game, setGame] = useState(new Chess());
     const { isReady, evaluation, setPosition, go, setSkillLevel, sendCommand } = useStockfish();
@@ -55,10 +56,15 @@ export const Chessboard = ({ onStateChange, onHistoryChange, showBestMove = true
     const checkGameOver = (g: Chess) => {
         if (g.isCheckmate()) {
             setGameOverReason('checkmate');
-            setWinner(g.turn() === 'w' ? 'black' : 'white');
+            const winnerColor = g.turn() === 'w' ? 'black' : 'white';
+            setWinner(winnerColor);
+            // Player plays as White, so if White wins it's a 'win', Black wins is 'loss'
+            const result = winnerColor === 'white' ? 'win' : 'loss';
+            onGameEnd?.(result, difficulty);
         } else if (g.isStalemate()) {
             setGameOverReason('stalemate');
             setWinner('draw');
+            onGameEnd?.('draw', difficulty);
         } else if (g.isDraw()) {
             if (g.isThreefoldRepetition()) {
                 setGameOverReason('threefold');
@@ -68,6 +74,7 @@ export const Chessboard = ({ onStateChange, onHistoryChange, showBestMove = true
                 setGameOverReason('draw');
             }
             setWinner('draw');
+            onGameEnd?.('draw', difficulty);
         } else {
             setGameOverReason(null);
             setWinner(null);

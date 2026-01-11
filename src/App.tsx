@@ -1,18 +1,21 @@
 import { Chessboard } from '@/components/Chess/Chessboard'
 import { ChatInterface } from '@/components/AI/ChatInterface'
 import { SettingsPage } from '@/components/Settings/SettingsPage'
+import { ProfilePage } from '@/components/Profile/ProfilePage'
 import { HelpDialog } from '@/components/HelpDialog'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Settings, Gamepad2, HelpCircle } from 'lucide-react'
+import { Settings, Gamepad2, HelpCircle, User } from 'lucide-react'
 import { useState, useEffect } from 'react'
+import { usePlayerStats } from '@/hooks/usePlayerStats'
 
 function App() {
   const { t } = useTranslation();
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [view, setView] = useState<'chess' | 'settings'>('chess');
+  const [view, setView] = useState<'chess' | 'settings' | 'profile'>('chess');
   const [showBestMove, setShowBestMove] = useState(true);
   const [showHelp, setShowHelp] = useState(false);
+  const { recordGameResult } = usePlayerStats();
 
   // Shared game state for AI context
   const [currentFen, setCurrentFen] = useState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
@@ -64,6 +67,15 @@ function App() {
             <Gamepad2 className="h-5 w-5" />
           </Button>
           <Button
+            variant={view === 'profile' ? "secondary" : "ghost"}
+            size="icon"
+            onClick={() => setView('profile')}
+            title={t('profile')}
+            className="w-full"
+          >
+            <User className="h-5 w-5" />
+          </Button>
+          <Button
             variant={view === 'settings' ? "secondary" : "ghost"}
             size="icon"
             onClick={() => setView('settings')}
@@ -97,6 +109,9 @@ function App() {
               onHistoryChange={(history) => {
                 setMoveHistory(history);
               }}
+              onGameEnd={(result, difficulty) => {
+                recordGameResult(result, difficulty);
+              }}
               showBestMove={showBestMove}
             />
           </div>
@@ -114,6 +129,11 @@ function App() {
               <ChatInterface fen={currentFen} evaluation={currentEval} />
             </div>
           </div>
+        </div>
+
+        {/* Profile View */}
+        <div className={`flex-1 ${view === 'profile' ? '' : 'hidden'}`}>
+          <ProfilePage />
         </div>
 
         {/* Settings View */}
@@ -137,9 +157,14 @@ function App() {
         >
           <Gamepad2 className="h-5 w-5" />
         </Button>
-        <div className="">
-          <img src="/logo/web/icon-192.png" alt="Caissa Node" className="w-10 h-10 rounded-xl" />
-        </div>
+        <Button
+          variant={view === 'profile' ? "secondary" : "ghost"}
+          size="icon"
+          onClick={() => setView('profile')}
+          title={t('profile')}
+        >
+          <User className="h-5 w-5" />
+        </Button>
         <Button
           variant={view === 'settings' ? "secondary" : "ghost"}
           size="icon"
