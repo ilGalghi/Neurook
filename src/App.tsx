@@ -24,21 +24,21 @@ function App() {
   const [showHelp, setShowHelp] = useState(false);
   const { recordGameResult } = usePlayerStats();
 
-  // Global Haptic Feedback for Touches
+  // Global Haptic Feedback for Clicks (not scrolls/touches)
   useEffect(() => {
-    const handleTouch = (e: PointerEvent) => {
-        // Only vibrate if the user touched an interactive element
+    const handleClick = (e: MouseEvent) => {
+        // Only vibrate on actual clicks of interactive elements
         const target = e.target as HTMLElement;
-        const interactive = target.closest('button, a, input, [role="button"], .interactive');
+        const interactive = target.closest('button, a, input, select, [role="button"], .interactive');
         
         if (interactive) {
             hapticsService.vibrateTouch();
         }
     };
 
-    window.addEventListener('pointerdown', handleTouch);
+    window.addEventListener('click', handleClick);
     return () => {
-        window.removeEventListener('pointerdown', handleTouch);
+        window.removeEventListener('click', handleClick);
     };
   }, []);
 

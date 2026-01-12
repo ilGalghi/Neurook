@@ -6,61 +6,56 @@ export class HapticsService {
   constructor() {
     // Only enable by default on mobile, and ensure it's not desktop
     this.enabled = localStorage.getItem('chess_haptics') === 'true';
+    console.log('[Haptics] Initialized, enabled:', this.enabled, 'supported:', this.isSupported());
   }
 
   isSupported() {
-    // Simple check: most desktop browsers support vibrate API but don't vibrate.
-    // We want to be strict: only vibrate if we are on a mobile device.
-    // Using simple User Agent check as lightweight solution for detecting mobile environment vs desktop.
-    // Capacitor's Haptics plugin works fine in WebView.
+    // Capacitor runs in a WebView, so we check if we're on mobile
     const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
     return isMobile;
   }
 
-  // Micro vibration for general UI interactions
-  // Using selectionStart which often provides a crisper "tick" on Android/iOS
+  // Light haptic feedback - the most subtle impact style
+  private async triggerHaptic() {
+    if (!this.enabled) {
+      console.log('[Haptics] Skipped: disabled');
+      return;
+    }
+    if (!this.isSupported()) {
+      console.log('[Haptics] Skipped: not supported');
+      return;
+    }
+    
+    try {
+      console.log('[Haptics] Triggering light impact...');
+      await Haptics.impact({ style: ImpactStyle.Light });
+      console.log('[Haptics] Success');
+    } catch (e) {
+      console.error('[Haptics] Error:', e);
+    }
+  }
+
+  // All haptic methods use the same light, professional feedback
   async vibrateTouch() {
-    if (!this.enabled || !this.isSupported()) return;
-    try {
-        await Haptics.selectionStart();
-    } catch (e) {
-        // Fallback or ignore
-    }
+    await this.triggerHaptic();
   }
 
-  // Light vibration for moves
   async vibrateMove() {
-    if (!this.enabled || !this.isSupported()) return;
-    try {
-        await Haptics.impact({ style: ImpactStyle.Light });
-    } catch (e) {
-        // Fallback
-    }
+    await this.triggerHaptic();
   }
 
-  // Medium vibration for captures
   async vibrateCapture() {
-    if (!this.enabled || !this.isSupported()) return;
-    try {
-        await Haptics.impact({ style: ImpactStyle.Medium });
-    } catch (e) {
-        // Fallback
-    }
+    await this.triggerHaptic();
   }
 
-  // Heavy vibration for game over / check
   async vibrateNotify() {
-    if (!this.enabled || !this.isSupported()) return;
-    try {
-        await Haptics.impact({ style: ImpactStyle.Heavy });
-    } catch (e) {
-        // Fallback
-    }
+    await this.triggerHaptic();
   }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
     localStorage.setItem('chess_haptics', String(this.enabled));
+    console.log('[Haptics] setEnabled:', enabled);
   }
 
   isEnabled() {

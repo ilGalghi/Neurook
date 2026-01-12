@@ -103,5 +103,5 @@
     "soundEffects": "Sound Effects",
     "soundEffectsDesc": "Enable game audio",
     "hapticFeedback": "Haptic Feedback",
-    "hapticFeedbackDesc": "Vibration during game"
+    "hapticFeedbackDesc": "Haptic feedback for all interactions"
 }

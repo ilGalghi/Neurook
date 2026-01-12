@@ -103,5 +103,5 @@
     "soundEffects": "Effetti Sonori",
     "soundEffectsDesc": "Abilita i suoni di gioco",
     "hapticFeedback": "Feedback Tattile",
-    "hapticFeedbackDesc": "Vibrazione durante il gioco"
+    "hapticFeedbackDesc": "Feedback aptico per tutte le interazioni"
 }
