@@ -98,5 +98,10 @@
     "matchHistory": "Match History",
     "victory": "Victory",
     "defeat": "Defeat",
-    "noGamesPlayed": "No games played yet"
+    "noGamesPlayed": "No games played yet",
+    "soundAndHaptics": "Sound & Feedback",
+    "soundEffects": "Sound Effects",
+    "soundEffectsDesc": "Enable game audio",
+    "hapticFeedback": "Haptic Feedback",
+    "hapticFeedbackDesc": "Vibration during game"
 }

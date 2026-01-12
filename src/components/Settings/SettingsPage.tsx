@@ -9,10 +9,13 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
-import { Moon, Sun, Palette, Globe, Info, Heart, Github, ChevronRight, Target, HelpCircle } from 'lucide-react';
+import { Moon, Sun, Palette, Globe, Info, Heart, Github, ChevronRight, Target, HelpCircle, Volume2 } from 'lucide-react';
+import { audioService } from '@/lib/audio';
+import { hapticsService } from '@/lib/haptics';
+import { useState, useEffect } from 'react';
 
 // Versione dell'app - presa direttamente per semplicità
-const APP_VERSION = "0.0.4";
+const APP_VERSION = "0.0.5";
 const APP_NAME = "Caissa-Node";
 
 interface SettingsPageProps {
@@ -25,6 +28,17 @@ interface SettingsPageProps {
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, setTheme, showBestMove, setShowBestMove, onOpenHelp }) => {
     const { t, i18n } = useTranslation();
+    const [soundEnabled, setSoundEnabled] = useState(!audioService.isMuted());
+    const [hapticsEnabled, setHapticsEnabled] = useState(hapticsService.isEnabled());
+    const isHapticsSupported = hapticsService.isSupported();
+
+    useEffect(() => {
+        audioService.setMuted(!soundEnabled);
+    }, [soundEnabled]);
+
+    useEffect(() => {
+        hapticsService.setEnabled(hapticsEnabled);
+    }, [hapticsEnabled]);
 
     const changeLanguage = (value: string) => {
         i18n.changeLanguage(value);
@@ -159,6 +173,51 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, setTheme, sho
                             checked={showBestMove}
                             onCheckedChange={setShowBestMove}
                         />
+                    </div>
+                </div>
+
+                {/* Sound & Haptics Section */}
+                <div className="group bg-card border rounded-xl p-5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2.5 rounded-xl bg-gradient-to-br from-pink-500/20 to-rose-500/20 text-pink-500 dark:text-pink-400">
+                            <Volume2 className="h-5 w-5" />
+                        </div>
+                        <h2 className="text-lg font-semibold">{t('soundAndHaptics') || 'Suoni e Feedback'}</h2>
+                    </div>
+
+                    <div className="flex flex-col gap-3">
+                        <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
+                            <div className="flex flex-col gap-0.5">
+                                <Label htmlFor="sound-enabled" className="text-base font-medium cursor-pointer">
+                                    {t('soundEffects') || 'Effetti Sonori'}
+                                </Label>
+                                <span className="text-sm text-muted-foreground">
+                                    {t('soundEffectsDesc') || 'Abilita i suoni di gioco'}
+                                </span>
+                            </div>
+                            <Switch
+                                id="sound-enabled"
+                                checked={soundEnabled}
+                                onCheckedChange={setSoundEnabled}
+                            />
+                        </div>
+
+                        <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
+                            <div className="flex flex-col gap-0.5">
+                                <Label htmlFor="haptics-enabled" className="text-base font-medium cursor-pointer">
+                                    {t('hapticFeedback') || 'Feedback Tattile'}
+                                </Label>
+                                <span className="text-sm text-muted-foreground">
+                                    {t('hapticFeedbackDesc') || 'Vibrazione durante il gioco'}
+                                </span>
+                            </div>
+                            <Switch
+                                id="haptics-enabled"
+                                checked={hapticsEnabled}
+                                onCheckedChange={setHapticsEnabled}
+                                disabled={!isHapticsSupported}
+                            />
+                        </div>
                     </div>
                 </div>
 

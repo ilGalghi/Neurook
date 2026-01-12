@@ -11,6 +11,8 @@ import { useTranslation } from 'react-i18next';
 import { RefreshCw, RotateCcw, AlertTriangle, X } from 'lucide-react';
 import { geminiService } from '@/lib/ai/gemini';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
+import { audioService } from '@/lib/audio';
+import { hapticsService } from '@/lib/haptics';
 
 // Promotion piece options
 const PROMOTION_PIECES: { piece: PieceSymbol; unicode: { w: string; b: string } }[] = [
@@ -61,6 +63,8 @@ export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBest
             setGameOverReason('checkmate');
             setWinner(g.turn() === 'w' ? 'black' : 'white');
             setShowGameOverDialog(true);
+            audioService.play('notify');
+            hapticsService.vibrateNotify();
             const winnerColor = g.turn() === 'w' ? 'black' : 'white';
              const result = winnerColor === 'white' ? 'win' : 'loss';
             onGameEnd?.(result, difficulty, 'Checkmate');
@@ -68,6 +72,8 @@ export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBest
             setGameOverReason('stalemate');
             setWinner('draw');
             setShowGameOverDialog(true);
+            audioService.play('notify');
+            hapticsService.vibrateNotify();
             onGameEnd?.('draw', difficulty, 'Stalemate');
         } else if (g.isDraw()) {
             let reason = 'Draw';
@@ -82,11 +88,17 @@ export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBest
             }
             setWinner('draw');
             setShowGameOverDialog(true);
+            audioService.play('notify');
+            hapticsService.vibrateNotify();
             onGameEnd?.('draw', difficulty, reason);
         } else {
             setGameOverReason(null);
             setWinner(null);
             setShowGameOverDialog(false);
+            if (g.inCheck()) {
+                audioService.play('notify');
+                hapticsService.vibrateNotify();
+            }
         }
     };
 
@@ -182,6 +194,13 @@ export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBest
 
                     if (move) {
                         console.log('Engine move executed:', move.san);
+                        if (move.captured) {
+                            audioService.play('capture');
+                            hapticsService.vibrateCapture();
+                        } else {
+                            audioService.play('move');
+                            hapticsService.vibrateMove();
+                        }
                         setGame(gameCopy);
                         setFen(gameCopy.fen());
                         checkGameOver(gameCopy);
@@ -240,6 +259,13 @@ export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBest
 
             if (move) {
                 lastEngineMoveRef.current = null;
+                if (move.captured) {
+                    audioService.play('capture');
+                    hapticsService.vibrateCapture();
+                } else {
+                    audioService.play('move');
+                    hapticsService.vibrateMove();
+                }
                 setGame(gameCopy);
                 setFen(gameCopy.fen());
                 checkGameOver(gameCopy);
@@ -328,6 +354,15 @@ export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBest
                                     }
 
                                     lastEngineMoveRef.current = null;
+                                    
+                                    if (move.captured) {
+                                        audioService.play('capture');
+                                        hapticsService.vibrateCapture();
+                                    } else {
+                                        audioService.play('move');
+                                        hapticsService.vibrateMove();
+                                    }
+
                                     setGame(gameCopy);
                                     setFen(gameCopy.fen());
                                     checkGameOver(gameCopy);

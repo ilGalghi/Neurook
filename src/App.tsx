@@ -13,6 +13,7 @@ import { OPENINGS } from '@/lib/chess/openings'
 import { Toast } from '@/components/ui/Toast'
 import type { ChatMessage } from '@/components/AI/ChatInterface'
 import { geminiService } from '@/lib/ai/gemini'
+import { hapticsService } from '@/lib/haptics'
 
 function App() {
   const { t } = useTranslation();
@@ -22,6 +23,24 @@ function App() {
   const [showBestMove, setShowBestMove] = useState(true);
   const [showHelp, setShowHelp] = useState(false);
   const { recordGameResult } = usePlayerStats();
+
+  // Global Haptic Feedback for Touches
+  useEffect(() => {
+    const handleTouch = (e: PointerEvent) => {
+        // Only vibrate if the user touched an interactive element
+        const target = e.target as HTMLElement;
+        const interactive = target.closest('button, a, input, [role="button"], .interactive');
+        
+        if (interactive) {
+            hapticsService.vibrateTouch();
+        }
+    };
+
+    window.addEventListener('pointerdown', handleTouch);
+    return () => {
+        window.removeEventListener('pointerdown', handleTouch);
+    };
+  }, []);
 
   // Chat State
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([

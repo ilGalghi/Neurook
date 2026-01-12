@@ -98,5 +98,10 @@
     "matchHistory": "Cronologia Partite",
     "victory": "Vittoria",
     "defeat": "Sconfitta",
-    "noGamesPlayed": "Nessuna partita giocata ancora"
+    "noGamesPlayed": "Nessuna partita giocata ancora",
+    "soundAndHaptics": "Suoni e Feedback",
+    "soundEffects": "Effetti Sonori",
+    "soundEffectsDesc": "Abilita i suoni di gioco",
+    "hapticFeedback": "Feedback Tattile",
+    "hapticFeedbackDesc": "Vibrazione durante il gioco"
 }

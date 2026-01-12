@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.5] - 2026-01-12
+
+### Added
+- **Audio Feedback**: Added sound effects for moves, captures, checks, and game over states.
+- **Haptic Feedback**: Implemented vibration feedback for mobile devices (moves, captures, game events).
+- **Settings**: Added a new "Sound & Feedback" section in the Settings page to toggle audio and haptic feedback independently.
+- **Platform Detection**: Smart detection to automatically disable haptic feedback toggles on desktop environments.
+- **Localization**: Added missing Italian and English translations for the new settings features.
+
 ## [0.0.4] - 2026-01-12
 
 ### Added
