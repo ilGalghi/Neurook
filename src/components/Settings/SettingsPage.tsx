@@ -12,18 +12,18 @@ import {
 import { Moon, Sun, Palette, Globe, Info, Heart, Github, ChevronRight, Target, HelpCircle } from 'lucide-react';
 
 // Versione dell'app - presa direttamente per semplicità
-const APP_VERSION = "0.0.3";
+const APP_VERSION = "0.0.4";
 const APP_NAME = "Caissa-Node";
 
 interface SettingsPageProps {
-    theme: 'light' | 'dark';
-    toggleTheme: () => void;
+    theme: 'light' | 'dark' | 'system';
+    setTheme: (theme: 'light' | 'dark' | 'system') => void;
     showBestMove: boolean;
     setShowBestMove: (value: boolean) => void;
     onOpenHelp?: () => void;
 }
 
-export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, toggleTheme, showBestMove, setShowBestMove, onOpenHelp }) => {
+export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, setTheme, showBestMove, setShowBestMove, onOpenHelp }) => {
     const { t, i18n } = useTranslation();
 
     const changeLanguage = (value: string) => {
@@ -55,22 +55,57 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, toggleTheme, 
 
                     <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
                         <div className="flex flex-col gap-0.5">
-                            <Label htmlFor="theme-mode" className="text-base font-medium cursor-pointer">
+                            <Label htmlFor="theme-select" className="text-base font-medium">
                                 {t('theme')}
                             </Label>
                             <span className="text-sm text-muted-foreground">
-                                {theme === 'light' ? t('light') : t('dark')}
+                                {theme === 'system' ? t('system') || 'System' : (theme === 'light' ? t('light') : t('dark'))}
                             </span>
                         </div>
-                        <div className="flex items-center gap-3 p-1.5 rounded-full bg-background border">
-                            <Sun className={`h-4 w-4 transition-colors ${theme === 'light' ? 'text-yellow-500' : 'text-muted-foreground'}`} />
-                            <Switch
-                                id="theme-mode"
-                                checked={theme === 'dark'}
-                                onCheckedChange={toggleTheme}
-                            />
-                            <Moon className={`h-4 w-4 transition-colors ${theme === 'dark' ? 'text-blue-400' : 'text-muted-foreground'}`} />
-                        </div>
+                        <Select value={theme} onValueChange={(val) => setTheme(val as 'light' | 'dark' | 'system')}>
+                            <SelectTrigger className="w-[160px] sm:w-[180px]">
+                            <SelectValue placeholder={t('theme')}>
+                                {theme === 'light' && (
+                                    <div className="flex items-center gap-2">
+                                        <Sun className="h-4 w-4 text-yellow-500" />
+                                        <span>{t('light')}</span>
+                                    </div>
+                                )}
+                                {theme === 'dark' && (
+                                    <div className="flex items-center gap-2">
+                                        <Moon className="h-4 w-4 text-blue-400" />
+                                        <span>{t('dark')}</span>
+                                    </div>
+                                )}
+                                {theme === 'system' && (
+                                    <div className="flex items-center gap-2">
+                                        <Palette className="h-4 w-4 text-muted-foreground" />
+                                        <span>{t('system') || 'System'}</span>
+                                    </div>
+                                )}
+                            </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="light">
+                                    <div className="flex items-center gap-2">
+                                        <Sun className="h-4 w-4 text-yellow-500" />
+                                        <span>{t('light')}</span>
+                                    </div>
+                                </SelectItem>
+                                <SelectItem value="dark">
+                                    <div className="flex items-center gap-2">
+                                        <Moon className="h-4 w-4 text-blue-400" />
+                                        <span>{t('dark')}</span>
+                                    </div>
+                                </SelectItem>
+                                <SelectItem value="system">
+                                    <div className="flex items-center gap-2">
+                                        <Palette className="h-4 w-4 text-muted-foreground" />
+                                        <span>{t('system') || 'System'}</span>
+                                    </div>
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
                 </div>
 
@@ -86,9 +121,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, toggleTheme, 
                     <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
                         <div className="flex flex-col gap-0.5">
                             <Label className="text-base font-medium">{t('language')}</Label>
-                            <span className="text-sm text-muted-foreground">
-                                {i18n.language === 'it' ? '🇮🇹 Italiano' : '🇬🇧 English'}
-                            </span>
                         </div>
                         <Select value={i18n.language} onValueChange={changeLanguage}>
                             <SelectTrigger className="w-[160px] sm:w-[180px]">

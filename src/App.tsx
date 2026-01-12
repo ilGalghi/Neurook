@@ -16,7 +16,8 @@ import { geminiService } from '@/lib/ai/gemini'
 
 function App() {
   const { t } = useTranslation();
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('system');
+  const [isThemeLoaded, setIsThemeLoaded] = useState(false);
   const [view, setView] = useState<'chess' | 'settings' | 'profile'>('chess');
   const [showBestMove, setShowBestMove] = useState(true);
   const [showHelp, setShowHelp] = useState(false);
@@ -35,10 +36,11 @@ function App() {
   // Load saved theme
   useEffect(() => {
     const loadTheme = async () => {
-        const savedTheme = await storageService.get<'light' | 'dark'>('theme');
+        const savedTheme = await storageService.get<'light' | 'dark' | 'system'>('theme');
         if (savedTheme) {
             setTheme(savedTheme);
         }
+        setIsThemeLoaded(true);
     };
     loadTheme();
   }, []);
@@ -113,18 +115,28 @@ function App() {
   };
 
   useEffect(() => {
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-    // Save theme whenever it changes
-    storageService.set('theme', theme);
-  }, [theme]);
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    
+    const applyTheme = () => {
+        const isDark = theme === 'dark' || (theme === 'system' && mediaQuery.matches);
+        document.documentElement.classList.toggle('dark', isDark);
+    };
 
-  const toggleTheme = () => {
-    setTheme(t => t === 'dark' ? 'light' : 'dark');
-  };
+    applyTheme(); // Apply immediately
+
+    if (theme === 'system') {
+        mediaQuery.addEventListener('change', applyTheme);
+    }
+
+    // Only save if we've finished loading the initial theme to prevent overwriting
+    if (isThemeLoaded) {
+        storageService.set('theme', theme);
+    }
+
+    return () => {
+        mediaQuery.removeEventListener('change', applyTheme);
+    };
+  }, [theme, isThemeLoaded]);
 
   return (
     <div className="h-screen w-screen bg-background flex flex-col md:flex-row text-foreground font-sans min-h-screen" 
@@ -257,7 +269,7 @@ function App() {
         <div className={`flex-1 ${view === 'settings' ? '' : 'hidden'}`}>
           <SettingsPage
             theme={theme}
-            toggleTheme={toggleTheme}
+            setTheme={setTheme}
             showBestMove={showBestMove}
             setShowBestMove={setShowBestMove}
             onOpenHelp={() => setShowHelp(true)}

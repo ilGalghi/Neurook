@@ -36,6 +36,7 @@
     "home": "Home",
     "light": "Light",
     "dark": "Dark",
+    "system": "System",
     "analyzeLastMove": "Analyze Last Move",
     "analyzingLastMove": "Analyzing Move...",
     "analyzeBestMove": "Analyze Best Move",
