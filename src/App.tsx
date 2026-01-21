@@ -213,6 +213,11 @@ function App() {
         ? "Analizza questa partita. Chi ha giocato meglio? Quali sono stati i momenti chiave?" 
         : "Analyze this game. Who played better? What were the key moments?";
     
+    // Scroll to AI Tutor
+    setTimeout(() => {
+        document.getElementById('ai-tutor-container')?.scrollIntoView({ behavior: 'smooth' });
+    }, 100);
+
     // Send to chat
     setChatMessages(prev => [...prev, { role: 'user', content: question }]);
     setIsAiThinking(true);
@@ -383,7 +388,7 @@ function App() {
                 {formatPGN(moveHistory)}
               </div>
             </div>
-            <div className="flex-1 min-h-[350px] xl:min-h-0 max-h-[600px]">
+            <div id="ai-tutor-container" className="flex-1 min-h-[350px] xl:min-h-0 max-h-[600px]">
                 <ChatInterface 
                     messages={chatMessages}
                     onSendMessage={handleSendMessage}

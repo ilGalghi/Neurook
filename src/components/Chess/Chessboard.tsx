@@ -99,6 +99,7 @@ export const Chessboard = ({
     const [gameOverReason, setGameOverReason] = useState<GameOverReason>(null);
     const [winner, setWinner] = useState<'white' | 'black' | 'draw' | null>(null);
     const [showGameOverDialog, setShowGameOverDialog] = useState(false);
+    const [hasAnalyzed, setHasAnalyzed] = useState(false);
 
     // Check for game over after each move
     const checkGameOver = (g: Chess) => {
@@ -180,9 +181,8 @@ export const Chessboard = ({
             // If it's White's turn (Player), we want accurate analysis -> Max Strength
             // If it's Black's turn (Bot), we want the Bot to play at the selected difficulty
             // Note: If difficulty is MAX (24), then it's always Max Strength.
-
+            // Force Max Strength for analysis
             if (game.turn() === 'w' && difficulty !== 24) {
-                // Force Max Strength for analysis
                 sendCommand('setoption name UCI_LimitStrength value false');
                 sendCommand('setoption name Skill Level value 20');
             } else {
@@ -293,6 +293,7 @@ export const Chessboard = ({
         setGameOverReason(null);
         setWinner(null);
         setPendingPromotion(null);
+        setHasAnalyzed(false);
         lastEngineMoveRef.current = null;
         setShowNewGameConfirm(false);
         setShowGameOverDialog(false);
@@ -521,8 +522,11 @@ export const Chessboard = ({
                             <Button onClick={resetGame} size="lg" className="mt-4">
                                 <RefreshCw className="mr-2 h-5 w-5" /> {t('newGame')}
                             </Button>
-                            {onAnalyzeGame && (
-                                <Button onClick={onAnalyzeGame} size="lg" variant="secondary" className="mt-2">
+                            {onAnalyzeGame && !hasAnalyzed && (
+                                <Button onClick={() => {
+                                    onAnalyzeGame();
+                                    setHasAnalyzed(true);
+                                }} size="lg" variant="secondary" className="mt-2">
                                     <Sparkles className="mr-2 h-5 w-5" /> {t('analyzeGameButton')}
                                 </Button>
                             )}
