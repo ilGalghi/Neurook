@@ -7,9 +7,10 @@ import { OnboardingScreen } from '@/components/Onboarding/OnboardingScreen'
 import { HelpDialog } from '@/components/HelpDialog'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Settings, Gamepad2, HelpCircle, User, Home } from 'lucide-react'
+import { Settings, Gamepad2, User, Home } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { usePlayerStats } from '@/hooks/usePlayerStats'
+import { useGameSessions } from '@/hooks/useGameSessions'
 import { storageService } from '@/lib/storage'
 import { OPENINGS } from '@/lib/chess/openings'
 import { Toast } from '@/components/ui/Toast'
@@ -25,6 +26,7 @@ function App() {
   const [showBestMove, setShowBestMove] = useState(true);
   const [showHelp, setShowHelp] = useState(false);
   const { recordGameResult, stats, isLoaded: isStatsLoaded } = usePlayerStats();
+  const { currentSessionId, createSession, updateSession, setCurrentSession, getSession, isLoaded: isSessionsLoaded } = useGameSessions();
 
   // Global Haptic Feedback for Clicks (not scrolls/touches)
   useEffect(() => {
@@ -160,7 +162,7 @@ function App() {
   }, [theme, isThemeLoaded]);
 
   // Show loading while stats are being loaded
-  if (!isStatsLoaded) {
+  if (!isStatsLoaded || !isSessionsLoaded) {
     return (
       <div className="h-screen w-screen bg-background flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -172,6 +174,35 @@ function App() {
   if (!stats.hasCompletedOnboarding) {
     return <OnboardingScreen onComplete={() => setView('home')} />;
   }
+
+  // Get current session data for Chessboard
+  const currentSession = currentSessionId ? getSession(currentSessionId) : null;
+
+  // Handle new game creation
+  const handleNewGame = () => {
+    const defaultDifficulty = 5; // Default AI level
+    createSession(defaultDifficulty);
+    setView('chess');
+  };
+
+  // Handle resuming a game
+  const handleResumeGame = (sessionId: string) => {
+    setCurrentSession(sessionId);
+    setView('chess');
+  };
+
+  // Handle saving game state
+  const handleSaveState = (fen: string, pgn: string, difficulty: number, isComplete: boolean, result?: 'win' | 'loss' | 'draw') => {
+    if (currentSessionId) {
+      updateSession(currentSessionId, {
+        fen,
+        pgn,
+        difficulty,
+        isComplete,
+        result
+      });
+    }
+  };
 
   return (
     <div className="h-screen w-screen bg-background flex flex-col md:flex-row text-foreground font-sans min-h-screen" 
@@ -246,15 +277,6 @@ function App() {
           >
             <Settings className="h-5 w-5" />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setShowHelp(true)}
-            title={t('help')}
-            className="w-full text-muted-foreground hover:text-foreground"
-          >
-            <HelpCircle className="h-5 w-5" />
-          </Button>
         </div>
       </div>
 
@@ -262,13 +284,22 @@ function App() {
       <main className="flex-1 flex flex-col overflow-auto">
         {/* Home View */}
         <div className={`flex-1 overflow-auto ${view === 'home' ? '' : 'hidden'}`}>
-          <HomePage onNavigate={(v) => setView(v)} />
+          <HomePage 
+            onNavigate={(v) => setView(v)} 
+            onNewGame={handleNewGame}
+            onResumeGame={handleResumeGame}
+          />
         </div>
 
         {/* Chess View */}
         <div className={`flex-1 flex flex-col xl:flex-row gap-4 p-2 sm:p-4 ${view === 'chess' ? '' : 'hidden'}`}>
           <div className="flex-1 flex justify-center items-center bg-card/50 rounded-lg border p-2 sm:p-4">
             <Chessboard
+              key={currentSessionId || 'no-session'}
+              initialFen={currentSession?.fen}
+              initialPgn={currentSession?.pgn}
+              initialDifficulty={currentSession?.difficulty}
+              onSaveState={handleSaveState}
               onStateChange={(fen, evaluation) => {
                 setCurrentFen(fen);
                 setCurrentEval(evaluation);

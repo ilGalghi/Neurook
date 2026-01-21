@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [0.0.7] - 2026-01-21
+
+### Added
+- **Multiple Parallel Games**: Players can now have multiple games in progress simultaneously.
+- **Game Sessions**: Each game is saved with its state (position, moves, AI level) and can be resumed.
+- **Ongoing Games List**: Homepage displays active games with level, move count, and last played time.
+- **Mini Board Preview**: Each ongoing game card shows a mini chessboard preview of the current position.
+- **Resume Game**: Click any ongoing game card to continue where you left off.
+- **Delete Game**: Remove games you no longer want to continue.
+
+### Changed
+- **New Game Flow**: "Play" button now starts a fresh game session instead of resuming the last state.
+- **Ongoing Games Layout**: Horizontal scrollable cards with board previews for better visual discovery.
+- **Help Button**: Moved from sidebar to Settings page under "About" section for cleaner navigation.
+
+
 ## [0.0.6] - 2026-01-21
 
 ### Added

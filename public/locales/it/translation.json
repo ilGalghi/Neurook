@@ -113,5 +113,13 @@
     "profileDescription": "Visualizza statistiche, rating e traguardi",
     "settingsDescription": "Personalizza la tua esperienza",
     "letsPlay": "Giochiamo, {{name}}!",
-    "homeGreeting": "Ciao, {{name}}!"
+    "homeGreeting": "Ciao, {{name}}!",
+    "ongoingGames": "Partite in Corso",
+    "continueGame": "Continua",
+    "vsLevel": "vs Livello {{level}}",
+    "noOngoingGames": "Nessuna partita in corso",
+    "lastPlayed": "Ultima giocata",
+    "movesPlayed": "{{count}} mosse",
+    "deleteGame": "Elimina partita",
+    "confirmDeleteGame": "Eliminare questa partita?"
 }

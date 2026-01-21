@@ -113,5 +113,13 @@
     "profileDescription": "View your stats, rating, and achievements",
     "settingsDescription": "Customize your experience",
     "letsPlay": "Let's play, {{name}}!",
-    "homeGreeting": "Hello, {{name}}!"
+    "homeGreeting": "Hello, {{name}}!",
+    "ongoingGames": "Ongoing Games",
+    "continueGame": "Continue",
+    "vsLevel": "vs Level {{level}}",
+    "noOngoingGames": "No games in progress",
+    "lastPlayed": "Last played",
+    "movesPlayed": "{{count}} moves",
+    "deleteGame": "Delete game",
+    "confirmDeleteGame": "Delete this game?"
 }

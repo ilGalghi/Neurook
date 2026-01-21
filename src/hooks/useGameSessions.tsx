@@ -1,0 +1,128 @@
+import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { storageService } from '@/lib/storage';
+
+const GAME_SESSIONS_KEY = 'caissa_game_sessions';
+
+export interface GameSession {
+    id: string;
+    fen: string;
+    pgn: string;
+    difficulty: number;
+    playerColor: 'w' | 'b';
+    isComplete: boolean;
+    result?: 'win' | 'loss' | 'draw';
+    createdAt: number;
+    updatedAt: number;
+}
+
+interface GameSessionsContextType {
+    sessions: GameSession[];
+    currentSessionId: string | null;
+    isLoaded: boolean;
+    createSession: (difficulty: number) => GameSession;
+    updateSession: (id: string, updates: Partial<GameSession>) => void;
+    deleteSession: (id: string) => void;
+    setCurrentSession: (id: string | null) => void;
+    getSession: (id: string) => GameSession | undefined;
+}
+
+const GameSessionsContext = createContext<GameSessionsContextType | null>(null);
+
+// Generate simple unique ID
+const generateId = () => `game_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+
+// Initial FEN for a new game
+const INITIAL_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+export const GameSessionsProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+    const [sessions, setSessions] = useState<GameSession[]>([]);
+    const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+    const [isLoaded, setIsLoaded] = useState(false);
+
+    // Load sessions on mount
+    useEffect(() => {
+        const loadSessions = async () => {
+            const saved = await storageService.get<GameSession[]>(GAME_SESSIONS_KEY);
+            if (saved && Array.isArray(saved)) {
+                setSessions(saved);
+            }
+            setIsLoaded(true);
+        };
+        loadSessions();
+    }, []);
+
+    // Save sessions whenever they change
+    useEffect(() => {
+        if (isLoaded) {
+            storageService.set(GAME_SESSIONS_KEY, sessions);
+        }
+    }, [sessions, isLoaded]);
+
+    // Create a new game session
+    const createSession = useCallback((difficulty: number): GameSession => {
+        const newSession: GameSession = {
+            id: generateId(),
+            fen: INITIAL_FEN,
+            pgn: '',
+            difficulty,
+            playerColor: 'w',
+            isComplete: false,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+        };
+
+        setSessions(prev => [newSession, ...prev]);
+        setCurrentSessionId(newSession.id);
+        return newSession;
+    }, []);
+
+    // Update an existing session
+    const updateSession = useCallback((id: string, updates: Partial<GameSession>) => {
+        setSessions(prev => prev.map(session => 
+            session.id === id 
+                ? { ...session, ...updates, updatedAt: Date.now() }
+                : session
+        ));
+    }, []);
+
+    // Delete a session
+    const deleteSession = useCallback((id: string) => {
+        setSessions(prev => prev.filter(session => session.id !== id));
+        if (currentSessionId === id) {
+            setCurrentSessionId(null);
+        }
+    }, [currentSessionId]);
+
+    // Set current active session
+    const setCurrentSession = useCallback((id: string | null) => {
+        setCurrentSessionId(id);
+    }, []);
+
+    // Get a specific session
+    const getSession = useCallback((id: string): GameSession | undefined => {
+        return sessions.find(s => s.id === id);
+    }, [sessions]);
+
+    return (
+        <GameSessionsContext.Provider value={{
+            sessions,
+            currentSessionId,
+            isLoaded,
+            createSession,
+            updateSession,
+            deleteSession,
+            setCurrentSession,
+            getSession,
+        }}>
+            {children}
+        </GameSessionsContext.Provider>
+    );
+};
+
+export const useGameSessions = (): GameSessionsContextType => {
+    const context = useContext(GameSessionsContext);
+    if (!context) {
+        throw new Error('useGameSessions must be used within a GameSessionsProvider');
+    }
+    return context;
+};

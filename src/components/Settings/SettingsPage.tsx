@@ -15,7 +15,7 @@ import { hapticsService } from '@/lib/haptics';
 import { useState, useEffect } from 'react';
 
 // Versione dell'app - presa direttamente per semplicità
-const APP_VERSION = "0.0.6";
+const APP_VERSION = "0.0.7";
 const APP_NAME = "Caissa-Node";
 
 interface SettingsPageProps {

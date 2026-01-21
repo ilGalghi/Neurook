@@ -28,6 +28,11 @@ interface ChessboardProps {
     onGameEnd?: (result: 'win' | 'loss' | 'draw', difficulty: number, reason: string) => void;
     showBestMove?: boolean;
     onGameReset?: () => void;
+    // Session props for multi-game support
+    initialFen?: string;
+    initialPgn?: string;
+    initialDifficulty?: number;
+    onSaveState?: (fen: string, pgn: string, difficulty: number, isComplete: boolean, result?: 'win' | 'loss' | 'draw') => void;
 }
 
 interface PendingPromotion {
@@ -37,12 +42,48 @@ interface PendingPromotion {
 
 type GameOverReason = 'checkmate' | 'stalemate' | 'draw' | 'threefold' | 'insufficient' | null;
 
-export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBestMove = true, onGameReset }: ChessboardProps) => {
+export const Chessboard = ({ 
+    onStateChange, 
+    onHistoryChange, 
+    onGameEnd, 
+    showBestMove = true, 
+    onGameReset,
+    initialFen,
+    initialPgn,
+    initialDifficulty,
+    onSaveState
+}: ChessboardProps) => {
     const { t } = useTranslation();
-    const [game, setGame] = useState(new Chess());
-    const { isReady, evaluation, setPosition, go, setSkillLevel, sendCommand } = useStockfish();
+    
+    // Initialize game from session data if provided
+    const [game, setGame] = useState(() => {
+        const g = new Chess();
+        if (initialPgn) {
+            try {
+                g.loadPgn(initialPgn);
+            } catch (e) {
+                console.error('Failed to load PGN:', e);
+                if (initialFen) {
+                    try {
+                        g.load(initialFen);
+                    } catch (e2) {
+                        console.error('Failed to load FEN:', e2);
+                    }
+                }
+            }
+        } else if (initialFen) {
+            try {
+                g.load(initialFen);
+            } catch (e) {
+                console.error('Failed to load FEN:', e);
+            }
+        }
+        return g;
+    });
+    
+    const { isReady, evaluation, setPosition, go, setSkillLevel, sendCommand, stop } = useStockfish();
     const [fen, setFen] = useState(game.fen());
-    const [difficulty, setDifficulty] = useState(5);
+    const [difficulty, setDifficulty] = useState(initialDifficulty ?? 5);
     const [optionSquares, setOptionSquares] = useState<Record<string, any>>({});
     const lastEngineMoveRef = useRef<string | null>(null);
 
@@ -108,6 +149,18 @@ export const Chessboard = ({ onStateChange, onHistoryChange, onGameEnd, showBest
         onHistoryChange?.(history);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fen]); // Only trigger on fen change, not on game/callback reference changes
+
+    // Auto-save game state for session persistence
+    useEffect(() => {
+        if (onSaveState) {
+            const isComplete = !!gameOverReason;
+            const result = gameOverReason ? 
+                (winner === 'white' ? 'win' : winner === 'black' ? 'loss' : 'draw') 
+                : undefined;
+            onSaveState(fen, game.pgn(), difficulty, isComplete, result);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [fen, gameOverReason]);
 
     // Init Gemini if Env key is present
     useEffect(() => {
