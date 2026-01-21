@@ -218,8 +218,8 @@ function App() {
         <h1 className="font-semibold text-lg tracking-tight">Caissa Node</h1>
       </div>
 
-      {/* Sidebar - Desktop (hidden on homepage) */}
-      <div className={`hidden md:flex w-16 bg-muted border-r flex-col items-center py-4 gap-4 ${view === 'home' ? 'md:hidden' : ''}`}>
+      {/* Sidebar - Desktop */}
+      <div className="hidden md:flex w-16 bg-muted border-r flex-col items-center py-4 gap-4">
         <div className="mb-4">
           <img src="/logo/web/icon-192.png" alt="Caissa Node" className="w-10 h-10 rounded-xl" />
         </div>
@@ -228,7 +228,13 @@ function App() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => setView('home')}
+            onClick={() => {
+              if (view === 'home') {
+              document.getElementById('home-container')?.scrollTo({ top: 0, behavior: 'smooth' });
+              } else {
+                setView('home');
+              }
+            }}
             title={t('home')}
             className={`w-full transition-colors ${
               view === 'home' 
@@ -283,7 +289,7 @@ function App() {
       {/* Main Content - Using CSS display to preserve game state when switching views */}
       <main className="flex-1 flex flex-col overflow-auto">
         {/* Home View */}
-        <div className={`flex-1 overflow-auto ${view === 'home' ? '' : 'hidden'}`}>
+        <div id="home-container" className={`flex-1 overflow-auto ${view === 'home' ? '' : 'hidden'}`}>
           <HomePage 
             onNavigate={(v) => setView(v)} 
             onNewGame={handleNewGame}
@@ -361,12 +367,18 @@ function App() {
         </div>
       </main>
 
-      {/* Mobile Bottom Bar (hidden on homepage) */}
-      <div className={`md:hidden flex bg-muted border-t items-center justify-around py-2 shrink-0 ${view === 'home' ? 'hidden' : ''}`} style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}>
+      {/* Mobile Bottom Bar */}
+      <div className="md:hidden flex bg-muted border-t items-center justify-around py-2 shrink-0" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}>
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => setView('home')}
+          onClick={() => {
+            if (view === 'home') {
+              document.getElementById('home-container')?.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+              setView('home');
+            }
+          }}
           title={t('home')}
           className={`transition-colors ${
             view === 'home' 

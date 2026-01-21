@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.8] - 2026-01-22
+
+### Added
+- **Premium Homepage Design**: Redesigned homepage with subtle chess pattern background, gradient overlays, and glassmorphism effects on cards.
+- **Animated New Game Button**: Primary action button with shimmer animation and amber/bronze gradient.
+- **Scroll to Top**: Clicking the Home icon in the navbar now scrolls to the top when already on the homepage.
+- **Quick Access to Match History**: "Games Played" section is now clickable and navigates directly to the Match History in the Profile page.
+
+### Changed
+- **Homepage Color Scheme**: Changed from bright orange to darker, more elegant amber/bronze tones.
+- **Player Avatar in Header**: Homepage now displays the player's custom avatar (from Profile) instead of a generic user icon.
+- **Mini Board Pieces**: Replaced inconsistent Unicode chess pieces with clean, modern SVG pieces for all game preview cards.
+- **Navbar Visibility**: Sidebar and bottom navigation bar are now always visible, including on the homepage.
+
+### Fixed
+- **Bishop SVG Rendering**: Fixed bishop pieces not displaying correctly in mini board previews.
+
 
 ## [0.0.7] - 2026-01-21
 

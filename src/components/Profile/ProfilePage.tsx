@@ -260,7 +260,7 @@ export const ProfilePage: React.FC = () => {
 
             
              {/* Match History Card */}
-                <div className="group bg-card border rounded-xl p-5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
+                <div id="match-history" className="group bg-card border rounded-xl p-5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
                     <div className="flex items-center gap-3 mb-4">
                         <div className="p-2.5 rounded-xl bg-gradient-to-br from-green-500/20 to-emerald-500/20 text-green-500 dark:text-green-400">
                             <Clock className="h-5 w-5" />

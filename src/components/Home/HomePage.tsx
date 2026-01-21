@@ -5,6 +5,7 @@ import { useGameSessions } from '@/hooks/useGameSessions';
 import { Gamepad2, User, Settings, ChevronRight, Star, Trophy, Clock, Trash2, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MiniBoard } from './MiniBoard';
+import { AvatarDisplay } from '@/components/Profile/AvatarPicker';
 
 interface HomePageProps {
     onNavigate: (view: 'chess' | 'profile' | 'settings') => void;
@@ -49,25 +50,30 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
     };
 
     return (
-        <div className="flex-1 flex flex-col gap-6 p-4 sm:p-8 max-w-2xl mx-auto w-full overflow-auto">
+        <div id="home-page" className="flex-1 flex flex-col gap-6 p-4 sm:p-8 max-w-2xl mx-auto w-full overflow-auto relative chess-pattern">
+            {/* Subtle gradient overlay */}
+            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-background/50 pointer-events-none" />
+            
             {/* Header with Greeting */}
-            <div className="pb-4 border-b">
+            <div className="relative pb-4 border-b border-border/50">
                 <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center border border-primary/20">
-                        <img 
-                            src="/logo/web/icon-192.png" 
-                            alt="Caissa Node" 
-                            className="w-10 h-10 rounded-xl"
-                        />
-                    </div>
+                    <AvatarDisplay 
+                        avatarId={stats.avatarId || 'king'} 
+                        colorId={stats.avatarColor || 'blue'} 
+                        size="md" 
+                    />
                     <div>
-                        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/80 bg-clip-text">
                             {greeting}
                         </h1>
-                        <p className="text-muted-foreground text-sm flex items-center gap-1.5 mt-0.5">
-                            <Star className="w-4 h-4 text-yellow-500" />
-                            Rating: {stats.currentRating}
-                        </p>
+                        <div className="flex items-center gap-2 mt-1">
+                            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-600/20 to-amber-700/10 border border-amber-600/20">
+                                <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                                <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                                    {stats.currentRating}
+                                </span>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -75,33 +81,41 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
             {/* New Game Card - Primary Action */}
             <button
                 onClick={onNewGame}
-                className="group relative overflow-hidden bg-gradient-to-br from-primary to-primary/80 
-                           text-primary-foreground rounded-2xl p-6 text-left
-                           hover:shadow-xl hover:shadow-primary/20 hover:scale-[1.02] 
+                className="group relative overflow-hidden rounded-2xl p-6 text-left
+                           bg-gradient-to-br from-amber-700 via-amber-800 to-amber-900
+                           text-white animate-gradient
+                           shadow-xl shadow-amber-900/40
+                           hover:shadow-2xl hover:shadow-amber-800/50 hover:scale-[1.02] 
                            active:scale-[0.98] transition-all duration-300"
             >
-                <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2" />
-                <div className="absolute bottom-0 left-0 w-24 h-24 bg-black/10 rounded-full translate-y-1/2 -translate-x-1/2" />
+                {/* Animated shimmer overlay */}
+                <div className="absolute inset-0 animate-shimmer" />
+                
+                {/* Decorative elements */}
+                <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2 blur-2xl" />
+                <div className="absolute bottom-0 left-0 w-32 h-32 bg-black/10 rounded-full translate-y-1/2 -translate-x-1/2 blur-xl" />
+                <div className="absolute top-1/2 right-8 w-20 h-20 bg-amber-500/15 rounded-full blur-2xl" />
                 
                 <div className="relative flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <div className="p-3 rounded-xl bg-white/20">
+                        <div className="p-3 rounded-xl bg-white/20 backdrop-blur-sm border border-white/10 
+                                        group-hover:bg-white/30 group-hover:scale-110 transition-all duration-300">
                             <Plus className="w-8 h-8" />
                         </div>
                         <div>
-                            <h2 className="text-2xl font-bold">{t('newGame')}</h2>
-                            <p className="text-primary-foreground/80 text-sm mt-0.5">
+                            <h2 className="text-2xl font-bold drop-shadow-sm">{t('newGame')}</h2>
+                            <p className="text-white/80 text-sm mt-0.5">
                                 {t('playDescription')}
                             </p>
                         </div>
                     </div>
-                    <ChevronRight className="w-6 h-6 opacity-60 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+                    <ChevronRight className="w-6 h-6 opacity-60 group-hover:opacity-100 group-hover:translate-x-2 transition-all duration-300" />
                 </div>
             </button>
 
             {/* Ongoing Games Section - Horizontal Scroll */}
             {ongoingGames.length > 0 && (
-                <div className="flex flex-col gap-3">
+                <div className="relative flex flex-col gap-3">
                     <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-2">
                         <Gamepad2 className="w-4 h-4" />
                         {t('ongoingGames')}
@@ -111,12 +125,13 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
                             <button
                                 key={session.id}
                                 onClick={() => onResumeGame(session.id)}
-                                className="group bg-card border rounded-xl p-3 text-left flex-shrink-0 w-44 snap-start
-                                           hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 
+                                className="group bg-card/80 backdrop-blur-sm border border-border/50 rounded-xl p-3 text-left flex-shrink-0 w-44 snap-start
+                                           hover:border-amber-700/50 hover:shadow-lg hover:shadow-amber-900/15 hover:bg-card
                                            transition-all duration-300"
                             >
                                 {/* Mini Board Preview */}
-                                <div className="w-full aspect-square rounded-lg overflow-hidden mb-3 bg-[#e9edcc] relative">
+                                <div className="w-full aspect-square rounded-lg overflow-hidden mb-3 bg-[#e9edcc] relative 
+                                                ring-1 ring-black/10 group-hover:ring-amber-700/30 transition-all">
                                     <MiniBoard fen={session.fen} />
                                 </div>
                                 
@@ -146,16 +161,17 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
             )}
 
             {/* Secondary Actions Row */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="relative grid grid-cols-2 gap-4">
                 {/* Profile Card */}
                 <button
                     onClick={() => onNavigate('profile')}
-                    className="group bg-card border rounded-2xl p-5 text-left
-                               hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 
+                    className="group bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-5 text-left
+                               hover:border-purple-500/50 hover:shadow-lg hover:shadow-purple-500/10 hover:bg-card
                                hover:scale-[1.02] active:scale-[0.98] transition-all duration-300"
                 >
                     <div className="flex flex-col gap-3">
-                        <div className="p-2.5 rounded-xl bg-gradient-to-br from-purple-500/20 to-pink-500/20 text-purple-500 dark:text-purple-400 w-fit">
+                        <div className="p-2.5 rounded-xl bg-gradient-to-br from-purple-500/20 to-pink-500/20 text-purple-500 dark:text-purple-400 w-fit
+                                        group-hover:shadow-lg group-hover:shadow-purple-500/20 transition-all duration-300">
                             <User className="w-5 h-5" />
                         </div>
                         <div>
@@ -174,12 +190,13 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
                 {/* Settings Card */}
                 <button
                     onClick={() => onNavigate('settings')}
-                    className="group bg-card border rounded-2xl p-5 text-left
-                               hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 
+                    className="group bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-5 text-left
+                               hover:border-blue-500/50 hover:shadow-lg hover:shadow-blue-500/10 hover:bg-card
                                hover:scale-[1.02] active:scale-[0.98] transition-all duration-300"
                 >
                     <div className="flex flex-col gap-3">
-                        <div className="p-2.5 rounded-xl bg-gradient-to-br from-blue-500/20 to-cyan-500/20 text-blue-500 dark:text-blue-400 w-fit">
+                        <div className="p-2.5 rounded-xl bg-gradient-to-br from-blue-500/20 to-cyan-500/20 text-blue-500 dark:text-blue-400 w-fit
+                                        group-hover:shadow-lg group-hover:shadow-blue-500/20 transition-all duration-300">
                             <Settings className="w-5 h-5" />
                         </div>
                         <div>
@@ -192,14 +209,27 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
                 </button>
             </div>
 
-            {/* Quick Stats Preview */}
+            {/* Quick Stats Preview - Clickable to go to Match History */}
             {stats.gamesPlayed > 0 && (
-                <div className="bg-muted/30 rounded-xl p-4 border">
+                <button 
+                    onClick={() => {
+                        onNavigate('profile');
+                        // Delay scroll to allow navigation to complete
+                        setTimeout(() => {
+                            document.getElementById('match-history')?.scrollIntoView({ behavior: 'smooth' });
+                        }, 100);
+                    }}
+                    className="relative w-full bg-muted/30 rounded-xl p-4 border text-left
+                               hover:border-primary/50 hover:bg-muted/50 transition-all duration-300 group"
+                >
                     <div className="flex items-center justify-between">
                         <span className="text-sm text-muted-foreground">{t('gamesPlayed')}</span>
-                        <span className="font-mono font-bold">{stats.gamesPlayed}</span>
+                        <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold">{stats.gamesPlayed}</span>
+                            <ChevronRight className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </div>
                     </div>
-                </div>
+                </button>
             )}
         </div>
     );
