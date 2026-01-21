@@ -103,5 +103,15 @@
     "soundEffects": "Sound Effects",
     "soundEffectsDesc": "Enable game audio",
     "hapticFeedback": "Haptic Feedback",
-    "hapticFeedbackDesc": "Haptic feedback for all interactions"
+    "hapticFeedbackDesc": "Haptic feedback for all interactions",
+    "welcome": "Welcome to Caissa Node",
+    "welcomeSubtitle": "Your AI-powered chess companion",
+    "whatsYourName": "What's your name?",
+    "continue": "Continue",
+    "play": "Play",
+    "playDescription": "Start a new game against Stockfish AI",
+    "profileDescription": "View your stats, rating, and achievements",
+    "settingsDescription": "Customize your experience",
+    "letsPlay": "Let's play, {{name}}!",
+    "homeGreeting": "Hello, {{name}}!"
 }

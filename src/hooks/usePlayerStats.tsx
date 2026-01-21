@@ -23,6 +23,7 @@ export interface PlayerStats {
     currentStreak: number;
     longestStreak: number;
     ratingHistory: RatingHistoryEntry[];
+    hasCompletedOnboarding: boolean;
 }
 
 const DEFAULT_STATS: PlayerStats = {
@@ -37,7 +38,8 @@ const DEFAULT_STATS: PlayerStats = {
     bestRating: 1200,
     currentStreak: 0,
     longestStreak: 0,
-    ratingHistory: [{ rating: 1200, timestamp: Date.now(), result: 'draw' }] // Initial rating
+    ratingHistory: [{ rating: 1200, timestamp: Date.now(), result: 'draw' }], // Initial rating
+    hasCompletedOnboarding: false
 };
 
 // ELO rating calculation
@@ -80,6 +82,7 @@ interface PlayerStatsContextType {
     setAvatar: (avatarId: string, colorId: string) => void;
     recordGameResult: (result: 'win' | 'loss' | 'draw', difficulty: number) => void;
     resetStats: () => void;
+    setOnboardingComplete: () => void;
 }
 
 const PlayerStatsContext = createContext<PlayerStatsContextType | null>(null);
@@ -183,8 +186,13 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
         });
     }, []);
 
+    // Complete onboarding
+    const setOnboardingComplete = useCallback(() => {
+        setStats(prev => ({ ...prev, hasCompletedOnboarding: true }));
+    }, []);
+
     return (
-        <PlayerStatsContext.Provider value={{ stats, isLoaded, setPlayerName, setAvatar, recordGameResult, resetStats }}>
+        <PlayerStatsContext.Provider value={{ stats, isLoaded, setPlayerName, setAvatar, recordGameResult, resetStats, setOnboardingComplete }}>
             {children}
         </PlayerStatsContext.Provider>
     );

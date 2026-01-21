@@ -2,10 +2,12 @@ import { Chessboard } from '@/components/Chess/Chessboard'
 import { ChatInterface } from '@/components/AI/ChatInterface'
 import { SettingsPage } from '@/components/Settings/SettingsPage'
 import { ProfilePage } from '@/components/Profile/ProfilePage'
+import { HomePage } from '@/components/Home/HomePage'
+import { OnboardingScreen } from '@/components/Onboarding/OnboardingScreen'
 import { HelpDialog } from '@/components/HelpDialog'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Settings, Gamepad2, HelpCircle, User } from 'lucide-react'
+import { Settings, Gamepad2, HelpCircle, User, Home } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { usePlayerStats } from '@/hooks/usePlayerStats'
 import { storageService } from '@/lib/storage'
@@ -19,10 +21,10 @@ function App() {
   const { t } = useTranslation();
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('system');
   const [isThemeLoaded, setIsThemeLoaded] = useState(false);
-  const [view, setView] = useState<'chess' | 'settings' | 'profile'>('chess');
+  const [view, setView] = useState<'home' | 'chess' | 'settings' | 'profile'>('home');
   const [showBestMove, setShowBestMove] = useState(true);
   const [showHelp, setShowHelp] = useState(false);
-  const { recordGameResult } = usePlayerStats();
+  const { recordGameResult, stats, isLoaded: isStatsLoaded } = usePlayerStats();
 
   // Global Haptic Feedback for Clicks (not scrolls/touches)
   useEffect(() => {
@@ -157,6 +159,20 @@ function App() {
     };
   }, [theme, isThemeLoaded]);
 
+  // Show loading while stats are being loaded
+  if (!isStatsLoaded) {
+    return (
+      <div className="h-screen w-screen bg-background flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  // Show onboarding for first-time users
+  if (!stats.hasCompletedOnboarding) {
+    return <OnboardingScreen onComplete={() => setView('home')} />;
+  }
+
   return (
     <div className="h-screen w-screen bg-background flex flex-col md:flex-row text-foreground font-sans min-h-screen" 
          style={{ 
@@ -171,8 +187,8 @@ function App() {
         <h1 className="font-semibold text-lg tracking-tight">Caissa Node</h1>
       </div>
 
-      {/* Sidebar - Desktop */}
-      <div className="hidden md:flex w-16 bg-muted border-r flex-col items-center py-4 gap-4">
+      {/* Sidebar - Desktop (hidden on homepage) */}
+      <div className={`hidden md:flex w-16 bg-muted border-r flex-col items-center py-4 gap-4 ${view === 'home' ? 'md:hidden' : ''}`}>
         <div className="mb-4">
           <img src="/logo/web/icon-192.png" alt="Caissa Node" className="w-10 h-10 rounded-xl" />
         </div>
@@ -181,8 +197,21 @@ function App() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => setView('chess')}
+            onClick={() => setView('home')}
             title={t('home')}
+            className={`w-full transition-colors ${
+              view === 'home' 
+                ? 'bg-primary/10 text-primary hover:bg-primary/20' 
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Home className="h-5 w-5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setView('chess')}
+            title={t('play')}
             className={`w-full transition-colors ${
               view === 'chess' 
                 ? 'bg-primary/10 text-primary hover:bg-primary/20' 
@@ -231,6 +260,11 @@ function App() {
 
       {/* Main Content - Using CSS display to preserve game state when switching views */}
       <main className="flex-1 flex flex-col overflow-auto">
+        {/* Home View */}
+        <div className={`flex-1 overflow-auto ${view === 'home' ? '' : 'hidden'}`}>
+          <HomePage onNavigate={(v) => setView(v)} />
+        </div>
+
         {/* Chess View */}
         <div className={`flex-1 flex flex-col xl:flex-row gap-4 p-2 sm:p-4 ${view === 'chess' ? '' : 'hidden'}`}>
           <div className="flex-1 flex justify-center items-center bg-card/50 rounded-lg border p-2 sm:p-4">
@@ -296,12 +330,26 @@ function App() {
         </div>
       </main>
 
-      <div className="md:hidden flex bg-muted border-t items-center justify-around py-2 shrink-0" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}>
+      {/* Mobile Bottom Bar (hidden on homepage) */}
+      <div className={`md:hidden flex bg-muted border-t items-center justify-around py-2 shrink-0 ${view === 'home' ? 'hidden' : ''}`} style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setView('home')}
+          title={t('home')}
+          className={`transition-colors ${
+            view === 'home' 
+              ? 'bg-primary/10 text-primary hover:bg-primary/20' 
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Home className="h-5 w-5" />
+        </Button>
         <Button
           variant="ghost"
           size="icon"
           onClick={() => setView('chess')}
-          title={t('home')}
+          title={t('play')}
           className={`transition-colors ${
             view === 'chess' 
               ? 'bg-primary/10 text-primary hover:bg-primary/20' 

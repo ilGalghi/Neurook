@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+
+## [0.0.6] - 2026-01-21
+
+### Added
+- **Homepage**: New home screen with Play, Profile, and Settings navigation cards with premium design.
+- **First-Run Onboarding**: Welcome screen on first launch that asks for the player's name with elegant animations.
+- **Home Navigation**: Added Home button to both desktop sidebar and mobile bottom bar.
+
+### Changed
+- **Default View**: App now opens to the homepage instead of directly to the chessboard.
+- **Navigation Flow**: Players can access the chessboard via the "Play" button from the homepage.
 ## [0.0.5] - 2026-01-12
 
 ### Added

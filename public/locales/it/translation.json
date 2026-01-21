@@ -103,5 +103,15 @@
     "soundEffects": "Effetti Sonori",
     "soundEffectsDesc": "Abilita i suoni di gioco",
     "hapticFeedback": "Feedback Tattile",
-    "hapticFeedbackDesc": "Feedback aptico per tutte le interazioni"
+    "hapticFeedbackDesc": "Feedback aptico per tutte le interazioni",
+    "welcome": "Benvenuto su Caissa Node",
+    "welcomeSubtitle": "Il tuo compagno di scacchi con AI",
+    "whatsYourName": "Come ti chiami?",
+    "continue": "Continua",
+    "play": "Gioca",
+    "playDescription": "Inizia una nuova partita contro Stockfish AI",
+    "profileDescription": "Visualizza statistiche, rating e traguardi",
+    "settingsDescription": "Personalizza la tua esperienza",
+    "letsPlay": "Giochiamo, {{name}}!",
+    "homeGreeting": "Ciao, {{name}}!"
 }
