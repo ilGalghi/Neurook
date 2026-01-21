@@ -121,5 +121,6 @@
     "lastPlayed": "Last played",
     "movesPlayed": "{{count}} moves",
     "deleteGame": "Delete game",
-    "confirmDeleteGame": "Delete this game?"
+    "confirmDeleteGame": "Delete this game?",
+    "analyzeGameButton": "Analyze Game"
 }

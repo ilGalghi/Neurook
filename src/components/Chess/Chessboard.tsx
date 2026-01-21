@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { AnalysisPanel } from './AnalysisPanel';
 import { GameHeader } from './GameHeader';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw, RotateCcw, AlertTriangle, X } from 'lucide-react';
+import { RefreshCw, RotateCcw, AlertTriangle, X, Sparkles } from 'lucide-react';
 import { geminiService } from '@/lib/ai/gemini';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
 import { audioService } from '@/lib/audio';
@@ -28,6 +28,7 @@ interface ChessboardProps {
     onGameEnd?: (result: 'win' | 'loss' | 'draw', difficulty: number, reason: string) => void;
     showBestMove?: boolean;
     onGameReset?: () => void;
+    onAnalyzeGame?: () => void;
     // Session props for multi-game support
     initialFen?: string;
     initialPgn?: string;
@@ -48,6 +49,7 @@ export const Chessboard = ({
     onGameEnd, 
     showBestMove = true, 
     onGameReset,
+    onAnalyzeGame,
     initialFen,
     initialPgn,
     initialDifficulty,
@@ -519,6 +521,11 @@ export const Chessboard = ({
                             <Button onClick={resetGame} size="lg" className="mt-4">
                                 <RefreshCw className="mr-2 h-5 w-5" /> {t('newGame')}
                             </Button>
+                            {onAnalyzeGame && (
+                                <Button onClick={onAnalyzeGame} size="lg" variant="secondary" className="mt-2">
+                                    <Sparkles className="mr-2 h-5 w-5" /> {t('analyzeGameButton')}
+                                </Button>
+                            )}
                         </div>
                     </div>
                 )}

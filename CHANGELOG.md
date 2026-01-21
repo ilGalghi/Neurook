@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.9] - 2026-01-22
+### Added
+- **Analyze Game**: Added "Analyze Game" button in Game Over popup to instantly get AI feedback on the match.
+
+### Fixed
+- **Fix audio race condition**
+- **Android keyboard suggestions**: Fixed missing word suggestions on Android keyboard in AI Tutor chat input by adding proper HTML input attributes (autoComplete, autoCorrect, autoCapitalize, spellCheck)
+
 ## [0.0.8] - 2026-01-22
 
 ### Added

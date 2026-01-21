@@ -19,7 +19,7 @@ import { geminiService } from '@/lib/ai/gemini'
 import { hapticsService } from '@/lib/haptics'
 
 function App() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('system');
   const [isThemeLoaded, setIsThemeLoaded] = useState(false);
   const [view, setView] = useState<'home' | 'chess' | 'settings' | 'profile'>('home');
@@ -204,6 +204,48 @@ function App() {
     }
   };
 
+  const handleAnalyzeGame = async () => {
+    setView('chess');
+    
+    // Prepare the analysis request
+    const isItalian = i18n.language.startsWith('it');
+    const question = isItalian 
+        ? "Analizza questa partita. Chi ha giocato meglio? Quali sono stati i momenti chiave?" 
+        : "Analyze this game. Who played better? What were the key moments?";
+    
+    // Send to chat
+    setChatMessages(prev => [...prev, { role: 'user', content: question }]);
+    setIsAiThinking(true);
+    
+    try {
+        // We use a specific prompt for full game analysis
+        const prompt = `
+        ${question}
+        
+        Game Summary:
+        Result: ${gameStatus.winner ? (gameStatus.winner === 'white' ? 'White won' : 'Black won') : 'Draw'} (${gameStatus.reason})
+        Moves (PGN): ${formatPGN(moveHistory)}
+        Final FEN: ${currentFen}
+        
+        Provide a concise summary analysis. Focus on 2-3 critical turning points.
+        IMPORTANT: Answer in ${isItalian ? 'ITALIAN' : 'ENGLISH'}.
+        `;
+
+        const response = await geminiService.chat(prompt, {
+            fen: currentFen,
+            pgn: formatPGN(moveHistory),
+            evalData: currentEval || {},
+            gameStatus: gameStatus.isOver ? gameStatus : undefined
+        });
+        
+        setChatMessages(prev => [...prev, { role: 'ai', content: response }]);
+    } catch (error: any) {
+        setChatMessages(prev => [...prev, { role: 'ai', content: `Error analyzing game: ${error.message}` }]);
+    } finally {
+        setIsAiThinking(false);
+    }
+  };
+
   return (
     <div className="h-screen w-screen bg-background flex flex-col md:flex-row text-foreground font-sans min-h-screen" 
          style={{ 
@@ -328,6 +370,7 @@ function App() {
                 ]);
                 setGameStatus({ isOver: false, winner: null, reason: null });
               }}
+              onAnalyzeGame={handleAnalyzeGame}
             />
           </div>
 

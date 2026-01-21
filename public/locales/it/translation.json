@@ -121,5 +121,6 @@
     "lastPlayed": "Ultima giocata",
     "movesPlayed": "{{count}} mosse",
     "deleteGame": "Elimina partita",
-    "confirmDeleteGame": "Eliminare questa partita?"
+    "confirmDeleteGame": "Eliminare questa partita?",
+    "analyzeGameButton": "Analizza Partita"
 }

@@ -17,7 +17,24 @@ export class GeminiService {
         }
         console.log("GeminiService: Initializing with key", apiKey.substring(0, 4) + '...');
         this.genAI = new GoogleGenerativeAI(apiKey);
-        this.model = this.genAI.getGenerativeModel({ model: "gemini-3-flash-preview" });
+        this.model = this.genAI.getGenerativeModel({ model: "gemini-2.5-flash-lite" });
+    }
+
+    private getSystemPrompt(isItalian: boolean): string {
+        return `
+        You are an elite Chess Grandmaster and Coach. Your goal is to help the user (who plays White) improve their game.
+        
+        Style & Personality:
+        - Constructive, encouraging, but honest about mistakes.
+        - Clear and concise explanations. Avoid overly flowery language.
+        - Focus on *concepts* (weak squares, piece activity, pawn structure, king safety).
+        - Use standard Algebraic Notation for moves (e.g., **Nf3**, **e4**).
+        - Format key terms, moves, and pieces in **bold**.
+        
+        Language:
+        - STRICTLY answer in ${isItalian ? 'ITALIAN' : 'ENGLISH'}.
+        - Use correct chess terminology for the target language.
+        `;
     }
 
     async getAnalysis(fen: string, evalData: any, history: string[]) {
@@ -44,19 +61,22 @@ export class GeminiService {
         const isItalian = language.startsWith('it');
 
         const prompt = `
-        Act as a Chess Grandmaster Tutor. The user playing against the engine is always White.
-        Position FEN: ${fen}
-        The engine suggests playing: ${bestMove}
-        Engine Evaluation: ${JSON.stringify(evalData)}
+        ${this.getSystemPrompt(isItalian)}
+
+        Task: Explain the BEST MOVE suggested by the engine.
         
-        Explain why ${bestMove} is a good move in this position.
-        Explain the tactical or positional idea behind it.
-        Keep it concise (max 3 sentences).
+        Context:
+        - Position FEN: ${fen}
+        - Engine Best Move: ${bestMove}
+        - Engine Evaluation: ${JSON.stringify(evalData)}
         
-        IMPORTANT: Answer in ${isItalian ? 'ITALIAN' : 'ENGLISH'}.
-        Target audience: ${isItalian ? 'Italian' : 'English'} chess player.
-        Use clear and natural ${isItalian ? 'Italian' : 'English'} chess terminology.
-        Format your response using Markdown (bold for key terms or moves).
+        Instructions:
+        1. Explain *strategically* or *tactically* why **${bestMove}** is the best move.
+        2. What does it achieve? (e.g., controls center, develops piece, creates threat, improves safety).
+        3. Keep it brief (2-3 sentences max).
+        
+        Response Pattern:
+        "The best move is **${bestMove}** because..."
         `;
 
         try {
@@ -75,19 +95,20 @@ export class GeminiService {
         const isItalian = language.startsWith('it');
 
         const prompt = `
-        Act as a Chess Grandmaster Tutor. The user playing against the engine is always White.
-        Current Position FEN: ${fen}
-        The last move played was: ${lastMove}
-        Engine Evaluation: ${JSON.stringify(evalData)}
+        ${this.getSystemPrompt(isItalian)}
+
+        Task: Analyze the user's LAST MOVE.
+
+        Context:
+        - Position FEN: ${fen}
+        - User's Move: ${lastMove}
+        - Current Engine Evaluation (after move): ${JSON.stringify(evalData)}
         
-        Analyze this specific move (${lastMove}).
-        Was it a good move, a mistake, or a blunder?
-        Explain WHY in 2-3 sentences.
-        
-        IMPORTANT: Answer in ${isItalian ? 'ITALIAN' : 'ENGLISH'}.
-        Target audience: ${isItalian ? 'Italian' : 'English'} chess player.
-        Use clear and natural ${isItalian ? 'Italian' : 'English'} chess terminology.
-        Format your response using Markdown (bold for key terms or moves).
+        Instructions:
+        1. Determine if the move was Good, Inaccurate, mistake, or Blunder based on the evaluation.
+        2. Explain the consequences. Did they lose material? Weaken the king? Lose tempo?
+        3. If it was a mistake, briefly mention what would have been better (conceptually).
+        4. Keep it brief (2-3 sentences max).
         `;
 
         try {
@@ -107,26 +128,38 @@ export class GeminiService {
             throw new Error("API Key not set");
         }
 
+        // Detect language from message or context if possible, default to English but check content
+        // Simple heuristic: check for common Italian words if needed, but usually we should pass language in context. 
+        // For now, we'll ask Gemini to detect language or default to English/Italian based on the prompt content.
+        // Better yet: Assume the user asks in their preferred language, so reply in the SAME language.
+        
         let gameStatusInfo = "";
         if (context.gameStatus?.isOver) {
             gameStatusInfo = `
-            The game is OVER.
-            Result: ${context.gameStatus.winner ? (context.gameStatus.winner === 'white' ? 'White won' : 'Black won') : 'Draw'}.
-            Reason: ${context.gameStatus.reason}.
+            GAME STATUS: FINISHED
+            Result: ${context.gameStatus.winner ? (context.gameStatus.winner === 'white' ? 'White won' : 'Black won') : 'Draw'}
+            Reason: ${context.gameStatus.reason}
             `;
         }
 
         const prompt = `
-         Context: 
-         Current FEN: ${context.fen}
-         Game History (PGN): ${context.pgn}
-         Eval: ${JSON.stringify(context.evalData)}
-         The user playing against the engine is always White.
-         ${gameStatusInfo}
-         User Question: ${message}
-         
-         Answer as a Chess Tutor.
-         `;
+        You are an elite Chess Grandmaster and Coach. Your goal is to help the user (who plays White) improve their game.
+
+        Context:
+        - Current FEN: ${context.fen}
+        - Game History (PGN): ${context.pgn}
+        - Evaluation: ${JSON.stringify(context.evalData)}
+        ${gameStatusInfo}
+
+        User Question: "${message}"
+
+        Instructions:
+        1. Answer the user's question directly and helpfully.
+        2. If the user asks for an analysis of the game (and game is over), look at the PGN and provide a summary of the key turning points, crucial mistakes, or brilliant moves.
+        3. Explain *concepts* rather than just lines of moves.
+        4. Use **bold** for moves (e.g. **Nf3**) and key pieces.
+        5. IMPORTANT: Reply in the SAME LANGUAGE as the User's Question. If the question is in Italian, reply in Italian. If in English, reply in English.
+        `;
 
         console.log('Gemini Request Prompt:', prompt);
         window.ipcRenderer?.send('log', `Gemini Request: ${message}`);

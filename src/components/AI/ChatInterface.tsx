@@ -117,6 +117,11 @@ export const ChatInterface = ({
                             onKeyDown={(e) => e.key === 'Enter' && handleSend()}
                             placeholder="Ask..."
                             disabled={loading}
+                            autoComplete="on"
+                            autoCorrect="on"
+                            autoCapitalize="sentences"
+                            spellCheck={true}
+                            inputMode="text"
                         />
                         <Button size="sm" onClick={handleSend} disabled={loading}>Send</Button>
                     </div>
