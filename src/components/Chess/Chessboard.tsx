@@ -8,11 +8,12 @@ import { Button } from '@/components/ui/button';
 import { AnalysisPanel } from './AnalysisPanel';
 import { GameHeader } from './GameHeader';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw, RotateCcw, AlertTriangle, X, Sparkles } from 'lucide-react';
+import { RefreshCw, RotateCcw, AlertTriangle, X, Sparkles, ChevronLeft, ChevronRight, Lightbulb } from 'lucide-react';
 import { geminiService } from '@/lib/ai/gemini';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
 import { audioService } from '@/lib/audio';
 import { hapticsService } from '@/lib/haptics';
+import { DEFAULT_HINT_STRENGTH, getHintStrengthLevel } from '@/lib/chess/hintStrength';
 
 // Promotion piece options
 const PROMOTION_PIECES: { piece: PieceSymbol; unicode: { w: string; b: string } }[] = [
@@ -34,6 +35,10 @@ interface ChessboardProps {
     initialPgn?: string;
     initialDifficulty?: number;
     onSaveState?: (fen: string, pgn: string, difficulty: number, isComplete: boolean, result?: 'win' | 'loss' | 'draw') => void;
+    hintStrength?: number;
+    onMoveAnnotation?: (annotation: '??' | '?' | '?!' | '!?' | '!' | '!!', moveSan: string, evalDeltaCp: number) => void;
+    annotationsEnabled?: boolean;
+    annotationMode?: 'all' | 'standard' | 'serious';
 }
 
 interface PendingPromotion {
@@ -43,17 +48,21 @@ interface PendingPromotion {
 
 type GameOverReason = 'checkmate' | 'stalemate' | 'draw' | 'threefold' | 'insufficient' | null;
 
-export const Chessboard = ({ 
-    onStateChange, 
-    onHistoryChange, 
-    onGameEnd, 
-    showBestMove = true, 
+export const Chessboard = ({
+    onStateChange,
+    onHistoryChange,
+    onGameEnd,
+    showBestMove = true,
     onGameReset,
     onAnalyzeGame,
     initialFen,
     initialPgn,
     initialDifficulty,
-    onSaveState
+    onSaveState,
+    hintStrength = DEFAULT_HINT_STRENGTH,
+    onMoveAnnotation,
+    annotationsEnabled = true,
+    annotationMode = 'all',
 }: ChessboardProps) => {
     const { t } = useTranslation();
     
@@ -89,11 +98,52 @@ export const Chessboard = ({
     const [optionSquares, setOptionSquares] = useState<Record<string, any>>({});
     const lastEngineMoveRef = useRef<string | null>(null);
 
+    // Annotation detection refs
+    const evalBeforePlayerMoveRef = useRef<{ cp: number; mate?: number } | null>(null);
+    const annotationPendingRef = useRef(false);
+    // Settled eval: updated only when Stockfish finishes a full analysis of White's position (bestmove received)
+    // This avoids using a mid-analysis (shallow depth) eval as the pre-move baseline.
+    const settledEvalRef = useRef<{ cp: number; mate?: number } | null>(null);
+    // Keep a ref to game to read inside effects without adding game to deps
+    const gameRef = useRef(game);
+    useEffect(() => { gameRef.current = game; }, [game]);
+
+    // Capture the settled eval whenever Stockfish finishes analyzing White's position
+    useEffect(() => {
+        if (gameRef.current.turn() === 'w' && evaluation?.bestMove) {
+            settledEvalRef.current = { cp: evaluation.cp ?? 0, mate: evaluation.mate };
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [evaluation?.bestMove]);
+
     // Promotion dialog state
     const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
 
     // New Game Confirmation state
     const [showNewGameConfirm, setShowNewGameConfirm] = useState(false);
+
+    // Position history for navigation (array of FENs, index 0 = starting position)
+    const [positionHistory, setPositionHistory] = useState<string[]>(() => {
+        if (initialPgn) {
+            const tempGame = new Chess();
+            const history: string[] = [tempGame.fen()];
+            const fullGame = new Chess();
+            try {
+                fullGame.loadPgn(initialPgn);
+                for (const move of fullGame.history()) {
+                    tempGame.move(move);
+                    history.push(tempGame.fen());
+                }
+            } catch (e) {}
+            return history;
+        }
+        return [initialFen ?? new Chess().fen()];
+    });
+    // null = live game, number = reviewing that index in positionHistory
+    const [reviewIndex, setReviewIndex] = useState<number | null>(null);
+
+    // Hint state: show best move arrow on demand (resets on next move)
+    const [showHint, setShowHint] = useState(false);
 
     // Game over state
     const [gameOverReason, setGameOverReason] = useState<GameOverReason>(null);
@@ -177,16 +227,38 @@ export const Chessboard = ({
     // Unified Engine Configuration and Search
     useEffect(() => {
         if (isReady) {
-            // Determine settings based on whose turn it is
-            // If it's White's turn (Player), we want accurate analysis -> Max Strength
-            // If it's Black's turn (Bot), we want the Bot to play at the selected difficulty
-            // Note: If difficulty is MAX (24), then it's always Max Strength.
-            // Force Max Strength for analysis
-            if (game.turn() === 'w' && difficulty !== 24) {
-                sendCommand('setoption name UCI_LimitStrength value false');
-                sendCommand('setoption name Skill Level value 20');
+            let searchDepth = 15;
+
+            if (game.turn() === 'w') {
+                // Player's turn: configure analysis strength based on hintStrength setting
+                const level = getHintStrengthLevel(hintStrength);
+
+                if (hintStrength === 0) {
+                    // Auto: mirror the opponent's configured difficulty
+                    if (difficulty === 24) {
+                        sendCommand('setoption name UCI_LimitStrength value false');
+                        sendCommand('setoption name Skill Level value 20');
+                    } else {
+                        const elo = 800 + (difficulty / 20) * (2500 - 800);
+                        sendCommand('setoption name UCI_LimitStrength value true');
+                        sendCommand(`setoption name UCI_Elo value ${Math.floor(elo)}`);
+                        sendCommand(`setoption name Skill Level value ${difficulty}`);
+                    }
+                    searchDepth = 15;
+                } else if (level.elo !== null) {
+                    // Fixed ELO-limited level
+                    sendCommand('setoption name UCI_LimitStrength value true');
+                    sendCommand(`setoption name UCI_Elo value ${level.elo}`);
+                    sendCommand(`setoption name Skill Level value ${level.skillLevel}`);
+                    searchDepth = level.depth;
+                } else {
+                    // Max strength (no limit)
+                    sendCommand('setoption name UCI_LimitStrength value false');
+                    sendCommand('setoption name Skill Level value 20');
+                    searchDepth = level.depth;
+                }
             } else {
-                // Apply User Selected Difficulty (or Max if user selected Max)
+                // Bot's turn: apply the user-selected opponent difficulty
                 setSkillLevel(difficulty === 24 ? 20 : difficulty);
                 if (difficulty === 24) {
                     sendCommand('setoption name UCI_LimitStrength value false');
@@ -198,14 +270,64 @@ export const Chessboard = ({
             }
 
             setPosition(fen);
-            go({ depth: 15 });
+            go({ depth: searchDepth });
         }
-    }, [fen, difficulty, isReady, setPosition, go, setSkillLevel, sendCommand, game]);
+    }, [fen, difficulty, hintStrength, isReady, setPosition, go, setSkillLevel, sendCommand, game]);
 
     // Notify parent of state changes
     useEffect(() => {
         onStateChange?.(fen, evaluation);
     }, [fen, evaluation, onStateChange]);
+
+    // Move annotation detection (blunder/mistake/good/brilliant)
+    // Fires when Stockfish delivers its final evaluation (bestmove) after the player's move.
+    useEffect(() => {
+        if (!annotationsEnabled) { annotationPendingRef.current = false; return; }
+        if (!annotationPendingRef.current) return;
+        // Must be Black's turn → player (White) just moved
+        if (gameRef.current.turn() !== 'b') return;
+
+        const evalBefore = evalBeforePlayerMoveRef.current;
+        if (!evalBefore) return;
+
+        // Normalize pre-move evaluation to White's perspective (White was to move → already correct)
+        const cpBefore = evalBefore.mate !== undefined
+            ? (evalBefore.mate > 0 ? 9999 : -9999)
+            : evalBefore.cp;
+
+        // Normalize post-move evaluation to White's perspective (Black is to move → negate)
+        const cpAfterBlack = evaluation?.mate !== undefined
+            ? (evaluation.mate > 0 ? 9999 : -9999)
+            : (evaluation?.cp ?? 0);
+        const cpAfterWhite = -cpAfterBlack;
+
+        const delta = cpAfterWhite - cpBefore;
+
+        let annotation: '??' | '?' | '?!' | '!?' | '!' | '!!' | null = null;
+        if (delta <= -250)       annotation = '??';
+        else if (delta <= -150)  annotation = '?';
+        else if (delta <= -100)  annotation = '?!';
+        else if (delta >= 250)   annotation = '!!';
+        else if (delta >= 150)   annotation = '!';
+        else if (delta >= 100)   annotation = '!?';
+
+        // Apply mode filter
+        if (annotation && annotationMode === 'serious' && annotation !== '??' && annotation !== '!!') {
+            annotation = null;
+        } else if (annotation && annotationMode === 'standard' && (annotation === '?!' || annotation === '!?')) {
+            annotation = null;
+        }
+
+        if (annotation) {
+            const history = gameRef.current.history({ verbose: true });
+            const lastMove = history[history.length - 1];
+            onMoveAnnotation?.(annotation, lastMove?.san ?? '', delta);
+        }
+
+        annotationPendingRef.current = false;
+        evalBeforePlayerMoveRef.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [evaluation?.bestMove, evaluation?.mate]);
 
     // Engine plays automatically when it's black's turn
     useEffect(() => {
@@ -215,6 +337,7 @@ export const Chessboard = ({
         // 3. We have a bestMove from the engine
         // 4. This bestMove hasn't been played yet (avoid double moves)
         if (isReady &&
+            reviewIndex === null &&
             game.turn() === 'b' &&
             evaluation?.bestMove &&
             evaluation.bestMove !== lastEngineMoveRef.current) {
@@ -258,6 +381,7 @@ export const Chessboard = ({
                         }
                         setGame(gameCopy);
                         setFen(gameCopy.fen());
+                        setPositionHistory(prev => [...prev, gameCopy.fen()]);
                         checkGameOver(gameCopy);
                     } else {
                         console.error('Engine move failed:', bestMove);
@@ -266,6 +390,7 @@ export const Chessboard = ({
                         fallbackGame.move({ from, to, promotion });
                         setGame(fallbackGame);
                         setFen(fallbackGame.fen());
+                        setPositionHistory(prev => [...prev, fallbackGame.fen()]);
                         checkGameOver(fallbackGame);
                     }
                 } catch (e) {
@@ -273,7 +398,26 @@ export const Chessboard = ({
                 }
             }, 300);
         }
-    }, [evaluation?.bestMove, game, isReady]);
+    }, [evaluation?.bestMove, game, isReady, reviewIndex]);
+
+    const handlePreviousMove = () => {
+        if (reviewIndex === null) {
+            if (positionHistory.length > 1) {
+                setReviewIndex(positionHistory.length - 2);
+            }
+        } else if (reviewIndex > 0) {
+            setReviewIndex(reviewIndex - 1);
+        }
+    };
+
+    const handleNextMove = () => {
+        if (reviewIndex === null) return;
+        if (reviewIndex < positionHistory.length - 1) {
+            setReviewIndex(reviewIndex + 1);
+        } else {
+            setReviewIndex(null);
+        }
+    };
 
     const resetGame = () => {
         // If game is in progress and not over, ask for confirmation
@@ -289,12 +433,17 @@ export const Chessboard = ({
         const newGame = new Chess();
         setGame(newGame);
         setFen(newGame.fen());
+        setPositionHistory([newGame.fen()]);
+        setReviewIndex(null);
         setOptionSquares({});
         setGameOverReason(null);
         setWinner(null);
         setPendingPromotion(null);
         setHasAnalyzed(false);
         lastEngineMoveRef.current = null;
+        annotationPendingRef.current = false;
+        evalBeforePlayerMoveRef.current = null;
+        settledEvalRef.current = null;
         setShowNewGameConfirm(false);
         setShowGameOverDialog(false);
         onGameReset?.();
@@ -303,6 +452,10 @@ export const Chessboard = ({
     // Handle promotion piece selection
     const handlePromotionSelect = (piece: PieceSymbol) => {
         if (!pendingPromotion) return;
+
+        // Use the settled eval (engine finished) as pre-move baseline
+        evalBeforePlayerMoveRef.current = settledEvalRef.current;
+        annotationPendingRef.current = settledEvalRef.current !== null;
 
         try {
             const gameCopy = new Chess();
@@ -324,6 +477,8 @@ export const Chessboard = ({
                 }
                 setGame(gameCopy);
                 setFen(gameCopy.fen());
+                setPositionHistory(prev => [...prev, gameCopy.fen()]);
+                setReviewIndex(null);
                 checkGameOver(gameCopy);
             }
         } catch (e) {
@@ -349,10 +504,15 @@ export const Chessboard = ({
 
         setGame(gameCopy);
         setFen(gameCopy.fen());
+        setPositionHistory(prev => prev.slice(0, gameCopy.history().length + 1));
+        setReviewIndex(null);
         setGameOverReason(null);
         setWinner(null);
         setOptionSquares({});
         lastEngineMoveRef.current = null;
+        annotationPendingRef.current = false;
+        evalBeforePlayerMoveRef.current = null;
+        settledEvalRef.current = null;
         setShowGameOverDialog(false);
     };
 
@@ -372,15 +532,19 @@ export const Chessboard = ({
                 <div className="w-full aspect-square">
                     <ReactChessboard
                         options={{
-                            position: fen,
+                            position: reviewIndex !== null ? positionHistory[reviewIndex] : fen,
                             onPieceDrop: ({ sourceSquare, targetSquare }: { sourceSquare: string; targetSquare: string | null }) => {
                                 console.log('Drop:', sourceSquare, '->', targetSquare);
                                 window.ipcRenderer?.send('log', `Drop: ${sourceSquare} -> ${targetSquare}`);
 
-                                if (!targetSquare || gameOverReason) {
-                                    console.log('Drop cancelled - no target square or game over');
+                                if (!targetSquare || gameOverReason || reviewIndex !== null) {
+                                    console.log('Drop cancelled - no target square, game over, or review mode');
                                     return false;
                                 }
+
+                                // Use the settled eval (engine finished) as pre-move baseline
+                                evalBeforePlayerMoveRef.current = settledEvalRef.current;
+                                annotationPendingRef.current = settledEvalRef.current !== null;
 
                                 try {
                                     const gameCopy = new Chess();
@@ -421,6 +585,8 @@ export const Chessboard = ({
 
                                     setGame(gameCopy);
                                     setFen(gameCopy.fen());
+                                    setPositionHistory(prev => [...prev, gameCopy.fen()]);
+                                    setShowHint(false);
                                     checkGameOver(gameCopy);
                                     return true;
                                 } catch (e) {
@@ -431,7 +597,10 @@ export const Chessboard = ({
                             },
                             onPieceDrag: ({ piece, square }: { piece: any; square: string | null }) => {
                                 console.log('Drag Start:', square, piece);
-                                if (!square) return;
+                                if (!square || reviewIndex !== null) {
+                                    setOptionSquares({});
+                                    return;
+                                }
 
                                 const moves = game.moves({
                                     square: square as any,
@@ -461,7 +630,7 @@ export const Chessboard = ({
                             squareStyles: optionSquares,
                             darkSquareStyle: { backgroundColor: '#779954' },
                             lightSquareStyle: { backgroundColor: '#e9edcc' },
-                            arrows: (showBestMove && evaluation?.bestMove) ? [{
+                            arrows: ((showBestMove || showHint) && reviewIndex === null && evaluation?.bestMove) ? [{
                                 startSquare: evaluation.bestMove.substring(0, 2),
                                 endSquare: evaluation.bestMove.substring(2, 4),
                                 color: 'rgba(255, 170, 0, 0.8)'
@@ -556,16 +725,52 @@ export const Chessboard = ({
 
 
 
+                {reviewIndex !== null && (
+                    <div className="flex items-center justify-center gap-2 w-full text-sm text-muted-foreground bg-muted/50 rounded-md py-1 px-3">
+                        <span className="font-medium text-amber-500">
+                            {t('reviewMode') || 'Revisione'} — {t('move') || 'Mossa'} {reviewIndex}/{positionHistory.length - 1}
+                        </span>
+                    </div>
+                )}
                 <div className="flex gap-2 w-full">
                     <Button onClick={resetGame} variant="outline" className="flex-1" title={t('newGame')}>
-                        <RefreshCw className="mr-2 h-4 w-4" />
+                        <RefreshCw className="h-4 w-4" />
                     </Button>
-                    <Button onClick={handleUndo} variant="outline" className="flex-1" title={t('undo')} disabled={game.history().length === 0}>
-                        <RotateCcw className="mr-2 h-4 w-4" />
+                    <Button onClick={handleUndo} variant="outline" className="flex-1" title={t('undo')} disabled={game.history().length === 0 || reviewIndex !== null}>
+                        <RotateCcw className="h-4 w-4" />
                     </Button>
+                    <Button
+                        onClick={handlePreviousMove}
+                        variant="outline"
+                        className="flex-1"
+                        title={t('previousMove') || 'Mossa precedente'}
+                        disabled={positionHistory.length <= 1 || reviewIndex === 0}
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <Button
+                        onClick={handleNextMove}
+                        variant="outline"
+                        className="flex-1"
+                        title={t('nextMove') || 'Mossa successiva'}
+                        disabled={reviewIndex === null}
+                    >
+                        <ChevronRight className="h-4 w-4" />
+                    </Button>
+                    {!showBestMove && (
+                        <Button
+                            onClick={() => setShowHint(true)}
+                            variant={showHint ? 'default' : 'outline'}
+                            className="flex-1"
+                            title={t('hint') || 'Suggerimento'}
+                            disabled={!evaluation?.bestMove || game.turn() !== 'w' || !!gameOverReason || reviewIndex !== null || showHint}
+                        >
+                            <Lightbulb className="h-4 w-4" />
+                        </Button>
+                    )}
                     {showBestMove && (
-                        <Button variant="secondary" className="flex-[2]" disabled={!evaluation?.bestMove}>
-                            {t('bestMove')}: {evaluation?.bestMove || '...'}
+                        <Button variant="secondary" className="flex-[2]" disabled={!evaluation?.bestMove || reviewIndex !== null}>
+                            {t('bestMove')}: {reviewIndex !== null ? '...' : (evaluation?.bestMove || '...')}
                         </Button>
                     )}
                 </div>

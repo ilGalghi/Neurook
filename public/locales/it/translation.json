@@ -122,5 +122,13 @@
     "movesPlayed": "{{count}} mosse",
     "deleteGame": "Elimina partita",
     "confirmDeleteGame": "Eliminare questa partita?",
-    "analyzeGameButton": "Analizza Partita"
+    "analyzeGameButton": "Analizza Partita",
+    "hintStrength": "Potenza mossa suggerita",
+    "hintStrengthDescription": "Forza del motore usata per il pulsante Suggerimento (💡) e la freccia mossa migliore. Livelli più alti sono più precisi ma richiedono più tempo.",
+    "moveAnnotations": "Annotazioni mosse",
+    "moveAnnotationsDescription": "Mostra un avviso quando fai un blunder o una mossa brillante",
+    "annotationMode": "Modalità annotazioni",
+    "annotationModeSerious": "Solo gravi",
+    "annotationModeStandard": "Standard",
+    "annotationModeAll": "Tutte"
 }

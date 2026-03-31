@@ -122,5 +122,13 @@
     "movesPlayed": "{{count}} moves",
     "deleteGame": "Delete game",
     "confirmDeleteGame": "Delete this game?",
-    "analyzeGameButton": "Analyze Game"
+    "analyzeGameButton": "Analyze Game",
+    "hintStrength": "Suggestion strength",
+    "hintStrengthDescription": "Engine power used for the Hint button (💡) and the best move arrow. Higher levels are more accurate but take longer to compute.",
+    "moveAnnotations": "Move annotations",
+    "moveAnnotationsDescription": "Show a notification when you make a blunder or a brilliant move",
+    "annotationMode": "Annotation mode",
+    "annotationModeSerious": "Serious only",
+    "annotationModeStandard": "Standard",
+    "annotationModeAll": "All"
 }

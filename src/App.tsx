@@ -13,7 +13,9 @@ import { usePlayerStats } from '@/hooks/usePlayerStats'
 import { useGameSessions } from '@/hooks/useGameSessions'
 import { storageService } from '@/lib/storage'
 import { OPENINGS } from '@/lib/chess/openings'
+import { DEFAULT_HINT_STRENGTH } from '@/lib/chess/hintStrength'
 import { Toast } from '@/components/ui/Toast'
+import type { ToastVariant } from '@/components/ui/Toast'
 import type { ChatMessage } from '@/components/AI/ChatInterface'
 import { geminiService } from '@/lib/ai/gemini'
 import { hapticsService } from '@/lib/haptics'
@@ -24,6 +26,9 @@ function App() {
   const [isThemeLoaded, setIsThemeLoaded] = useState(false);
   const [view, setView] = useState<'home' | 'chess' | 'settings' | 'profile'>('home');
   const [showBestMove, setShowBestMove] = useState(true);
+  const [hintStrength, setHintStrength] = useState(DEFAULT_HINT_STRENGTH);
+  const [annotationsEnabled, setAnnotationsEnabled] = useState(true);
+  const [annotationMode, setAnnotationMode] = useState<'all' | 'standard' | 'serious'>('all');
   const [showHelp, setShowHelp] = useState(false);
   const { recordGameResult, stats, isLoaded: isStatsLoaded } = usePlayerStats();
   const { currentSessionId, createSession, updateSession, setCurrentSession, getSession, isLoaded: isSessionsLoaded } = useGameSessions();
@@ -54,9 +59,10 @@ function App() {
 
   // Toast State
   const [toastMessage, setToastMessage] = useState('');
+  const [toastVariant, setToastVariant] = useState<ToastVariant>('default');
   const [showToast, setShowToast] = useState(false);
 
-  // Load saved theme
+  // Load saved theme and hint strength
   useEffect(() => {
     const loadTheme = async () => {
         const savedTheme = await storageService.get<'light' | 'dark' | 'system'>('theme');
@@ -67,6 +73,38 @@ function App() {
     };
     loadTheme();
   }, []);
+
+  useEffect(() => {
+    const loadHintStrength = async () => {
+        const saved = await storageService.get<number>('hint_strength');
+        if (saved !== null && saved !== undefined) {
+            setHintStrength(saved);
+        }
+    };
+    loadHintStrength();
+  }, []);
+
+  useEffect(() => {
+    const loadAnnotationSettings = async () => {
+        const savedEnabled = await storageService.get<boolean>('annotations_enabled');
+        if (savedEnabled !== null && savedEnabled !== undefined) setAnnotationsEnabled(savedEnabled);
+        const savedMode = await storageService.get<'all' | 'standard' | 'serious'>('annotation_mode');
+        if (savedMode) setAnnotationMode(savedMode);
+    };
+    loadAnnotationSettings();
+  }, []);
+
+  useEffect(() => {
+    storageService.set('hint_strength', hintStrength);
+  }, [hintStrength]);
+
+  useEffect(() => {
+    storageService.set('annotations_enabled', annotationsEnabled);
+  }, [annotationsEnabled]);
+
+  useEffect(() => {
+    storageService.set('annotation_mode', annotationMode);
+  }, [annotationMode]);
 
   // Shared game state for AI context
   const [currentFen, setCurrentFen] = useState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
@@ -124,6 +162,7 @@ function App() {
         // Found a new opening/variation!
         const msg = `${playerColor}: ${openingName}`;
         setToastMessage(msg);
+        setToastVariant('default');
         setShowToast(true);
         
         // Add to chat
@@ -251,6 +290,81 @@ function App() {
     }
   };
 
+  const handleMoveAnnotation = (
+    annotation: '??' | '?' | '?!' | '!?' | '!' | '!!',
+    moveSan: string,
+    evalDeltaCp: number
+  ) => {
+    const isIt = i18n.language.startsWith('it');
+    const pawns = (Math.abs(evalDeltaCp) / 100).toFixed(1);
+    const loss = `−${pawns} ${isIt ? 'pedoni' : 'pawns'}`;
+    const gain = `+${pawns} ${isIt ? 'pedoni' : 'pawns'}`;
+
+    type AnnotationInfo = { toast: string; variant: ToastVariant; chat: string };
+    const info: Record<string, AnnotationInfo> = {
+      '??': {
+        toast: isIt
+          ? `${moveSan} ?? | Blunder: ${loss}`
+          : `${moveSan} ?? | Blunder: ${loss}`,
+        variant: 'destructive',
+        chat: isIt
+          ? `⚠️ **${moveSan} ??** — *Blunder!* Hai perso circa **${pawns} pedoni** di vantaggio.`
+          : `⚠️ **${moveSan} ??** — *Blunder!* You lost about **${pawns} pawns** of advantage.`,
+      },
+      '?': {
+        toast: isIt
+          ? `${moveSan} ? | Imprecisione: ${loss}`
+          : `${moveSan} ? | Mistake: ${loss}`,
+        variant: 'warning',
+        chat: isIt
+          ? `🔶 **${moveSan} ?** — *Imprecisione.* Hai perso circa **${pawns} pedoni** di vantaggio.`
+          : `🔶 **${moveSan} ?** — *Mistake.* You lost about **${pawns} pawns** of advantage.`,
+      },
+      '?!': {
+        toast: isIt
+          ? `${moveSan} ?! | Mossa dubbia: ${loss}`
+          : `${moveSan} ?! | Dubious move: ${loss}`,
+        variant: 'warning',
+        chat: isIt
+          ? `🔸 **${moveSan} ?!** — *Mossa dubbia.* Piccola perdita di circa **${pawns} pedoni**.`
+          : `🔸 **${moveSan} ?!** — *Dubious move.* Small loss of about **${pawns} pawns**.`,
+      },
+      '!?': {
+        toast: isIt
+          ? `${moveSan} !? | Mossa interessante: ${gain}`
+          : `${moveSan} !? | Interesting move: ${gain}`,
+        variant: 'default',
+        chat: isIt
+          ? `🔷 **${moveSan} !?** — *Mossa interessante!* Piccolo guadagno di circa **${pawns} pedoni**.`
+          : `🔷 **${moveSan} !?** — *Interesting move!* Small gain of about **${pawns} pawns**.`,
+      },
+      '!': {
+        toast: isIt
+          ? `${moveSan} ! | Buona mossa: ${gain}`
+          : `${moveSan} ! | Good move: ${gain}`,
+        variant: 'default',
+        chat: isIt
+          ? `👍 **${moveSan} !** — *Buona mossa!* Hai guadagnato circa **${pawns} pedoni** di vantaggio.`
+          : `👍 **${moveSan} !** — *Good move!* You gained about **${pawns} pawns** of advantage.`,
+      },
+      '!!': {
+        toast: isIt
+          ? `${moveSan} !! | Brillante: ${gain}`
+          : `${moveSan} !! | Brilliant: ${gain}`,
+        variant: 'success',
+        chat: isIt
+          ? `✨ **${moveSan} !!** — *Mossa brillante!* Hai guadagnato circa **${pawns} pedoni** di vantaggio.`
+          : `✨ **${moveSan} !!** — *Brilliant move!* You gained about **${pawns} pawns** of advantage.`,
+      },
+    };
+
+    const { toast, variant, chat } = info[annotation];
+    setToastMessage(toast);
+    setToastVariant(variant);
+    setShowToast(true);
+    setChatMessages(prev => [...prev, { role: 'ai', content: chat }]);
+  };
+
   return (
     <div className="h-screen w-screen bg-background flex flex-col md:flex-row text-foreground font-sans min-h-screen" 
          style={{ 
@@ -369,6 +483,10 @@ function App() {
                 });
               }}
               showBestMove={showBestMove}
+              hintStrength={hintStrength}
+              onMoveAnnotation={handleMoveAnnotation}
+              annotationsEnabled={annotationsEnabled}
+              annotationMode={annotationMode}
               onGameReset={() => {
                 setChatMessages([
                   { role: 'ai', content: 'Hello! I am your AI Chess Tutor. Ask me anything about the position.' }
@@ -410,6 +528,12 @@ function App() {
             setTheme={setTheme}
             showBestMove={showBestMove}
             setShowBestMove={setShowBestMove}
+            hintStrength={hintStrength}
+            setHintStrength={setHintStrength}
+            annotationsEnabled={annotationsEnabled}
+            setAnnotationsEnabled={setAnnotationsEnabled}
+            annotationMode={annotationMode}
+            setAnnotationMode={setAnnotationMode}
             onOpenHelp={() => setShowHelp(true)}
           />
         </div>
@@ -481,10 +605,11 @@ function App() {
       <HelpDialog isOpen={showHelp} onClose={() => setShowHelp(false)} />
 
       {/* Floating Elements */}
-      <Toast 
-        message={toastMessage} 
-        isVisible={showToast} 
-        onClose={() => setShowToast(false)} 
+      <Toast
+        message={toastMessage}
+        isVisible={showToast}
+        onClose={() => setShowToast(false)}
+        variant={toastVariant}
       />
     </div>
   )

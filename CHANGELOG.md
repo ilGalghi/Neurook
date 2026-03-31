@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.10] - 2026-03-31
+
+### Added
+- **Navigazione cronologia** — pulsanti ◀ ▶ per scorrere la partita sulla scacchiera con indicatore "Revisione — Mossa X/Y"
+- **Pulsante Hint (💡)** — suggerimento su richiesta quando "Mostra Mossa Migliore" è disattivato
+- **Potenza mossa suggerita** — impostazione per la forza dell'engine su hint e freccia (Auto / Principiante / Intermedio / Avanzato / Esperto / Massima)
+- **Annotazioni mosse** — rilevamento `??` `?` `?!` `!?` `!` `!!` con toast colorato e messaggio in chat; attivabile/disattivabile con tre modalità (Solo gravi, Standard, Tutte)
+- **Varianti Toast** — colori differenziati per tipo di notifica
+
+### Fixed
+- Toast non scompariva automaticamente (bug: `onClose` inline resettava il timer ad ogni render)
+- Annotazioni calcolate su eval mid-analysis; ora usa il valore settled dopo `bestmove`
+- Soglie annotazioni calibrate per eliminare falsi positivi in apertura (±100/150/250cp)
+
 ## [0.0.9] - 2026-01-22
 ### Added
 - **Analyze Game**: Added "Analyze Game" button in Game Over popup to instantly get AI feedback on the match.

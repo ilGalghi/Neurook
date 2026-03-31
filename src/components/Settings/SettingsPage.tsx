@@ -9,13 +9,14 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
-import { Moon, Sun, Palette, Globe, Info, Heart, Github, ChevronRight, Target, HelpCircle, Volume2 } from 'lucide-react';
+import { Moon, Sun, Palette, Globe, Info, Heart, Github, ChevronRight, Target, HelpCircle, Volume2, Lightbulb } from 'lucide-react';
 import { audioService } from '@/lib/audio';
 import { hapticsService } from '@/lib/haptics';
 import { useState, useEffect } from 'react';
+import { HINT_STRENGTH_LEVELS, getHintStrengthLevel } from '@/lib/chess/hintStrength';
 
 // Versione dell'app - presa direttamente per semplicità
-const APP_VERSION = "0.0.9";
+const APP_VERSION = "0.0.10";
 const APP_NAME = "Caissa-Node";
 
 interface SettingsPageProps {
@@ -23,10 +24,16 @@ interface SettingsPageProps {
     setTheme: (theme: 'light' | 'dark' | 'system') => void;
     showBestMove: boolean;
     setShowBestMove: (value: boolean) => void;
+    hintStrength: number;
+    setHintStrength: (value: number) => void;
+    annotationsEnabled: boolean;
+    setAnnotationsEnabled: (value: boolean) => void;
+    annotationMode: 'all' | 'standard' | 'serious';
+    setAnnotationMode: (value: 'all' | 'standard' | 'serious') => void;
     onOpenHelp?: () => void;
 }
 
-export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, setTheme, showBestMove, setShowBestMove, onOpenHelp }) => {
+export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, setTheme, showBestMove, setShowBestMove, hintStrength, setHintStrength, annotationsEnabled, setAnnotationsEnabled, annotationMode, setAnnotationMode, onOpenHelp }) => {
     const { t, i18n } = useTranslation();
     const [soundEnabled, setSoundEnabled] = useState(!audioService.isMuted());
     const [hapticsEnabled, setHapticsEnabled] = useState(hapticsService.isEnabled());
@@ -159,20 +166,156 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, setTheme, sho
                         <h2 className="text-lg font-semibold">{t('game') || 'Gioco'}</h2>
                     </div>
 
-                    <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
-                        <div className="flex flex-col gap-0.5">
-                            <Label htmlFor="show-best-move" className="text-base font-medium cursor-pointer">
-                                {t('showBestMove') || 'Mostra migliore mossa'}
-                            </Label>
-                            <span className="text-sm text-muted-foreground">
-                                {t('showBestMoveDescription') || 'Mostra freccia e suggerimento della mossa migliore'}
-                            </span>
+                    <div className="flex flex-col gap-3">
+                        <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
+                            <div className="flex flex-col gap-0.5">
+                                <Label htmlFor="show-best-move" className="text-base font-medium cursor-pointer">
+                                    {t('showBestMove') || 'Mostra migliore mossa'}
+                                </Label>
+                                <span className="text-sm text-muted-foreground">
+                                    {t('showBestMoveDescription') || 'Mostra freccia e suggerimento della mossa migliore'}
+                                </span>
+                            </div>
+                            <Switch
+                                id="show-best-move"
+                                checked={showBestMove}
+                                onCheckedChange={setShowBestMove}
+                            />
                         </div>
-                        <Switch
-                            id="show-best-move"
-                            checked={showBestMove}
-                            onCheckedChange={setShowBestMove}
-                        />
+
+                        {/* Hint / Suggestion Strength */}
+                        <div className="flex flex-col gap-3 p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
+                            <div className="flex items-start justify-between gap-4">
+                                <div className="flex flex-col gap-0.5">
+                                    <div className="flex items-center gap-2">
+                                        <Lightbulb className="h-4 w-4 text-amber-500" />
+                                        <Label className="text-base font-medium">
+                                            {t('hintStrength')}
+                                        </Label>
+                                    </div>
+                                    <span className="text-sm text-muted-foreground">
+                                        {t('hintStrengthDescription')}
+                                    </span>
+                                </div>
+                                <Select
+                                    value={String(hintStrength)}
+                                    onValueChange={(val) => setHintStrength(Number(val))}
+                                >
+                                    <SelectTrigger className="w-[160px] sm:w-[180px] shrink-0">
+                                        <SelectValue>
+                                            {getHintStrengthLevel(hintStrength).label}
+                                        </SelectValue>
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {HINT_STRENGTH_LEVELS.map(level => (
+                                            <SelectItem key={level.value} value={String(level.value)}>
+                                                <div className="flex flex-col">
+                                                    <span className="font-medium">{level.label}</span>
+                                                </div>
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            {/* Selected level details */}
+                            <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 flex flex-col gap-1.5">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-sm font-semibold text-amber-600 dark:text-amber-400">
+                                        {getHintStrengthLevel(hintStrength).label}
+                                    </span>
+                                    <div className="flex items-center gap-2">
+                                        {getHintStrengthLevel(hintStrength).elo ? (
+                                            <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                                                ~{getHintStrengthLevel(hintStrength).elo} ELO
+                                            </span>
+                                        ) : (
+                                            <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                                                MAX ELO
+                                            </span>
+                                        )}
+                                        <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-muted text-muted-foreground border">
+                                            depth {getHintStrengthLevel(hintStrength).depth}
+                                        </span>
+                                    </div>
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    {getHintStrengthLevel(hintStrength).description}
+                                </p>
+                                <p className="text-xs font-medium text-green-600 dark:text-green-400">
+                                    ✓ {getHintStrengthLevel(hintStrength).recommendedFor}
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Move Annotations */}
+                        <div className="flex flex-col gap-3 p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
+                            <div className="flex items-center justify-between">
+                                <div className="flex flex-col gap-0.5">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-base font-mono font-bold text-muted-foreground">??</span>
+                                        <Label htmlFor="annotations-enabled" className="text-base font-medium cursor-pointer">
+                                            {t('moveAnnotations')}
+                                        </Label>
+                                    </div>
+                                    <span className="text-sm text-muted-foreground">
+                                        {t('moveAnnotationsDescription')}
+                                    </span>
+                                </div>
+                                <Switch
+                                    id="annotations-enabled"
+                                    checked={annotationsEnabled}
+                                    onCheckedChange={setAnnotationsEnabled}
+                                />
+                            </div>
+
+                            {annotationsEnabled && (
+                                <div className="flex items-center justify-between pt-1">
+                                    <div className="flex flex-col gap-0.5">
+                                        <Label className="text-sm font-medium">
+                                            {t('annotationMode')}
+                                        </Label>
+                                        <span className="text-xs text-muted-foreground font-mono">
+                                            {annotationMode === 'serious' && '?? !!'}
+                                            {annotationMode === 'standard' && '?? ? ! !!'}
+                                            {annotationMode === 'all' && '?? ? ?! !? ! !!'}
+                                        </span>
+                                    </div>
+                                    <Select
+                                        value={annotationMode}
+                                        onValueChange={(val) => setAnnotationMode(val as 'all' | 'standard' | 'serious')}
+                                    >
+                                        <SelectTrigger className="w-[160px] sm:w-[180px] shrink-0">
+                                            <SelectValue>
+                                                {annotationMode === 'serious' && t('annotationModeSerious')}
+                                                {annotationMode === 'standard' && t('annotationModeStandard')}
+                                                {annotationMode === 'all' && t('annotationModeAll')}
+                                            </SelectValue>
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="serious">
+                                                <div className="flex flex-col">
+                                                    <span className="font-medium">{t('annotationModeSerious')}</span>
+                                                    <span className="text-xs text-muted-foreground font-mono">?? !!</span>
+                                                </div>
+                                            </SelectItem>
+                                            <SelectItem value="standard">
+                                                <div className="flex flex-col">
+                                                    <span className="font-medium">{t('annotationModeStandard')}</span>
+                                                    <span className="text-xs text-muted-foreground font-mono">?? ? ! !!</span>
+                                                </div>
+                                            </SelectItem>
+                                            <SelectItem value="all">
+                                                <div className="flex flex-col">
+                                                    <span className="font-medium">{t('annotationModeAll')}</span>
+                                                    <span className="text-xs text-muted-foreground font-mono">?? ? ?! !? ! !!</span>
+                                                </div>
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
 
