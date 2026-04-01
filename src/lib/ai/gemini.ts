@@ -121,6 +121,30 @@ export class GeminiService {
         }
     }
 
+    async explainBlunder(fenBefore: string, movePlayed: string, bestMove: string | undefined, lostCp: number, language: string = 'en'): Promise<string> {
+        if (!this.model) throw new Error("API Key not set");
+        const isItalian = language.startsWith('it');
+        const prompt = `
+    ${this.getSystemPrompt(isItalian)}
+
+    Task: Explain why a chess move was a BLUNDER or MISTAKE.
+
+    Context:
+    - Position (FEN): ${fenBefore}
+    - Move played: ${movePlayed}
+    - Evaluation loss: ~${(lostCp / 100).toFixed(1)} pawns
+    ${bestMove ? `- Engine's best move instead: ${bestMove}` : ''}
+
+    Instructions:
+    1. Explain concisely why "${movePlayed}" was a blunder in this position.
+    2. What tactical or strategic problem does it create? (e.g., loses material, weakens king, allows fork)
+    ${bestMove ? `3. Explain why "${bestMove}" was better.` : ''}
+    4. Keep it brief (3-4 sentences max).
+    `;
+        const result = await this.model.generateContent(prompt);
+        return result.response.text();
+    }
+
     async chat(message: string, context: { fen: string, pgn: string, evalData: any, gameStatus?: { isOver: boolean, winner: string | null, reason: string | null } }) {
         if (!this.model) {
             console.error("GeminiService: API Key not set or model initialization failed.");

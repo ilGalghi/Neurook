@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.11] - 2026-04-01
+
+### Added
+- **Gioca come Nero** — selezione del colore (Bianco/Nero) all'inizio di ogni nuova partita; se si sceglie Nero, Stockfish apre con il Bianco e la scacchiera si ruota automaticamente
+- **Riepilogo Partita** — modal post-partita con: risultato, contatori annotazioni, grafico dell'eval durante la partita, lista mosse annotate con simboli ?!/!/!! inline
+- **AI spiega gli errori** — pulsante ✨ accanto a ogni `??` e `?` nel riepilogo che chiede a Gemini perché la mossa era sbagliata e cosa si doveva giocare invece
+- **Mossa alternativa in revisione** — durante la navigazione della cronologia, freccia arancione = mossa ottimale del motore, freccia verde = mossa effettivamente giocata (se diversa)
+- **Best move in SAN** — nel riepilogo, la mossa ottimale è mostrata in notazione algebrica standard (es. "Nxd2") invece di coordinate UCI grezze
+- **Spiegazione annotazioni nell'aiuto** — nuova sezione in HelpDialog che spiega il sistema `!!`/`??` e perché seguire i suggerimenti non genera `!!`
+
+### Fixed
+- **Grafico eval oscillante a fine partita** — le posizioni con matto forzato usano ora ±799cp fissi invece dei valori raw di Stockfish che oscillavano ad ogni cambio di profondità
+- **Contraddizione "mossa ottimale = mossa giocata"** — se il motore suggeriva la stessa mossa giocata, il campo "Mossa ottimale" viene omesso nel riepilogo e dalla spiegazione Gemini
+- **Undo corretto giocando come Nero** — l'annullamento rimuoveva la coppia sbagliata di mosse; ora identifica correttamente la mossa del motore in base al colore dell'engine
+- **Annotazioni polarità** — il sistema di annotazioni funziona correttamente indipendentemente dal colore scelto dal giocatore
+
 ## [0.0.10] - 2026-03-31
 
 ### Added

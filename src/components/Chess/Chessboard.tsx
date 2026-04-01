@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { AnalysisPanel } from './AnalysisPanel';
 import { GameHeader } from './GameHeader';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw, RotateCcw, AlertTriangle, X, Sparkles, ChevronLeft, ChevronRight, Lightbulb } from 'lucide-react';
+import { RefreshCw, RotateCcw, AlertTriangle, X, Sparkles, ChevronLeft, ChevronRight, Lightbulb, BarChart2 } from 'lucide-react';
 import { geminiService } from '@/lib/ai/gemini';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
 import { audioService } from '@/lib/audio';
@@ -22,6 +22,20 @@ const PROMOTION_PIECES: { piece: PieceSymbol; unicode: { w: string; b: string } 
     { piece: 'b', unicode: { w: '♗', b: '♝' } },
     { piece: 'n', unicode: { w: '♘', b: '♞' } },
 ];
+
+export interface MoveReportData {
+    moveIndex: number;
+    san: string;
+    playedMoveUci: string;
+    fenBefore: string;
+    color: 'w' | 'b';
+    cpBefore: number;
+    mateBefore?: number;
+    annotation?: '??' | '?' | '?!' | '!?' | '!' | '!!';
+    annotationDelta?: number;
+    bestMove?: string;
+    bestMoveSan?: string;
+}
 
 interface ChessboardProps {
     onStateChange?: (fen: string, evaluation: EngineEvaluation | null) => void;
@@ -39,6 +53,9 @@ interface ChessboardProps {
     onMoveAnnotation?: (annotation: '??' | '?' | '?!' | '!?' | '!' | '!!', moveSan: string, evalDeltaCp: number) => void;
     annotationsEnabled?: boolean;
     annotationMode?: 'all' | 'standard' | 'serious';
+    playerColor?: 'w' | 'b';
+    onGameReport?: (moves: MoveReportData[]) => void;
+    onShowReport?: () => void;
 }
 
 interface PendingPromotion {
@@ -63,7 +80,11 @@ export const Chessboard = ({
     onMoveAnnotation,
     annotationsEnabled = true,
     annotationMode = 'all',
+    playerColor = 'w',
+    onGameReport,
+    onShowReport,
 }: ChessboardProps) => {
+    const engineColor = playerColor === 'w' ? 'b' : 'w';
     const { t } = useTranslation();
     
     // Initialize game from session data if provided
@@ -107,12 +128,30 @@ export const Chessboard = ({
     // Keep a ref to game to read inside effects without adding game to deps
     const gameRef = useRef(game);
     useEffect(() => { gameRef.current = game; }, [game]);
+    const moveDataRef = useRef<Array<{ cp: number; mate?: number; bestMove?: string }>>([]);
+    const annotationHistoryRef = useRef<Array<{ san: string; annotation: '??' | '?' | '?!' | '!?' | '!' | '!!'; delta: number } | null>>([]);
+    const reviewIndexRef = useRef<number | null>(null);
+    const gameOverRef = useRef<GameOverReason>(null);
 
-    // Capture the settled eval whenever Stockfish finishes analyzing White's position
+    // Capture the settled eval whenever Stockfish finishes analyzing the player's position
     useEffect(() => {
-        if (gameRef.current.turn() === 'w' && evaluation?.bestMove) {
+        if (gameRef.current.turn() === playerColor && evaluation?.bestMove) {
             settledEvalRef.current = { cp: evaluation.cp ?? 0, mate: evaluation.mate };
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [evaluation?.bestMove]);
+
+    // Capture eval and bestMove at each position for game report
+    useEffect(() => {
+        if (!evaluation?.bestMove || reviewIndexRef.current !== null || gameOverRef.current) return;
+        const posIdx = gameRef.current.history().length;
+        const isWhiteTurn = gameRef.current.turn() === 'w';
+        const whiteCp = isWhiteTurn ? (evaluation.cp ?? 0) : -(evaluation.cp ?? 0);
+        moveDataRef.current[posIdx] = {
+            cp: whiteCp,
+            mate: evaluation.mate ?? undefined,
+            bestMove: evaluation.bestMove,
+        };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [evaluation?.bestMove]);
 
@@ -147,6 +186,8 @@ export const Chessboard = ({
 
     // Game over state
     const [gameOverReason, setGameOverReason] = useState<GameOverReason>(null);
+    useEffect(() => { reviewIndexRef.current = reviewIndex; }, [reviewIndex]);
+    useEffect(() => { gameOverRef.current = gameOverReason; }, [gameOverReason]);
     const [winner, setWinner] = useState<'white' | 'black' | 'draw' | null>(null);
     const [showGameOverDialog, setShowGameOverDialog] = useState(false);
     const [hasAnalyzed, setHasAnalyzed] = useState(false);
@@ -155,13 +196,14 @@ export const Chessboard = ({
     const checkGameOver = (g: Chess) => {
         if (g.isCheckmate()) {
             setGameOverReason('checkmate');
-            setWinner(g.turn() === 'w' ? 'black' : 'white');
+            const winnerColor = g.turn() === 'w' ? 'black' : 'white';
+            setWinner(winnerColor);
             setShowGameOverDialog(true);
             audioService.play('notify');
             hapticsService.vibrateNotify();
-            const winnerColor = g.turn() === 'w' ? 'black' : 'white';
-             const result = winnerColor === 'white' ? 'win' : 'loss';
+            const result = winnerColor === (playerColor === 'w' ? 'white' : 'black') ? 'win' : 'loss';
             onGameEnd?.(result, difficulty, 'Checkmate');
+            onGameReport?.(buildGameReport(g));
         } else if (g.isStalemate()) {
             setGameOverReason('stalemate');
             setWinner('draw');
@@ -169,6 +211,7 @@ export const Chessboard = ({
             audioService.play('notify');
             hapticsService.vibrateNotify();
             onGameEnd?.('draw', difficulty, 'Stalemate');
+            onGameReport?.(buildGameReport(g));
         } else if (g.isDraw()) {
             let reason = 'Draw';
             if (g.isThreefoldRepetition()) {
@@ -185,6 +228,7 @@ export const Chessboard = ({
             audioService.play('notify');
             hapticsService.vibrateNotify();
             onGameEnd?.('draw', difficulty, reason);
+            onGameReport?.(buildGameReport(g));
         } else {
             setGameOverReason(null);
             setWinner(null);
@@ -229,7 +273,7 @@ export const Chessboard = ({
         if (isReady) {
             let searchDepth = 15;
 
-            if (game.turn() === 'w') {
+            if (game.turn() === playerColor) {
                 // Player's turn: configure analysis strength based on hintStrength setting
                 const level = getHintStrengthLevel(hintStrength);
 
@@ -284,8 +328,8 @@ export const Chessboard = ({
     useEffect(() => {
         if (!annotationsEnabled) { annotationPendingRef.current = false; return; }
         if (!annotationPendingRef.current) return;
-        // Must be Black's turn → player (White) just moved
-        if (gameRef.current.turn() !== 'b') return;
+        // Must be engine's turn → player just moved
+        if (gameRef.current.turn() !== engineColor) return;
 
         const evalBefore = evalBeforePlayerMoveRef.current;
         if (!evalBefore) return;
@@ -321,6 +365,14 @@ export const Chessboard = ({
         if (annotation) {
             const history = gameRef.current.history({ verbose: true });
             const lastMove = history[history.length - 1];
+            const moveIdx = gameRef.current.history().length - 1;
+            if (moveIdx >= 0) {
+                annotationHistoryRef.current[moveIdx] = {
+                    san: lastMove?.san ?? '',
+                    annotation,
+                    delta,
+                };
+            }
             onMoveAnnotation?.(annotation, lastMove?.san ?? '', delta);
         }
 
@@ -329,16 +381,16 @@ export const Chessboard = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [evaluation?.bestMove, evaluation?.mate]);
 
-    // Engine plays automatically when it's black's turn
+    // Engine plays automatically when it's the engine's turn
     useEffect(() => {
         // Only act if:
         // 1. Engine is ready
-        // 2. It's black's turn (game.turn() === 'b')
+        // 2. It's the engine's turn
         // 3. We have a bestMove from the engine
         // 4. This bestMove hasn't been played yet (avoid double moves)
         if (isReady &&
             reviewIndex === null &&
-            game.turn() === 'b' &&
+            game.turn() === engineColor &&
             evaluation?.bestMove &&
             evaluation.bestMove !== lastEngineMoveRef.current) {
 
@@ -346,10 +398,10 @@ export const Chessboard = ({
             const from = bestMove.substring(0, 2);
             const to = bestMove.substring(2, 4);
 
-            // Verify this is actually a move for a black piece
+            // Verify this is actually a move for the engine's piece
             const pieceAtFrom = game.get(from as any);
-            if (!pieceAtFrom || pieceAtFrom.color !== 'b') {
-                console.log('Engine bestMove is not for black piece, waiting for new analysis...', bestMove);
+            if (!pieceAtFrom || pieceAtFrom.color !== engineColor) {
+                console.log('Engine bestMove is not for engine piece, waiting for new analysis...', bestMove);
                 return;
             }
 
@@ -444,6 +496,8 @@ export const Chessboard = ({
         annotationPendingRef.current = false;
         evalBeforePlayerMoveRef.current = null;
         settledEvalRef.current = null;
+        moveDataRef.current = [];
+        annotationHistoryRef.current = [];
         setShowNewGameConfirm(false);
         setShowGameOverDialog(false);
         onGameReset?.();
@@ -498,7 +552,7 @@ export const Chessboard = ({
 
         const move1 = gameCopy.undo();
 
-        if (move1 && move1.color === 'b' && gameCopy.history().length > 0) {
+        if (move1 && move1.color === engineColor && gameCopy.history().length > 0) {
             gameCopy.undo();
         }
 
@@ -518,6 +572,52 @@ export const Chessboard = ({
 
 
 
+    const buildGameReport = (g: Chess): MoveReportData[] => {
+        const tempGame = new Chess();
+        const moves = g.history({ verbose: true });
+        const result: MoveReportData[] = [];
+        moves.forEach((move, idx) => {
+            const fenBefore = tempGame.fen();
+            const evalData = moveDataRef.current[idx];
+            const annotData = annotationHistoryRef.current[idx] ?? null;
+            const playedMoveUci = move.from + move.to + (move.promotion ?? '');
+
+            // Convert bestMove UCI to SAN and check if it differs from played move
+            let bestMoveSan: string | undefined;
+            let bestMove: string | undefined = evalData?.bestMove;
+            if (bestMove && bestMove.substring(0, 4) !== playedMoveUci.substring(0, 4)) {
+                try {
+                    const testGame = new Chess(fenBefore);
+                    const from = bestMove.substring(0, 2);
+                    const to = bestMove.substring(2, 4);
+                    const prom = bestMove.length > 4 ? bestMove[4] as PieceSymbol : undefined;
+                    const testMove = testGame.move({ from, to, promotion: prom });
+                    bestMoveSan = testMove?.san;
+                } catch {}
+            } else {
+                // Best move is the same as played — don't show it to avoid contradictions
+                bestMove = undefined;
+                bestMoveSan = undefined;
+            }
+
+            result.push({
+                moveIndex: idx,
+                san: move.san,
+                playedMoveUci,
+                fenBefore,
+                color: move.color as 'w' | 'b',
+                cpBefore: evalData?.cp ?? 0,
+                mateBefore: evalData?.mate,
+                annotation: annotData?.annotation,
+                annotationDelta: annotData?.delta,
+                bestMove,
+                bestMoveSan,
+            });
+            tempGame.move(move.san);
+        });
+        return result;
+    };
+
     return (
         <div className="flex flex-col xl:flex-row gap-4 items-center xl:items-start w-full">
             <div className="flex flex-col gap-4 items-center justify-center relative w-full max-w-[600px]">
@@ -533,12 +633,13 @@ export const Chessboard = ({
                     <ReactChessboard
                         options={{
                             position: reviewIndex !== null ? positionHistory[reviewIndex] : fen,
+                            boardOrientation: playerColor === 'b' ? 'black' : 'white',
                             onPieceDrop: ({ sourceSquare, targetSquare }: { sourceSquare: string; targetSquare: string | null }) => {
                                 console.log('Drop:', sourceSquare, '->', targetSquare);
                                 window.ipcRenderer?.send('log', `Drop: ${sourceSquare} -> ${targetSquare}`);
 
-                                if (!targetSquare || gameOverReason || reviewIndex !== null) {
-                                    console.log('Drop cancelled - no target square, game over, or review mode');
+                                if (!targetSquare || gameOverReason || reviewIndex !== null || game.turn() !== playerColor) {
+                                    console.log('Drop cancelled - no target square, game over, review mode, or engine turn');
                                     return false;
                                 }
 
@@ -597,7 +698,7 @@ export const Chessboard = ({
                             },
                             onPieceDrag: ({ piece, square }: { piece: any; square: string | null }) => {
                                 console.log('Drag Start:', square, piece);
-                                if (!square || reviewIndex !== null) {
+                                if (!square || reviewIndex !== null || game.turn() !== playerColor) {
                                     setOptionSquares({});
                                     return;
                                 }
@@ -630,11 +731,40 @@ export const Chessboard = ({
                             squareStyles: optionSquares,
                             darkSquareStyle: { backgroundColor: '#779954' },
                             lightSquareStyle: { backgroundColor: '#e9edcc' },
-                            arrows: ((showBestMove || showHint) && reviewIndex === null && evaluation?.bestMove) ? [{
-                                startSquare: evaluation.bestMove.substring(0, 2),
-                                endSquare: evaluation.bestMove.substring(2, 4),
-                                color: 'rgba(255, 170, 0, 0.8)'
-                            }] : [],
+                            arrows: (() => {
+                                const arrs: any[] = [];
+                                if (reviewIndex === null) {
+                                    if ((showBestMove || showHint) && evaluation?.bestMove) {
+                                        arrs.push({
+                                            startSquare: evaluation.bestMove.substring(0, 2),
+                                            endSquare: evaluation.bestMove.substring(2, 4),
+                                            color: 'rgba(255, 170, 0, 0.8)'
+                                        });
+                                    }
+                                } else {
+                                    const historicalBest = moveDataRef.current[reviewIndex]?.bestMove;
+                                    if (historicalBest) {
+                                        arrs.push({
+                                            startSquare: historicalBest.substring(0, 2),
+                                            endSquare: historicalBest.substring(2, 4),
+                                            color: 'rgba(255, 170, 0, 0.8)'
+                                        });
+                                    }
+                                    const actualMoves = gameRef.current.history({ verbose: true });
+                                    const actualMove = actualMoves[reviewIndex];
+                                    if (actualMove) {
+                                        const actualUci = actualMove.from + actualMove.to;
+                                        if (!historicalBest || actualUci !== historicalBest.substring(0, 4)) {
+                                            arrs.push({
+                                                startSquare: actualMove.from,
+                                                endSquare: actualMove.to,
+                                                color: 'rgba(100, 220, 100, 0.8)'
+                                            });
+                                        }
+                                    }
+                                }
+                                return arrs;
+                            })(),
                         }}
                     />
                 </div>
@@ -697,6 +827,11 @@ export const Chessboard = ({
                                     setHasAnalyzed(true);
                                 }} size="lg" variant="secondary" className="mt-2">
                                     <Sparkles className="mr-2 h-5 w-5" /> {t('analyzeGameButton')}
+                                </Button>
+                            )}
+                            {onShowReport && (
+                                <Button onClick={() => { setShowGameOverDialog(false); onShowReport(); }} size="lg" variant="outline" className="mt-2">
+                                    <BarChart2 className="mr-2 h-5 w-5" /> {t('viewReport') || 'Riepilogo'}
                                 </Button>
                             )}
                         </div>
@@ -763,7 +898,7 @@ export const Chessboard = ({
                             variant={showHint ? 'default' : 'outline'}
                             className="flex-1"
                             title={t('hint') || 'Suggerimento'}
-                            disabled={!evaluation?.bestMove || game.turn() !== 'w' || !!gameOverReason || reviewIndex !== null || showHint}
+                            disabled={!evaluation?.bestMove || game.turn() !== playerColor || !!gameOverReason || reviewIndex !== null || showHint}
                         >
                             <Lightbulb className="h-4 w-4" />
                         </Button>

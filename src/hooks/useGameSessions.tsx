@@ -19,7 +19,7 @@ interface GameSessionsContextType {
     sessions: GameSession[];
     currentSessionId: string | null;
     isLoaded: boolean;
-    createSession: (difficulty: number) => GameSession;
+    createSession: (difficulty: number, playerColor?: 'w' | 'b') => GameSession;
     updateSession: (id: string, updates: Partial<GameSession>) => void;
     deleteSession: (id: string) => void;
     setCurrentSession: (id: string | null) => void;
@@ -59,13 +59,13 @@ export const GameSessionsProvider: React.FC<{ children: ReactNode }> = ({ childr
     }, [sessions, isLoaded]);
 
     // Create a new game session
-    const createSession = useCallback((difficulty: number): GameSession => {
+    const createSession = useCallback((difficulty: number, playerColor: 'w' | 'b' = 'w'): GameSession => {
         const newSession: GameSession = {
             id: generateId(),
             fen: INITIAL_FEN,
             pgn: '',
             difficulty,
-            playerColor: 'w',
+            playerColor,
             isComplete: false,
             createdAt: Date.now(),
             updatedAt: Date.now(),

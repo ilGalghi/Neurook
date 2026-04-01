@@ -1,4 +1,6 @@
 import { Chessboard } from '@/components/Chess/Chessboard'
+import { GameReport } from '@/components/Chess/GameReport'
+import type { MoveReportData } from '@/components/Chess/Chessboard'
 import { ChatInterface } from '@/components/AI/ChatInterface'
 import { SettingsPage } from '@/components/Settings/SettingsPage'
 import { ProfilePage } from '@/components/Profile/ProfilePage'
@@ -30,6 +32,7 @@ function App() {
   const [annotationsEnabled, setAnnotationsEnabled] = useState(true);
   const [annotationMode, setAnnotationMode] = useState<'all' | 'standard' | 'serious'>('all');
   const [showHelp, setShowHelp] = useState(false);
+  const [showColorPicker, setShowColorPicker] = useState(false);
   const { recordGameResult, stats, isLoaded: isStatsLoaded } = usePlayerStats();
   const { currentSessionId, createSession, updateSession, setCurrentSession, getSession, isLoaded: isSessionsLoaded } = useGameSessions();
 
@@ -105,6 +108,11 @@ function App() {
   useEffect(() => {
     storageService.set('annotation_mode', annotationMode);
   }, [annotationMode]);
+
+  // Game Report state
+  const [gameReportData, setGameReportData] = useState<MoveReportData[] | null>(null);
+  const [showGameReport, setShowGameReport] = useState(false);
+  const [gameReportResult, setGameReportResult] = useState<'win' | 'loss' | 'draw'>('draw');
 
   // Shared game state for AI context
   const [currentFen, setCurrentFen] = useState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
@@ -219,8 +227,13 @@ function App() {
 
   // Handle new game creation
   const handleNewGame = () => {
-    const defaultDifficulty = 5; // Default AI level
-    createSession(defaultDifficulty);
+    setShowColorPicker(true);
+  };
+
+  const handleColorSelect = (color: 'w' | 'b') => {
+    const defaultDifficulty = 5;
+    createSession(defaultDifficulty, color);
+    setShowColorPicker(false);
     setView('chess');
   };
 
@@ -476,11 +489,12 @@ function App() {
               }}
               onGameEnd={(result, difficulty, reason) => {
                 recordGameResult(result, difficulty);
-                setGameStatus({
-                  isOver: true,
-                  winner: result === 'win' ? 'white' : (result === 'loss' ? 'black' : null),
-                  reason: reason
-                });
+                const playerCol = currentSession?.playerColor ?? 'w';
+                const winner = result === 'draw' ? null
+                  : result === 'win' ? (playerCol === 'w' ? 'white' : 'black')
+                  : (playerCol === 'w' ? 'black' : 'white');
+                setGameStatus({ isOver: true, winner, reason });
+                setGameReportResult(result);
               }}
               showBestMove={showBestMove}
               hintStrength={hintStrength}
@@ -492,8 +506,13 @@ function App() {
                   { role: 'ai', content: 'Hello! I am your AI Chess Tutor. Ask me anything about the position.' }
                 ]);
                 setGameStatus({ isOver: false, winner: null, reason: null });
+                setGameReportData(null);
+                setShowGameReport(false);
               }}
+              playerColor={currentSession?.playerColor ?? 'w'}
               onAnalyzeGame={handleAnalyzeGame}
+              onGameReport={(moves) => setGameReportData(moves)}
+              onShowReport={() => setShowGameReport(true)}
             />
           </div>
 
@@ -601,8 +620,52 @@ function App() {
         </Button>
       </div>
 
+      {/* Color Picker Dialog */}
+      {showColorPicker && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+          <div className="bg-card border rounded-lg p-8 shadow-xl text-center max-w-sm mx-4">
+            <h3 className="text-xl font-bold mb-2">{t('chooseColor')}</h3>
+            <p className="text-muted-foreground text-sm mb-6">{t('chooseColorDesc')}</p>
+            <div className="flex gap-4 justify-center">
+              <button
+                onClick={() => handleColorSelect('w')}
+                className="flex flex-col items-center gap-3 p-5 rounded-xl border-2 border-transparent hover:border-primary bg-muted hover:bg-primary/10 transition-all"
+              >
+                <span className="text-5xl">♔</span>
+                <span className="font-semibold">{t('white') || 'Bianco'}</span>
+              </button>
+              <button
+                onClick={() => handleColorSelect('b')}
+                className="flex flex-col items-center gap-3 p-5 rounded-xl border-2 border-transparent hover:border-primary bg-muted hover:bg-primary/10 transition-all"
+              >
+                <span className="text-5xl">♚</span>
+                <span className="font-semibold">{t('black')}</span>
+                <span className="text-xs text-muted-foreground">{t('movesSecond')}</span>
+              </button>
+            </div>
+            <button
+              onClick={() => setShowColorPicker(false)}
+              className="mt-6 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            >
+              {t('cancel') || 'Annulla'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Help Dialog */}
       <HelpDialog isOpen={showHelp} onClose={() => setShowHelp(false)} />
+
+      {/* Game Report Modal */}
+      {gameReportData && (
+          <GameReport
+              isOpen={showGameReport}
+              onClose={() => setShowGameReport(false)}
+              moves={gameReportData}
+              result={gameReportResult}
+              playerColor={currentSession?.playerColor ?? 'w'}
+          />
+      )}
 
       {/* Floating Elements */}
       <Toast

@@ -130,5 +130,18 @@
     "annotationMode": "Annotation mode",
     "annotationModeSerious": "Serious only",
     "annotationModeStandard": "Standard",
-    "annotationModeAll": "All"
+    "annotationModeAll": "All",
+    "chooseColor": "Choose your color",
+    "chooseColorDesc": "Do you want to play with the white or black pieces?",
+    "movesSecond": "moves second",
+    "gameReport": "Game Report",
+    "evalGraph": "Evaluation chart",
+    "annotatedMoves": "Annotated moves",
+    "explainBlunder": "Explain",
+    "bestWas": "Best was",
+    "viewReport": "Report",
+    "bestMoveArrow": "Best move",
+    "playedMoveArrow": "Move played",
+    "helpAnnotationsTitle": "Move annotations",
+    "helpAnnotationsDesc": "The system assigns ?!, ?, ?? to moves that worsen the evaluation and !?, !, !! to moves that improve it. Note: !! requires gaining more than the engine already expected — if you follow its suggestions, the delta is already priced in and won't trigger."
 }

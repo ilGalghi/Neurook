@@ -130,5 +130,18 @@
     "annotationMode": "Modalità annotazioni",
     "annotationModeSerious": "Solo gravi",
     "annotationModeStandard": "Standard",
-    "annotationModeAll": "Tutte"
+    "annotationModeAll": "Tutte",
+    "chooseColor": "Scegli il tuo colore",
+    "chooseColorDesc": "Vuoi giocare con i pezzi bianchi o neri?",
+    "movesSecond": "muove per secondo",
+    "gameReport": "Riepilogo Partita",
+    "evalGraph": "Grafico valutazione",
+    "annotatedMoves": "Mosse annotate",
+    "explainBlunder": "Spiega",
+    "bestWas": "Mossa ottimale",
+    "viewReport": "Riepilogo",
+    "bestMoveArrow": "Mossa ottimale",
+    "playedMoveArrow": "Mossa giocata",
+    "helpAnnotationsTitle": "Annotazioni mosse",
+    "helpAnnotationsDesc": "Il sistema assegna ?!, ?, ?? alle mosse che peggiorano la valutazione e !?, !, !! a quelle che la migliorano. Nota: !! richiede un guadagno superiore alle aspettative del motore — se segui i suggerimenti, il delta è già incorporato nell'analisi e non scatterà."
 }
