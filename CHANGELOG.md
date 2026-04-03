@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+
+## [0.0.12] - 2026-04-03
+
+### Added
+- **Precisione partita (Accuracy %)** — Implementato un calcolatore di precisione basato sulla perdita di Probabilità di Vittoria (Win%) ad ogni mossa, ispirato all'algoritmo di Lichess. Calcola automaticamente la media complessiva delle tue giocate e la aggiunge alle statistiche del profilo.
+- **Probabilità di Vittoria (Win%) live** — Aggiunta la metrica "Win %" in tempo reale nel pannello di Valutazione. Inoltre, la barra grafica laterale è stata riscritta per scalare su base logaritmica (Win%), riflettendo accuratamente le probabilità fisiche invece di un banale conteggio di pedoni.
+- **Riapertura Riepilogo** — Aggiunto un pulsante visibile a fine gioco per riaprire comodamente il grafico e il Riepilogo Partita in qualsiasi momento, anche dopo aver chiuso il popup.
+- **Riprendi da mossa storica** — Aggiunto il pulsante "Riprendi da qui" durante la revisione della partita: permette di cancellare le mosse successive e ricominciare a giocare contro il computer da qualsiasi posizione passata.
+- **Dati storici in Revisione** — Durante lo scorrimento della cronologia (frecce `<` `>`), il pannello di valutazione mostra ora i dati (CP, Win%, Miglior Mossa) salvati in tempo reale durante quelle specifiche mosse passate.
+- **Miglioramento AI Coach (Gemini)** — Gemini riceve ora il contesto completo della partita: colore del giocatore (per smettere di assumere che sia sempre il Bianco), Probabilità di Vittoria e punteggi normalizzati per fornire analisi molto più accurate e pertinenti.
+- **Prospettiva UI dinamica** — L'intera interfaccia (CP, Win%, barra valutazione) si adatta ora automaticamente al colore del giocatore: i valori positivi e la barra verso l'alto indicano sempre che l'utente sta vincendo, indipendentemente dal fatto che giochi con il Bianco o con il Nero.
+- **Grafico dinamico nel Riepilogo** — Il grafico dell'andamento nel Riepilogo Partita viene ora invertito automaticamente se si gioca con il Nero, mantenendo la visualizzazione intuitiva: vittoria verso l'alto, sconfitta verso il basso.
+- **Serie Senza Blunder** — Aggiunto un tracker per farti sapere quante partite di fila sei riuscito a giocare senza mai inanellare un errore gravissimo (`??`), con record personale storico (`maxBlunderlessStreak`).
+- **Punti Deboli Ricorrenti** — Il sistema ora categorizza le tue sconfitte (Apertura, Medio Gioco, Finale o Errori Tattici in massa) per mostrarti qual è il tuo punto debole principale in base a come perdi.
+- **Statistiche Avanzate UI** — Nuova card nel Profilo che raccoglie in modo elegante tutte queste metriche avanzate (Precisione Media, Serie Senza Blunder, Debolezza).
+- **Spiegazione Accuracy** — Aggiunto un paragrafo dedicato nel menu Aiuto per illustrare trasparemente ai giocatori come il modello decurta l'Accuracy solo in base alla reale probabilità di vittoria.
+
+### Fixed
+- **Oscillazione CP/Mate** — La valutazione numerica non cambia più segno ad ogni turno in modo confusionario; ora i dati in `AnalysisPanel` sono costantemente relativi alla tua posizione.
+- **Fix Precisione Paradossale** — Corretto l'algoritmo che premiava con il 100% di precisione gli errori commessi in posizioni già disperate. Ora il sistema riconosce correttamente la polarità del giocatore anche in caso di scacco matto imminente.
+
 ## [0.0.11] - 2026-04-01
 
 ### Added

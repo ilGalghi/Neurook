@@ -20,9 +20,10 @@ export class GeminiService {
         this.model = this.genAI.getGenerativeModel({ model: "gemini-2.5-flash-lite" });
     }
 
-    private getSystemPrompt(isItalian: boolean): string {
+    private getSystemPrompt(isItalian: boolean, playerColor: 'w' | 'b' = 'w'): string {
+        const colorName = isItalian ? (playerColor === 'w' ? 'Bianco' : 'Nero') : (playerColor === 'w' ? 'White' : 'Black');
         return `
-        You are an elite Chess Grandmaster and Coach. Your goal is to help the user (who plays White) improve their game.
+        You are an elite Chess Grandmaster and Coach. Your goal is to help the user (who plays ${colorName}) improve their game.
         
         Style & Personality:
         - Constructive, encouraging, but honest about mistakes.
@@ -59,16 +60,21 @@ export class GeminiService {
         if (!this.model) throw new Error("API Key not set");
 
         const isItalian = language.startsWith('it');
+        const playerColor = evalData?.playerColor || 'w';
 
         const prompt = `
-        ${this.getSystemPrompt(isItalian)}
+        ${this.getSystemPrompt(isItalian, playerColor)}
 
         Task: Explain the BEST MOVE suggested by the engine.
         
         Context:
         - Position FEN: ${fen}
         - Engine Best Move: ${bestMove}
-        - Engine Evaluation: ${JSON.stringify(evalData)}
+        - Engine Evaluation Object: ${JSON.stringify(evalData)}
+        
+        Note for AI: 
+        - If "winPct" is present in the Evaluation Object, it is from the perspective of the User (${playerColor}).
+        - If "playerPerspectiveCp" or "playerPerspectiveMate" are present, they are positive if the User (${playerColor}) is winning.
         
         Instructions:
         1. Explain *strategically* or *tactically* why **${bestMove}** is the best move.
@@ -93,16 +99,21 @@ export class GeminiService {
         if (!this.model) throw new Error("API Key not set");
 
         const isItalian = language.startsWith('it');
+        const playerColor = evalData?.playerColor || 'w';
 
         const prompt = `
-        ${this.getSystemPrompt(isItalian)}
+        ${this.getSystemPrompt(isItalian, playerColor)}
 
         Task: Analyze the user's LAST MOVE.
 
         Context:
         - Position FEN: ${fen}
         - User's Move: ${lastMove}
-        - Current Engine Evaluation (after move): ${JSON.stringify(evalData)}
+        - Engine Evaluation Object (after move): ${JSON.stringify(evalData)}
+        
+        Note for AI: 
+        - If "winPct" is present, it is from User (${playerColor}) perspective.
+        - If "playerPerspectiveCp" is negative, the user ${playerColor} just worsened their position or is losing.
         
         Instructions:
         1. Determine if the move was Good, Inaccurate, mistake, or Blunder based on the evaluation.
@@ -166,14 +177,21 @@ export class GeminiService {
             `;
         }
 
+        const playerColor = context.evalData?.playerColor || 'w';
+        const isItalian = (message + context.pgn).match(/[àèéìòù]/i); // Simple detection fallback
+
         const prompt = `
-        You are an elite Chess Grandmaster and Coach. Your goal is to help the user (who plays White) improve their game.
+        ${this.getSystemPrompt(!!isItalian, playerColor)}
 
         Context:
         - Current FEN: ${context.fen}
         - Game History (PGN): ${context.pgn}
-        - Evaluation: ${JSON.stringify(context.evalData)}
+        - Evaluation Object: ${JSON.stringify(context.evalData)}
         ${gameStatusInfo}
+        
+        Note for AI: 
+        - If "winPct" is present, it is from User (${playerColor}) perspective.
+        - The user is playing as ${playerColor === 'w' ? 'White' : 'Black'}.
 
         User Question: "${message}"
 

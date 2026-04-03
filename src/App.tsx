@@ -113,6 +113,7 @@ function App() {
   const [gameReportData, setGameReportData] = useState<MoveReportData[] | null>(null);
   const [showGameReport, setShowGameReport] = useState(false);
   const [gameReportResult, setGameReportResult] = useState<'win' | 'loss' | 'draw'>('draw');
+  const [gameReportAccuracy, setGameReportAccuracy] = useState<number | null>(null);
 
   // Shared game state for AI context
   const [currentFen, setCurrentFen] = useState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
@@ -487,14 +488,69 @@ function App() {
               onHistoryChange={(history) => {
                 setMoveHistory(history);
               }}
-              onGameEnd={(result, difficulty, reason) => {
-                recordGameResult(result, difficulty);
+              onGameEnd={(result, difficulty, reason, gameReport) => {
                 const playerCol = currentSession?.playerColor ?? 'w';
+                
+                let blunders = 0;
+                let totalAccuracy = 0;
+                let playerMovesCount = 0;
+                let lossPhase: 'opening' | 'middlegame' | 'endgame' | 'tactical' | undefined;
+
+                const cpToWinPercent = (cp: number) => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+
+                if (gameReport) {
+                    gameReport.forEach((move, i) => {
+                        if (move.color === playerCol) {
+                            playerMovesCount++;
+                            if (move.annotation === '??') blunders++;
+                            
+                            let rawCpBefore = move.mateBefore !== undefined 
+                                ? (move.mateBefore > 0 ? 9999 : -9999) 
+                                : move.cpBefore;
+                            let rawCpAfter = rawCpBefore;
+                            if (i + 1 < gameReport.length) {
+                                rawCpAfter = gameReport[i+1].mateBefore !== undefined
+                                    ? (gameReport[i+1].mateBefore! > 0 ? 9999 : -9999)
+                                    : gameReport[i+1].cpBefore;
+                            }
+                            
+                            // Normalize to player's perspective
+                            const perspectiveMultiplier = playerCol === 'w' ? 1 : -1;
+                            const boundedCpBefore = Math.max(-1000, Math.min(1000, rawCpBefore * perspectiveMultiplier));
+                            const boundedCpAfter = Math.max(-1000, Math.min(1000, rawCpAfter * perspectiveMultiplier));
+                            
+                            const winPctBefore = cpToWinPercent(boundedCpBefore);
+                            const winPctAfter = cpToWinPercent(boundedCpAfter);
+                            
+                            const loss = Math.max(0, winPctBefore - winPctAfter);
+                            const moveAcc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
+                            totalAccuracy += moveAcc;
+                        }
+                    });
+
+                    if (result === 'loss') {
+                        if (blunders >= 2) {
+                            lossPhase = 'tactical';
+                        } else if (gameReport.length < 25) {
+                            lossPhase = 'opening';
+                        } else if (gameReport.length > 60) {
+                            lossPhase = 'endgame';
+                        } else {
+                            lossPhase = 'middlegame';
+                        }
+                    }
+                }
+                
+                const accuracy = playerMovesCount > 0 ? Math.round(totalAccuracy / playerMovesCount) : 0;
+                
+                recordGameResult(result, difficulty, { accuracy, blunders, lossPhase });
+                
                 const winner = result === 'draw' ? null
                   : result === 'win' ? (playerCol === 'w' ? 'white' : 'black')
                   : (playerCol === 'w' ? 'black' : 'white');
                 setGameStatus({ isOver: true, winner, reason });
                 setGameReportResult(result);
+                setGameReportAccuracy(accuracy);
               }}
               showBestMove={showBestMove}
               hintStrength={hintStrength}
@@ -663,6 +719,7 @@ function App() {
               onClose={() => setShowGameReport(false)}
               moves={gameReportData}
               result={gameReportResult}
+              accuracy={gameReportAccuracy}
               playerColor={currentSession?.playerColor ?? 'w'}
           />
       )}

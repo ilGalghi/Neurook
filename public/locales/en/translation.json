@@ -143,5 +143,13 @@
     "bestMoveArrow": "Best move",
     "playedMoveArrow": "Move played",
     "helpAnnotationsTitle": "Move annotations",
-    "helpAnnotationsDesc": "The system assigns ?!, ?, ?? to moves that worsen the evaluation and !?, !, !! to moves that improve it. Note: !! requires gaining more than the engine already expected — if you follow its suggestions, the delta is already priced in and won't trigger."
+    "helpAnnotationsDesc": "The system assigns ?!, ?, ?? to moves that worsen the evaluation and !?, !, !! to moves that improve it. Note: !! requires gaining more than the engine already expected — if you follow its suggestions, the delta is already priced in and won't trigger.",
+    "advancedStats": "Advanced Stats",
+    "averageAccuracy": "Average Accuracy",
+    "blunderlessStreak": "Blunder-less Streak",
+    "phase_tactical": "Phase: Tactical",
+    "recurringWeakness": "Recurring Weakness",
+    "gameAccuracy": "Game Accuracy",
+    "helpAccuracyTitle": "Game Accuracy",
+    "helpAccuracyDesc": "Accuracy measures the win probability lost per move compared to the engine's best moves. If you make blunders while in a completely lost position (Win Probability already near 0%), the engine will not deduct further probability since the game is already mathematically lost. Those specific moves will score near 100% precision. Consequently, your overall game average may appear higher than expected despite the blunders."
 }

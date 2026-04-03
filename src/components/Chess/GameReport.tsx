@@ -100,9 +100,10 @@ interface GameReportProps {
     moves: MoveReportData[];
     result: 'win' | 'loss' | 'draw';
     playerColor: 'w' | 'b';
+    accuracy?: number | null;
 }
 
-export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, result, playerColor: _playerColor }) => {
+export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, result, playerColor: _playerColor, accuracy }) => {
     const { t, i18n } = useTranslation();
     const [explanations, setExplanations] = useState<Record<number, string>>({});
     const [loadingSet, setLoadingSet] = useState<Set<number>>(new Set());
@@ -128,6 +129,7 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
     const resultLabel = result === 'win' ? t('victory') : result === 'loss' ? t('defeat') : t('draw');
     const resultColor = result === 'win' ? 'text-green-500' : result === 'loss' ? 'text-red-500' : 'text-yellow-500';
 
+    const perspectiveMultiplier = _playerColor === 'w' ? 1 : -1;
     // Eval graph: one data point per position (before each move)
     // Use ±799 for mate positions to avoid oscillation artifacts
     const graphData = moves.map((m, i) => {
@@ -137,6 +139,7 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
         } else {
             cp = Math.max(-800, Math.min(800, m.cpBefore));
         }
+        cp *= perspectiveMultiplier;
         return {
             ply: i + 1,
             label: `${Math.floor(i / 2) + 1}${i % 2 === 0 ? '.' : '...'}${m.san}`,
@@ -195,6 +198,12 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
                     {/* Result + stats */}
                     <div className="flex items-center gap-4 flex-wrap">
                         <span className={`text-2xl font-bold ${resultColor}`}>{resultLabel}</span>
+                        {accuracy !== null && accuracy !== undefined && (
+                            <div className="flex flex-col items-center justify-center bg-muted/50 rounded px-3 py-1">
+                                <span className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{t('gameAccuracy', 'Precisione partita')}</span>
+                                <span className="text-lg font-mono font-bold text-primary">{accuracy}%</span>
+                            </div>
+                        )}
                         <div className="flex gap-3 text-sm flex-wrap items-center">
                             {blunders > 0 && <span className="font-semibold text-red-500">{blunders} ??</span>}
                             {mistakes > 0 && <span className="font-semibold text-orange-500">{mistakes} ?</span>}

@@ -143,5 +143,13 @@
     "bestMoveArrow": "Mossa ottimale",
     "playedMoveArrow": "Mossa giocata",
     "helpAnnotationsTitle": "Annotazioni mosse",
-    "helpAnnotationsDesc": "Il sistema assegna ?!, ?, ?? alle mosse che peggiorano la valutazione e !?, !, !! a quelle che la migliorano. Nota: !! richiede un guadagno superiore alle aspettative del motore — se segui i suggerimenti, il delta è già incorporato nell'analisi e non scatterà."
+    "helpAnnotationsDesc": "Il sistema assegna ?!, ?, ?? alle mosse che peggiorano la valutazione e !?, !, !! a quelle che la migliorano. Nota: !! richiede un guadagno superiore alle aspettative del motore — se segui i suggerimenti, il delta è già incorporato nell'analisi e non scatterà.",
+    "advancedStats": "Statistiche avanzate",
+    "averageAccuracy": "Precisione media",
+    "blunderlessStreak": "Serie senza Blunder",
+    "phase_tactical": "Fase: Tattica",
+    "recurringWeakness": "Debolezza ricorrente",
+    "gameAccuracy": "Precisione partita",
+    "helpAccuracyTitle": "Precisione Partita (Accuracy)",
+    "helpAccuracyDesc": "L'Accuracy calcola la probabilità di vittoria persa per mossa rispetto alle mosse ottimali. Se commetti errori gravi mentre sei già in una posizione completamente persa (Probabilità di vittoria vicina allo 0%), il motore non considererà tali mosse come una potenziale ulteriore perdita della partita, restituendo una precisione matematicamente alta. Di conseguenza, la media complessiva potrebbe sembrare più alta di quanto atteso per i blunder commessi."
 }

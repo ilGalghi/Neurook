@@ -10,6 +10,13 @@ export interface RatingHistoryEntry {
     opponentDifficulty?: number; // Level 0-24
 }
 
+export interface GamePhaseLosses {
+    opening: number;
+    middlegame: number;
+    endgame: number;
+    tactical: number;
+}
+
 export interface PlayerStats {
     playerName: string;
     avatarId: string;
@@ -24,6 +31,11 @@ export interface PlayerStats {
     longestStreak: number;
     ratingHistory: RatingHistoryEntry[];
     hasCompletedOnboarding: boolean;
+    averageAccuracy?: number;
+    totalAccuracy?: number;
+    blunderlessStreak?: number;
+    maxBlunderlessStreak?: number;
+    phaseLosses?: GamePhaseLosses;
 }
 
 const DEFAULT_STATS: PlayerStats = {
@@ -39,7 +51,12 @@ const DEFAULT_STATS: PlayerStats = {
     currentStreak: 0,
     longestStreak: 0,
     ratingHistory: [{ rating: 1200, timestamp: Date.now(), result: 'draw' }], // Initial rating
-    hasCompletedOnboarding: false
+    hasCompletedOnboarding: false,
+    averageAccuracy: 0,
+    totalAccuracy: 0,
+    blunderlessStreak: 0,
+    maxBlunderlessStreak: 0,
+    phaseLosses: { opening: 0, middlegame: 0, endgame: 0, tactical: 0 }
 };
 
 // ELO rating calculation
@@ -80,7 +97,7 @@ interface PlayerStatsContextType {
     isLoaded: boolean;
     setPlayerName: (name: string) => void;
     setAvatar: (avatarId: string, colorId: string) => void;
-    recordGameResult: (result: 'win' | 'loss' | 'draw', difficulty: number) => void;
+    recordGameResult: (result: 'win' | 'loss' | 'draw', difficulty: number, gameStats?: { accuracy: number; blunders: number; lossPhase?: keyof GamePhaseLosses }) => void;
     resetStats: () => void;
     setOnboardingComplete: () => void;
 }
@@ -132,9 +149,10 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
     // Record a game result
     const recordGameResult = useCallback((
         result: 'win' | 'loss' | 'draw',
-        difficulty: number
+        difficulty: number,
+        gameStats?: { accuracy: number; blunders: number; lossPhase?: keyof GamePhaseLosses }
     ) => {
-        console.log('Recording game result:', result, 'difficulty:', difficulty);
+        console.log('Recording game result:', result, 'difficulty:', difficulty, 'gameStats:', gameStats);
         setStats(prev => {
             const opponentElo = difficultyToElo(difficulty);
             const newRating = calculateNewRating(prev.currentRating, opponentElo, result);
@@ -151,6 +169,29 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
                 newStreak = 0;
             }
             
+            // Stats computations
+            let newBlunderlessStreak = prev.blunderlessStreak || 0;
+            let newMaxBlunderlessStreak = prev.maxBlunderlessStreak || 0;
+            if (gameStats) {
+                if (gameStats.blunders === 0) {
+                    newBlunderlessStreak += 1;
+                    newMaxBlunderlessStreak = Math.max(newMaxBlunderlessStreak, newBlunderlessStreak);
+                } else {
+                    newBlunderlessStreak = 0;
+                }
+            }
+
+            const newTotalAccuracy = (prev.totalAccuracy || 0) + (gameStats?.accuracy || 0);
+            const newGamesPlayed = prev.gamesPlayed + 1;
+            const newAverageAccuracy = gameStats?.accuracy !== undefined && newGamesPlayed > 0 
+                ? Math.round(newTotalAccuracy / newGamesPlayed) 
+                : prev.averageAccuracy || 0;
+
+            const newPhaseLosses = { ...(prev.phaseLosses || { opening: 0, middlegame: 0, endgame: 0, tactical: 0 }) } as GamePhaseLosses;
+            if (result === 'loss' && gameStats?.lossPhase) {
+                newPhaseLosses[gameStats.lossPhase] += 1;
+            }
+
             // Add to rating history (keep last 50 entries)
             const newHistoryEntry: RatingHistoryEntry = {
                 rating: newRating,
@@ -162,7 +203,7 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
             
             const newStats = {
                 ...prev,
-                gamesPlayed: prev.gamesPlayed + 1,
+                gamesPlayed: newGamesPlayed,
                 wins: prev.wins + (result === 'win' ? 1 : 0),
                 losses: prev.losses + (result === 'loss' ? 1 : 0),
                 draws: prev.draws + (result === 'draw' ? 1 : 0),
@@ -170,7 +211,12 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
                 bestRating: Math.max(prev.bestRating, newRating),
                 currentStreak: newStreak,
                 longestStreak: newLongestStreak,
-                ratingHistory: newHistory
+                ratingHistory: newHistory,
+                totalAccuracy: newTotalAccuracy,
+                averageAccuracy: newAverageAccuracy,
+                blunderlessStreak: newBlunderlessStreak,
+                maxBlunderlessStreak: newMaxBlunderlessStreak,
+                phaseLosses: newPhaseLosses
             };
             
             console.log('New stats:', newStats);

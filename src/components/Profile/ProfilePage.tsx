@@ -13,7 +13,8 @@ import {
     X,
     RotateCcw,
     Clock,
-    Calendar
+    Calendar,
+    BarChart
 } from 'lucide-react';
 import { usePlayerStats, type PlayerStats } from '@/hooks/usePlayerStats';
 import { Button } from '@/components/ui/button';
@@ -104,6 +105,17 @@ export const ProfilePage: React.FC = () => {
         } else if (e.key === 'Escape') {
             handleCancelEdit();
         }
+    };
+
+    const getWeaknessStr = () => {
+        if (!stats.phaseLosses) return '-';
+        const pl = stats.phaseLosses;
+        const max = Math.max(pl.opening, pl.middlegame, pl.endgame, pl.tactical);
+        if (max === 0) return '-';
+        if (max === pl.opening) return t('phase_opening') || 'Apertura';
+        if (max === pl.tactical) return t('phase_tactical') || 'Errori Tattici';
+        if (max === pl.endgame) return t('phase_endgame') || 'Finale';
+        return t('phase_middlegame') || 'Medio Gioco';
     };
 
     if (!isLoaded) {
@@ -257,8 +269,31 @@ export const ProfilePage: React.FC = () => {
                     </div>
                 </div>
 
+                {/* Advanced Stats Card */}
+                <div className="group bg-card border rounded-xl p-5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2.5 rounded-xl bg-gradient-to-br from-indigo-500/20 to-blue-500/20 text-indigo-500 dark:text-indigo-400">
+                            <BarChart className="h-5 w-5" />
+                        </div>
+                        <h2 className="text-lg font-semibold">{t('advancedStats') || 'Statistiche Avanzate'}</h2>
+                    </div>
 
-            
+                    <div className="grid grid-cols-3 gap-3">
+                        <div className="p-4 rounded-lg bg-muted/50 text-center flex flex-col justify-center">
+                            <p className="text-xl font-bold text-blue-500">{stats.averageAccuracy || 0}%</p>
+                            <p className="text-xs text-muted-foreground mt-1">{t('averageAccuracy') || 'Precisione Media'}</p>
+                        </div>
+                        <div className="p-4 rounded-lg bg-muted/50 text-center flex flex-col justify-center">
+                            <p className="text-xl font-bold text-emerald-500">{stats.maxBlunderlessStreak || 0}</p>
+                            <p className="text-xs text-muted-foreground mt-1">{t('blunderlessStreak') || 'Serie Senza Blunder'}</p>
+                        </div>
+                        <div className="p-4 rounded-lg bg-muted/50 text-center flex flex-col justify-center">
+                            <p className="text-xl font-bold text-orange-500 leading-tight">{getWeaknessStr()}</p>
+                            <p className="text-xs text-muted-foreground mt-1">{t('recurringWeakness') || 'Punto Debole'}</p>
+                        </div>
+                    </div>
+                </div>
+
              {/* Match History Card */}
                 <div id="match-history" className="group bg-card border rounded-xl p-5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
                     <div className="flex items-center gap-3 mb-4">

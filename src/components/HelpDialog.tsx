@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { X, Gamepad2, Brain, History, Target, RotateCcw, MessageSquare, Star } from 'lucide-react';
+import { X, Gamepad2, Brain, History, Target, RotateCcw, MessageSquare, Star, BarChart2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface HelpDialogProps {
@@ -85,6 +85,11 @@ export const HelpDialog: React.FC<HelpDialogProps> = ({ isOpen, onClose }) => {
                         icon={<Star className="h-4 w-4" />}
                         title={t('helpAnnotationsTitle')}
                         description={t('helpAnnotationsDesc')}
+                    />
+                    <HelpItem
+                        icon={<BarChart2 className="h-4 w-4" />}
+                        title={t('helpAccuracyTitle')}
+                        description={t('helpAccuracyDesc')}
                     />
                 </div>
 

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { AnalysisPanel } from './AnalysisPanel';
 import { GameHeader } from './GameHeader';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw, RotateCcw, AlertTriangle, X, Sparkles, ChevronLeft, ChevronRight, Lightbulb, BarChart2 } from 'lucide-react';
+import { RefreshCw, RotateCcw, AlertTriangle, X, Sparkles, ChevronLeft, ChevronRight, Lightbulb, BarChart2, Play } from 'lucide-react';
 import { geminiService } from '@/lib/ai/gemini';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
 import { audioService } from '@/lib/audio';
@@ -40,7 +40,7 @@ export interface MoveReportData {
 interface ChessboardProps {
     onStateChange?: (fen: string, evaluation: EngineEvaluation | null) => void;
     onHistoryChange?: (history: string[]) => void;
-    onGameEnd?: (result: 'win' | 'loss' | 'draw', difficulty: number, reason: string) => void;
+    onGameEnd?: (result: 'win' | 'loss' | 'draw', difficulty: number, reason: string, gameReport: MoveReportData[]) => void;
     showBestMove?: boolean;
     onGameReset?: () => void;
     onAnalyzeGame?: () => void;
@@ -147,9 +147,10 @@ export const Chessboard = ({
         const posIdx = gameRef.current.history().length;
         const isWhiteTurn = gameRef.current.turn() === 'w';
         const whiteCp = isWhiteTurn ? (evaluation.cp ?? 0) : -(evaluation.cp ?? 0);
+        const whiteMate = evaluation.mate !== undefined ? (isWhiteTurn ? evaluation.mate : -evaluation.mate) : undefined;
         moveDataRef.current[posIdx] = {
             cp: whiteCp,
-            mate: evaluation.mate ?? undefined,
+            mate: whiteMate,
             bestMove: evaluation.bestMove,
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -194,6 +195,7 @@ export const Chessboard = ({
 
     // Check for game over after each move
     const checkGameOver = (g: Chess) => {
+        const report = buildGameReport(g);
         if (g.isCheckmate()) {
             setGameOverReason('checkmate');
             const winnerColor = g.turn() === 'w' ? 'black' : 'white';
@@ -202,16 +204,16 @@ export const Chessboard = ({
             audioService.play('notify');
             hapticsService.vibrateNotify();
             const result = winnerColor === (playerColor === 'w' ? 'white' : 'black') ? 'win' : 'loss';
-            onGameEnd?.(result, difficulty, 'Checkmate');
-            onGameReport?.(buildGameReport(g));
+            onGameEnd?.(result, difficulty, 'Checkmate', report);
+            onGameReport?.(report);
         } else if (g.isStalemate()) {
             setGameOverReason('stalemate');
             setWinner('draw');
             setShowGameOverDialog(true);
             audioService.play('notify');
             hapticsService.vibrateNotify();
-            onGameEnd?.('draw', difficulty, 'Stalemate');
-            onGameReport?.(buildGameReport(g));
+            onGameEnd?.('draw', difficulty, 'Stalemate', report);
+            onGameReport?.(report);
         } else if (g.isDraw()) {
             let reason = 'Draw';
             if (g.isThreefoldRepetition()) {
@@ -227,8 +229,8 @@ export const Chessboard = ({
             setShowGameOverDialog(true);
             audioService.play('notify');
             hapticsService.vibrateNotify();
-            onGameEnd?.('draw', difficulty, reason);
-            onGameReport?.(buildGameReport(g));
+            onGameEnd?.('draw', difficulty, reason, report);
+            onGameReport?.(report);
         } else {
             setGameOverReason(null);
             setWinner(null);
@@ -860,11 +862,45 @@ export const Chessboard = ({
 
 
 
+                {!!gameOverReason && onShowReport && (
+                    <div className="w-full flex mb-2">
+                        <Button onClick={() => onShowReport()} variant="secondary" className="w-full">
+                            <BarChart2 className="mr-2 h-4 w-4" /> {t('gameReport') || 'Riepilogo Partita'}
+                        </Button>
+                    </div>
+                )}
                 {reviewIndex !== null && (
-                    <div className="flex items-center justify-center gap-2 w-full text-sm text-muted-foreground bg-muted/50 rounded-md py-1 px-3">
-                        <span className="font-medium text-amber-500">
-                            {t('reviewMode') || 'Revisione'} — {t('move') || 'Mossa'} {reviewIndex}/{positionHistory.length - 1}
-                        </span>
+                    <div className="flex flex-col items-center gap-2 w-full">
+                        <div className="flex items-center justify-center gap-2 w-full text-sm text-muted-foreground bg-muted/50 rounded-md py-1 px-3">
+                            <span className="font-medium text-amber-500">
+                                {t('reviewMode', 'Revisione')} — {t('move', 'Mossa')} {reviewIndex}/{positionHistory.length - 1}
+                            </span>
+                        </div>
+                        <Button 
+                            variant="default"
+                            className="w-full bg-amber-500 hover:bg-amber-600 text-white border-0"
+                            onClick={() => {
+                                const gameCopy = new Chess();
+                                const history = game.history();
+                                for(let i = 0; i < reviewIndex; i++) {
+                                    gameCopy.move(history[i]);
+                                }
+                                setGame(gameCopy);
+                                setFen(gameCopy.fen());
+                                setPositionHistory(prev => prev.slice(0, reviewIndex + 1));
+                                setReviewIndex(null);
+                                setGameOverReason(null);
+                                setWinner(null);
+                                moveDataRef.current = moveDataRef.current.slice(0, reviewIndex);
+                                annotationHistoryRef.current = annotationHistoryRef.current.slice(0, reviewIndex);
+                                lastEngineMoveRef.current = null;
+                                annotationPendingRef.current = false;
+                                evalBeforePlayerMoveRef.current = null;
+                                settledEvalRef.current = null;
+                            }}
+                        >
+                            <Play className="mr-2 h-4 w-4" /> {t('resumeFromHere', 'Riprendi da qui')}
+                        </Button>
                     </div>
                 )}
                 <div className="flex gap-2 w-full">
@@ -910,12 +946,38 @@ export const Chessboard = ({
                     )}
                 </div>
             </div >
-            <AnalysisPanel
-                evaluation={evaluation}
-                fen={fen}
-                lastMove={[...game.history({ verbose: true })].reverse().find(m => m.color === 'w')?.san || null}
-                showBestMove={showBestMove}
-            />
+            {(() => {
+                const displayFen = reviewIndex !== null ? positionHistory[reviewIndex] : fen;
+                let displayedEvaluation = evaluation;
+                
+                if (reviewIndex !== null) {
+                    const histData = moveDataRef.current[reviewIndex];
+                    if (histData) {
+                        const reviewIsWhiteTurn = displayFen.split(' ')[1] === 'w';
+                        const relCp = histData.cp !== undefined ? (reviewIsWhiteTurn ? histData.cp : -histData.cp) : undefined;
+                        const relMate = histData.mate !== undefined ? (reviewIsWhiteTurn ? histData.mate : -histData.mate) : undefined;
+                        displayedEvaluation = {
+                            cp: relCp,
+                            mate: relMate,
+                            bestMove: histData.bestMove,
+                            depth: 0,
+                        };
+                    } else {
+                        displayedEvaluation = null;
+                    }
+                }
+
+                return (
+                    <AnalysisPanel
+                        evaluation={displayedEvaluation}
+                        fen={displayFen}
+                        lastMove={[...game.history({ verbose: true })].reverse().find(m => m.color === playerColor)?.san || null}
+                        showBestMove={showBestMove}
+                        playerColor={playerColor}
+                        isReviewMode={reviewIndex !== null}
+                    />
+                );
+            })()}
         </div >
     );
 };

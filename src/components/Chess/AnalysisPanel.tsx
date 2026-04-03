@@ -11,9 +11,11 @@ interface AnalysisPanelProps {
     fen: string;
     lastMove: string | null;
     showBestMove?: boolean;
+    playerColor?: 'w' | 'b';
+    isReviewMode?: boolean;
 }
 
-export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, lastMove, showBestMove = true }) => {
+export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, lastMove, showBestMove = true, playerColor = 'w', isReviewMode = false }) => {
     const { t, i18n } = useTranslation();
     const [analysis, setAnalysis] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -24,12 +26,47 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
         setAnalyzingWhat(null);
     }, [evaluation?.bestMove, fen]);
 
+    const isWhiteTurn = fen.split(' ')[1] === 'w';
+    const rawCp = evaluation?.cp;
+    const whiteCp = rawCp !== undefined ? (isWhiteTurn ? rawCp : -rawCp) : undefined;
+    
+    let whiteMate: number | undefined = undefined;
+    if (evaluation?.mate !== undefined) {
+        if (evaluation.mate === 0) {
+            whiteMate = isWhiteTurn ? -9999 : 9999;
+        } else {
+            whiteMate = isWhiteTurn ? evaluation.mate : -evaluation.mate;
+        }
+    }
+
+    const cpToWinPercent = (cp: number) => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+    
+    // We compute Win% relative to the PLAYER'S perspective, so it makes sense to the human viewing it.
+    const perspectiveMultiplier = playerColor === 'w' ? 1 : -1;
+    const playerMate = whiteMate !== undefined ? whiteMate * perspectiveMultiplier : undefined;
+    const playerCp = whiteCp !== undefined ? whiteCp * perspectiveMultiplier : undefined;
+
+    let winPct: number | undefined = undefined;
+    if (playerMate !== undefined && playerMate !== 0) {
+        winPct = playerMate > 0 ? 100 : 0;
+    } else if (playerCp !== undefined) {
+        winPct = cpToWinPercent(Math.max(-1000, Math.min(1000, playerCp)));
+    }
+
+    const enrichedEval = evaluation ? {
+        ...evaluation,
+        playerColor,
+        playerPerspectiveCp: playerCp,
+        playerPerspectiveMate: playerMate,
+        winPct: winPct !== undefined ? winPct.toFixed(1) + '%' : undefined
+    } : null;
+
     const handleAnalyzeBest = async () => {
         if (!evaluation?.bestMove) return;
         setIsLoading(true);
         setAnalyzingWhat('best');
         try {
-            const result = await geminiService.analyzeBestMove(fen, evaluation.bestMove, evaluation, i18n.language);
+            const result = await geminiService.analyzeBestMove(fen, evaluation.bestMove, enrichedEval, i18n.language);
             setAnalysis(result);
         } catch (error) {
             console.error("Analysis failed:", error);
@@ -44,7 +81,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
         setIsLoading(true);
         setAnalyzingWhat('last');
         try {
-            const result = await geminiService.analyzeUserMove(fen, lastMove, evaluation, i18n.language);
+            const result = await geminiService.analyzeUserMove(fen, lastMove, enrichedEval, i18n.language);
             setAnalysis(result);
         } catch (error) {
             console.error("Analysis failed:", error);
@@ -61,17 +98,27 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
                 <div className="flex justify-between items-center">
                     <span className="text-muted-foreground text-sm">CP:</span>
                     <span className="font-mono font-bold">
-                        {evaluation?.cp
-                            ? (evaluation.cp / 100 > 0 ? '+' : '') + (evaluation.cp / 100).toFixed(2)
-                            : evaluation?.mate
-                                ? `${t('mate')} ${evaluation.mate}`
+                        {playerCp !== undefined
+                            ? (playerCp / 100 > 0 ? '+' : '') + (playerCp / 100).toFixed(2)
+                            : playerMate !== undefined
+                                ? `${t('mate')} ${playerMate}`
                                 : '-'}
                     </span>
+                </div>
+                <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground text-sm">Win %:</span>
+                    <span className="font-mono">{winPct !== undefined ? `${winPct.toFixed(1)}%` : '-'}</span>
                 </div>
                 <div className="flex justify-between items-center">
                     <span className="text-muted-foreground text-sm">{t('depth')}:</span>
                     <span className="font-mono">{evaluation?.depth || 0}</span>
                 </div>
+
+                {isReviewMode && (
+                    <div className="bg-amber-500/10 text-amber-500 text-xs p-2 rounded-md border border-amber-500/20 mt-1">
+                        {t('reviewModeStatsNote', 'Dati relativi a questa mossa storica.')}
+                    </div>
+                )}
 
                 <div className="flex flex-col gap-2 my-2">
                     {showBestMove && (
@@ -144,7 +191,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
                     <div
                         className="absolute bottom-0 w-full bg-foreground transition-all duration-500"
                         style={{
-                            height: `${Math.min(100, Math.max(0, 50 + (evaluation?.cp || 0) / 10))}%`,
+                            height: `${Math.min(100, Math.max(0, winPct !== undefined ? winPct : 50))}%`,
                             opacity: evaluation ? 1 : 0.2
                         }}
                     />
