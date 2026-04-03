@@ -1,224 +1,186 @@
 type SoundName = 'move' | 'capture' | 'notify';
 
-interface SoundState {
-  audio: HTMLAudioElement;
-  loaded: boolean;
-  loading: Promise<void>;
-}
-
 export class AudioService {
-  private sounds: Map<SoundName, SoundState> = new Map();
+  private ctx: AudioContext | null = null;
+  private buffers: Map<SoundName, AudioBuffer> = new Map();
   private muted: boolean = false;
-  private unlocked: boolean = false;
-  private initPromise: Promise<void>;
+  private loadPromise: Promise<void> | null = null;
+  private unlockBound: (() => void) | null = null;
 
   constructor() {
     this.muted = localStorage.getItem('chess_muted') === 'true';
     console.log('[Audio] Initialized, muted:', this.muted);
-    this.initPromise = this.preloadSounds();
-    this.setupUnlock();
+    this.loadPromise = this.init();
+  }
+
+  private async init(): Promise<void> {
+    try {
+      // Create AudioContext — may start in 'suspended' state until user interaction
+      this.ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      console.log('[Audio] AudioContext state:', this.ctx.state);
+
+      // Set up unlock listener for autoplay policy
+      this.setupUnlock();
+
+      // Fetch and decode all sounds in parallel
+      await this.preloadSounds();
+    } catch (e) {
+      console.error('[Audio] Failed to initialize AudioContext:', e);
+    }
   }
 
   private async preloadSounds(): Promise<void> {
+    if (!this.ctx) return;
+
     const soundFiles: Record<SoundName, string> = {
       move: '/sounds/move.mp3',
       capture: '/sounds/capture.mp3',
       notify: '/sounds/notify.mp3',
     };
 
-    const loadPromises: Promise<void>[] = [];
+    const entries = Object.entries(soundFiles) as [SoundName, string][];
 
-    for (const [key, path] of Object.entries(soundFiles) as [SoundName, string][]) {
-      const audio = new Audio();
-      audio.preload = 'auto';
-      
-      const loadingPromise = new Promise<void>((resolve, reject) => {
-        // Use canplaythrough to ensure enough data is buffered
-        const onCanPlay = () => {
-          const state = this.sounds.get(key);
-          if (state) {
-            state.loaded = true;
+    const results = await Promise.allSettled(
+      entries.map(async ([name, path]) => {
+        try {
+          const response = await fetch(path);
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status} for ${path}`);
           }
-          console.log(`[Audio] Sound loaded: ${key}`);
-          cleanup();
-          resolve();
-        };
+          const arrayBuffer = await response.arrayBuffer();
+          const audioBuffer = await this.ctx!.decodeAudioData(arrayBuffer);
+          this.buffers.set(name, audioBuffer);
+          console.log(`[Audio] Decoded: ${name} (${audioBuffer.duration.toFixed(2)}s)`);
+        } catch (e) {
+          console.error(`[Audio] Failed to load sound: ${name}`, e);
+          throw e;
+        }
+      })
+    );
 
-        const onError = (e: Event) => {
-          console.error(`[Audio] Failed to load sound: ${key}`, e);
-          cleanup();
-          reject(new Error(`Failed to load ${key}`));
-        };
-
-        const cleanup = () => {
-          audio.removeEventListener('canplaythrough', onCanPlay);
-          audio.removeEventListener('error', onError);
-        };
-
-        audio.addEventListener('canplaythrough', onCanPlay, { once: true });
-        audio.addEventListener('error', onError, { once: true });
-        
-        // Set source after adding listeners
-        audio.src = path;
-        audio.load();
-
-        // Timeout fallback - if loading takes too long, resolve anyway
-        // The audio might still load later
-        setTimeout(() => {
-          const state = this.sounds.get(key);
-          if (state && !state.loaded) {
-            console.warn(`[Audio] Sound loading timeout for: ${key}, will retry on play`);
-            cleanup();
-            resolve();
-          }
-        }, 5000);
-      });
-
-      this.sounds.set(key, {
-        audio,
-        loaded: false,
-        loading: loadingPromise
-      });
-
-      loadPromises.push(loadingPromise.catch(() => {
-        // Don't reject the entire preload, just mark as failed
-        console.warn(`[Audio] Continuing despite failed load: ${key}`);
-      }));
-    }
-
-    await Promise.all(loadPromises);
-    console.log('[Audio] All sounds preload attempted');
+    const loaded = results.filter(r => r.status === 'fulfilled').length;
+    console.log(`[Audio] Preload complete: ${loaded}/${entries.length} sounds ready`);
   }
 
-  // On mobile, audio needs to be "unlocked" by user interaction
-  private setupUnlock() {
-    const unlock = async () => {
-      if (this.unlocked) return;
-      
-      // Wait for sounds to be loaded first
-      await this.initPromise;
-      
-      // Play all sounds at volume 0 to unlock them
-      const unlockPromises: Promise<void>[] = [];
-      
-      for (const [name, state] of this.sounds) {
-        if (!state.loaded) {
-          console.log(`[Audio] Skipping unlock for unloaded sound: ${name}`);
-          continue;
-        }
-        
-        const audio = state.audio;
-        const originalVolume = audio.volume;
-        audio.volume = 0;
-        
-        const promise = audio.play()
-          .then(() => {
-            audio.pause();
-            audio.currentTime = 0;
-            audio.volume = originalVolume;
-          })
-          .catch((e) => {
-            console.warn(`[Audio] Failed to unlock sound: ${name}`, e);
-            audio.volume = originalVolume;
-          });
-        
-        unlockPromises.push(promise);
+  /**
+   * Resume the AudioContext on first user interaction.
+   * Browsers require this before any audio can play.
+   */
+  private setupUnlock(): void {
+    if (!this.ctx) return;
+
+    // Already running — no unlock needed
+    if (this.ctx.state === 'running') {
+      console.log('[Audio] AudioContext already running, no unlock needed');
+      return;
+    }
+
+    const unlock = () => {
+      if (!this.ctx || this.ctx.state === 'running') {
+        this.removeUnlockListeners();
+        return;
       }
-      
-      await Promise.all(unlockPromises);
-      this.unlocked = true;
-      console.log('[Audio] Unlocked by user interaction');
-      
-      // Remove listeners after unlock
-      window.removeEventListener('touchstart', unlock);
-      window.removeEventListener('click', unlock);
+
+      this.ctx.resume().then(() => {
+        console.log('[Audio] AudioContext unlocked (resumed)');
+        this.removeUnlockListeners();
+      }).catch(e => {
+        console.warn('[Audio] Failed to resume AudioContext:', e);
+      });
     };
 
-    window.addEventListener('touchstart', unlock, { once: true });
-    window.addEventListener('click', unlock, { once: true });
+    this.unlockBound = unlock;
+
+    // Listen on multiple events to maximize the chance of unlocking
+    const events = ['touchstart', 'touchend', 'mousedown', 'click', 'keydown'];
+    for (const event of events) {
+      window.addEventListener(event, unlock, { capture: true, passive: true });
+    }
+  }
+
+  private removeUnlockListeners(): void {
+    if (!this.unlockBound) return;
+
+    const events = ['touchstart', 'touchend', 'mousedown', 'click', 'keydown'];
+    for (const event of events) {
+      window.removeEventListener(event, this.unlockBound, { capture: true } as EventListenerOptions);
+    }
+    this.unlockBound = null;
   }
 
   async play(sound: SoundName): Promise<void> {
-    if (this.muted) {
-      console.log('[Audio] Skipped:', sound, '(muted)');
-      return;
-    }
-    
-    const state = this.sounds.get(sound);
-    if (!state) {
-      console.warn('[Audio] Sound not found:', sound);
-      return;
-    }
+    if (this.muted) return;
 
-    // If sound not loaded yet, wait for it (with timeout)
-    if (!state.loaded) {
-      console.log(`[Audio] Waiting for sound to load: ${sound}`);
+    // Wait for initialization if still loading
+    if (this.loadPromise) {
       try {
-        await Promise.race([
-          state.loading,
-          new Promise((_, reject) => 
-            setTimeout(() => reject(new Error('Timeout')), 2000)
-          )
-        ]);
-      } catch (e) {
-        console.warn(`[Audio] Could not wait for sound: ${sound}`, e);
-        // Try to play anyway
+        await this.loadPromise;
+      } catch {
+        // Initialization failed, but we can still try
       }
     }
 
-    const audio = state.audio;
-    
+    if (!this.ctx) {
+      console.warn('[Audio] No AudioContext available');
+      return;
+    }
+
+    // Try to resume if suspended (e.g., unlock hasn't happened yet)
+    if (this.ctx.state === 'suspended') {
+      try {
+        await this.ctx.resume();
+      } catch {
+        console.warn('[Audio] Could not resume AudioContext');
+        return;
+      }
+    }
+
+    const buffer = this.buffers.get(sound);
+    if (!buffer) {
+      console.warn('[Audio] Sound buffer not found:', sound);
+      return;
+    }
+
     try {
-      // Clone the audio to allow overlapping sounds
-      const clone = audio.cloneNode() as HTMLAudioElement;
-      clone.volume = audio.volume;
-      
-      // Set source explicitly on clone for better compatibility
-      clone.src = audio.src;
-      
-      await clone.play();
+      // Create a new source node each time (they are single-use)
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(this.ctx.destination);
+      source.start(0);
     } catch (e) {
-      console.warn('[Audio] Error playing cloned sound:', sound, e);
-      
-      // Fallback: try original audio
-      try {
-        audio.currentTime = 0;
-        await audio.play();
-      } catch (fallbackError) {
-        console.warn('[Audio] Fallback also failed:', sound, fallbackError);
-      }
+      console.warn('[Audio] Error playing sound:', sound, e);
     }
   }
 
-  setMuted(muted: boolean) {
+  setMuted(muted: boolean): void {
     this.muted = muted;
     localStorage.setItem('chess_muted', String(this.muted));
     console.log('[Audio] setMuted:', muted);
   }
 
-  toggleMute() {
+  toggleMute(): boolean {
     this.setMuted(!this.muted);
     return this.muted;
   }
 
-  isMuted() {
+  isMuted(): boolean {
     return this.muted;
   }
 
-  // Utility method to check if sounds are ready
   async waitForReady(): Promise<void> {
-    await this.initPromise;
+    if (this.loadPromise) {
+      await this.loadPromise;
+    }
   }
 
-  // Get loading status for debugging
   getStatus(): Record<string, boolean> {
     const status: Record<string, boolean> = {};
-    for (const [name, state] of this.sounds) {
-      status[name] = state.loaded;
+    const names: SoundName[] = ['move', 'capture', 'notify'];
+    for (const name of names) {
+      status[name] = this.buffers.has(name);
     }
     return status;
   }
 }
 
 export const audioService = new AudioService();
-

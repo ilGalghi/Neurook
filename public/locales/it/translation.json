@@ -151,5 +151,14 @@
     "recurringWeakness": "Debolezza ricorrente",
     "gameAccuracy": "Precisione partita",
     "helpAccuracyTitle": "Precisione Partita (Accuracy)",
-    "helpAccuracyDesc": "L'Accuracy calcola la probabilità di vittoria persa per mossa rispetto alle mosse ottimali. Se commetti errori gravi mentre sei già in una posizione completamente persa (Probabilità di vittoria vicina allo 0%), il motore non considererà tali mosse come una potenziale ulteriore perdita della partita, restituendo una precisione matematicamente alta. Di conseguenza, la media complessiva potrebbe sembrare più alta di quanto atteso per i blunder commessi."
+    "helpAccuracyDesc": "L'Accuracy calcola la probabilità di vittoria persa per mossa rispetto alle mosse ottimali. Se commetti errori gravi mentre sei già in una posizione completamente persa (Probabilità di vittoria vicina allo 0%), il motore non considererà tali mosse come una potenziale ulteriore perdita della partita, restituendo una precisione matematicamente alta. Di conseguenza, la media complessiva potrebbe sembrare più alta di quanto atteso per i blunder commessi.",
+    "aiCoachAnalysis": "Analisi Coach AI",
+    "aiCoachAnalysisDesc": "Ricevi consigli personalizzati dall'AI",
+    "analyzeMyProfile": "Analizza il mio profilo",
+    "playMoreGamesFirst": "Gioca qualche partita prima",
+    "aiWillAnalyze": "L'AI analizzerà ${count} partite",
+    "analyzingProfile": "Analisi del profilo in corso...",
+    "analysisError": "Errore nell'analisi",
+    "retry": "Riprova",
+    "refreshAnalysis": "Aggiorna analisi"
 }

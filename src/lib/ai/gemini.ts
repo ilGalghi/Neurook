@@ -216,6 +216,80 @@ export class GeminiService {
             throw e;
         }
     }
+    async analyzeProfile(stats: {
+        playerName: string;
+        gamesPlayed: number;
+        wins: number;
+        losses: number;
+        draws: number;
+        currentRating: number;
+        bestRating: number;
+        averageAccuracy?: number;
+        longestStreak: number;
+        phaseLosses?: { opening: number; middlegame: number; endgame: number; tactical: number };
+        gameHistory?: Array<{
+            result: 'win' | 'loss' | 'draw';
+            difficulty: number;
+            accuracy: number;
+            blunders: number;
+            totalMoves: number;
+            playerColor: 'w' | 'b';
+            lossPhase?: string;
+            reason?: string;
+        }>;
+    }, language: string = 'en'): Promise<string> {
+        if (!this.model) throw new Error("API Key not set");
+
+        const isItalian = language.startsWith('it');
+
+        // Build per-game summary for recent games
+        const recentGames = (stats.gameHistory || []).slice(-30); // Last 30 games max
+        const gameSummaries = recentGames.map((g, i) => {
+            const eloLabel = g.difficulty === 24 ? 'MAX' : `ELO ~${800 + (g.difficulty / 20) * 1700}`;
+            return `Game ${i + 1}: ${g.result.toUpperCase()} vs ${eloLabel}, ${g.totalMoves} moves, accuracy ${g.accuracy}%, ${g.blunders} blunders, color: ${g.playerColor === 'w' ? 'White' : 'Black'}${g.lossPhase ? `, lost in ${g.lossPhase}` : ''}${g.reason ? `, reason: ${g.reason}` : ''}`;
+        }).join('\n');
+
+        const prompt = `
+        You are an elite Chess Coach analyzing a student's profile and match history.
+
+        PLAYER PROFILE:
+        - Name: ${stats.playerName || 'Player'}
+        - Rating: ${stats.currentRating} (best: ${stats.bestRating})
+        - Record: ${stats.wins}W / ${stats.losses}L / ${stats.draws}D (${stats.gamesPlayed} games)
+        - Average Accuracy: ${stats.averageAccuracy || 0}%
+        - Longest Win Streak: ${stats.longestStreak}
+        - Phase Losses: Opening ${stats.phaseLosses?.opening || 0}, Middlegame ${stats.phaseLosses?.middlegame || 0}, Endgame ${stats.phaseLosses?.endgame || 0}, Tactical ${stats.phaseLosses?.tactical || 0}
+
+        RECENT MATCH HISTORY (most recent last):
+        ${gameSummaries || 'No games recorded yet.'}
+
+        INSTRUCTIONS:
+        Provide a comprehensive but concise coaching report. Structure your response with these sections:
+        1. **Overall Assessment** — Player level, strengths observed
+        2. **Main Weaknesses** — Most critical areas to improve (use data: accuracy trends, blunder frequency, loss phases)
+        3. **Pattern Analysis** — Any trends: do they lose more in short/long games? Against higher ELOs? More blunders when playing Black vs White?
+        4. **Training Plan** — 3-4 specific, actionable tips to improve (e.g., "Practice endgame puzzles", "Study opening principles", "Do tactical exercises daily")
+        5. **Rating Projection** — If they follow advice, what rating could they reach
+
+        Rules:
+        - Use **bold** for emphasis and key terms
+        - Be specific: reference actual numbers from the data
+        - Be encouraging but honest
+        - STRICTLY answer in ${isItalian ? 'ITALIAN' : 'ENGLISH'}
+        - Keep the total response under 400 words
+        - Ratings are ELO rating POINTS (not meters, not any other unit). Always say "rating points" or just "rating".
+        - NEVER mention or recommend competing platforms such as Chess.com, Lichess, chess24, or any other chess website/app. The player is using "Caissa Node" which already has a built-in AI Tutor, game analysis, move annotations, and hint system. Reference ONLY Caissa Node's own features when suggesting practice methods (e.g., "use the AI Tutor chat to review your games", "enable move annotations in settings", "use the Hint button to check your ideas", "play more games at your current level before increasing difficulty").
+        `;
+
+        try {
+            const result = await this.model.generateContent(prompt);
+            const response = await result.response;
+            return response.text();
+        } catch (e: any) {
+            console.error("Gemini API Error (profile analysis):", e);
+            throw e;
+        }
+    }
 }
 
 export const geminiService = new GeminiService();

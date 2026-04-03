@@ -8,6 +8,8 @@ import {
 } from 'recharts';
 import type { MoveReportData } from '@/components/Chess/Chessboard';
 import { geminiService } from '@/lib/ai/gemini';
+import ReactMarkdown from 'react-markdown';
+
 
 const ANNOTATION_COLOR: Record<string, string> = {
     '??': 'text-red-500',
@@ -75,7 +77,23 @@ const MoveCell: React.FC<MoveCellProps> = ({ move, explanation, isLoading, isSho
             {isShown && explanation && (
                 <div className={`mt-1 p-2 rounded-md border text-xs leading-relaxed ${move.annotation ? ANNOTATION_BG[move.annotation] : ''}`}>
                     <div className="flex gap-1">
-                        <p className="flex-1 text-foreground/80">{explanation}</p>
+                        <div className="flex-1 text-foreground/80 overflow-hidden text-xs">
+                            <ReactMarkdown
+                                components={{
+                                    p: ({ children }) => <p className="mb-2 last:mb-0 leading-relaxed text-xs">{children}</p>,
+                                    strong: ({ children }) => <strong className="font-bold text-foreground">{children}</strong>,
+                                    em: ({ children }) => <em className="italic">{children}</em>,
+                                    ul: ({ children }) => <ul className="list-disc ml-4 mb-2">{children}</ul>,
+                                    ol: ({ children }) => <ol className="list-decimal ml-4 mb-2">{children}</ol>,
+                                    li: ({ children }) => <li className="mb-1 leading-relaxed text-xs">{children}</li>,
+                                    h1: ({ children }) => <h1 className="font-bold text-xs mb-1 mt-2 text-foreground">{children}</h1>,
+                                    h2: ({ children }) => <h2 className="font-bold text-xs mb-1 mt-2 text-foreground">{children}</h2>,
+                                    h3: ({ children }) => <h3 className="font-bold text-[10px] mb-1 mt-1 text-foreground underline underline-offset-2">{children}</h3>,
+                                }}
+                            >
+                                {explanation}
+                            </ReactMarkdown>
+                        </div>
                         <button
                             onClick={() => onToggle(move.moveIndex)}
                             className="shrink-0 text-muted-foreground hover:text-foreground mt-0.5"

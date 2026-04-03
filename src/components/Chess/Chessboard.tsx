@@ -63,6 +63,12 @@ interface PendingPromotion {
     to: Square;
 }
 
+interface Premove {
+    from: Square;
+    to: Square;
+    promotion?: string;
+}
+
 type GameOverReason = 'checkmate' | 'stalemate' | 'draw' | 'threefold' | 'insufficient' | null;
 
 export const Chessboard = ({
@@ -184,6 +190,11 @@ export const Chessboard = ({
 
     // Hint state: show best move arrow on demand (resets on next move)
     const [showHint, setShowHint] = useState(false);
+
+    // Premove state: queue a move while the engine is thinking
+    const [premove, setPremove] = useState<Premove | null>(null);
+    const premoveRef = useRef<Premove | null>(null);
+    useEffect(() => { premoveRef.current = premove; }, [premove]);
 
     // Game over state
     const [gameOverReason, setGameOverReason] = useState<GameOverReason>(null);
@@ -436,7 +447,50 @@ export const Chessboard = ({
                         setGame(gameCopy);
                         setFen(gameCopy.fen());
                         setPositionHistory(prev => [...prev, gameCopy.fen()]);
+                        const isGameOver = gameCopy.isGameOver();
                         checkGameOver(gameCopy);
+
+                        // Execute premove if one is queued and game is not over
+                        if (!isGameOver && premoveRef.current) {
+                            const pm = premoveRef.current;
+                            setPremove(null);
+                            setOptionSquares({});
+                            // Small delay so the engine move is visually perceived first
+                            setTimeout(() => {
+                                try {
+                                    const pmCopy = new Chess();
+                                    pmCopy.loadPgn(gameCopy.pgn());
+                                    const pmMove = pmCopy.move({
+                                        from: pm.from,
+                                        to: pm.to,
+                                        promotion: pm.promotion,
+                                    });
+                                    if (pmMove) {
+                                        console.log('[Premove] Executed:', pmMove.san);
+                                        lastEngineMoveRef.current = null;
+                                        // Use the settled eval as pre-move baseline for annotation
+                                        evalBeforePlayerMoveRef.current = settledEvalRef.current;
+                                        annotationPendingRef.current = settledEvalRef.current !== null;
+                                        if (pmMove.captured) {
+                                            audioService.play('capture');
+                                            hapticsService.vibrateCapture();
+                                        } else {
+                                            audioService.play('move');
+                                            hapticsService.vibrateMove();
+                                        }
+                                        setGame(pmCopy);
+                                        setFen(pmCopy.fen());
+                                        setPositionHistory(prev => [...prev, pmCopy.fen()]);
+                                        setShowHint(false);
+                                        checkGameOver(pmCopy);
+                                    } else {
+                                        console.log('[Premove] Invalid after engine move, cancelled');
+                                    }
+                                } catch (e) {
+                                    console.log('[Premove] Failed:', e);
+                                }
+                            }, 100);
+                        }
                     } else {
                         console.error('Engine move failed:', bestMove);
                         // Fallback if PGN fails for some reason (shouldn't happen if game is valid)
@@ -446,6 +500,7 @@ export const Chessboard = ({
                         setFen(fallbackGame.fen());
                         setPositionHistory(prev => [...prev, fallbackGame.fen()]);
                         checkGameOver(fallbackGame);
+                        setPremove(null);
                     }
                 } catch (e) {
                     console.error('Engine move error:', e);
@@ -500,6 +555,7 @@ export const Chessboard = ({
         settledEvalRef.current = null;
         moveDataRef.current = [];
         annotationHistoryRef.current = [];
+        setPremove(null);
         setShowNewGameConfirm(false);
         setShowGameOverDialog(false);
         onGameReset?.();
@@ -569,6 +625,7 @@ export const Chessboard = ({
         annotationPendingRef.current = false;
         evalBeforePlayerMoveRef.current = null;
         settledEvalRef.current = null;
+        setPremove(null);
         setShowGameOverDialog(false);
     };
 
@@ -640,10 +697,41 @@ export const Chessboard = ({
                                 console.log('Drop:', sourceSquare, '->', targetSquare);
                                 window.ipcRenderer?.send('log', `Drop: ${sourceSquare} -> ${targetSquare}`);
 
-                                if (!targetSquare || gameOverReason || reviewIndex !== null || game.turn() !== playerColor) {
-                                    console.log('Drop cancelled - no target square, game over, review mode, or engine turn');
+                                if (!targetSquare || gameOverReason || reviewIndex !== null) {
+                                    console.log('Drop cancelled - no target square, game over, or review mode');
                                     return false;
                                 }
+
+                                // --- PREMOVE: queue move during engine's turn ---
+                                if (game.turn() !== playerColor) {
+                                    // Validate that the source piece belongs to the player
+                                    const piece = game.get(sourceSquare as Square);
+                                    if (!piece || piece.color !== playerColor) {
+                                        return false;
+                                    }
+                                    console.log('[Premove] Queued:', sourceSquare, '->', targetSquare);
+                                    // Check if it would be a promotion (pawn reaching last rank)
+                                    const isPlayerWhite = playerColor === 'w';
+                                    const isPawn = piece.type === 'p';
+                                    const lastRank = isPlayerWhite ? '8' : '1';
+                                    const isPromotion = isPawn && targetSquare[1] === lastRank;
+
+                                    setPremove({
+                                        from: sourceSquare as Square,
+                                        to: targetSquare as Square,
+                                        promotion: isPromotion ? 'q' : undefined, // auto-queen for premoves
+                                    });
+                                    // Show premove squares visually
+                                    setOptionSquares({
+                                        [sourceSquare]: { background: 'rgba(0, 100, 255, 0.35)' },
+                                        [targetSquare]: { background: 'rgba(0, 100, 255, 0.35)' },
+                                    });
+                                    return false; // Don't actually move the piece yet
+                                }
+
+                                // --- NORMAL MOVE: it's the player's turn ---
+                                // Clear any premove
+                                setPremove(null);
 
                                 // Use the settled eval (engine finished) as pre-move baseline
                                 evalBeforePlayerMoveRef.current = settledEvalRef.current;
@@ -700,8 +788,24 @@ export const Chessboard = ({
                             },
                             onPieceDrag: ({ piece, square }: { piece: any; square: string | null }) => {
                                 console.log('Drag Start:', square, piece);
-                                if (!square || reviewIndex !== null || game.turn() !== playerColor) {
+                                if (!square || reviewIndex !== null) {
                                     setOptionSquares({});
+                                    return;
+                                }
+
+                                // During engine turn: show pseudo-legal moves for premove hints
+                                if (game.turn() !== playerColor) {
+                                    const pieceOnSquare = game.get(square as Square);
+                                    if (!pieceOnSquare || pieceOnSquare.color !== playerColor) {
+                                        setOptionSquares({});
+                                        return;
+                                    }
+                                    // Cancel any existing premove when starting a new drag
+                                    setPremove(null);
+                                    // Show a hint for the drag origin
+                                    setOptionSquares({
+                                        [square]: { background: 'rgba(0, 100, 255, 0.25)' },
+                                    });
                                     return;
                                 }
 

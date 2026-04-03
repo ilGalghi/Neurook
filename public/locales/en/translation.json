@@ -151,5 +151,14 @@
     "recurringWeakness": "Recurring Weakness",
     "gameAccuracy": "Game Accuracy",
     "helpAccuracyTitle": "Game Accuracy",
-    "helpAccuracyDesc": "Accuracy measures the win probability lost per move compared to the engine's best moves. If you make blunders while in a completely lost position (Win Probability already near 0%), the engine will not deduct further probability since the game is already mathematically lost. Those specific moves will score near 100% precision. Consequently, your overall game average may appear higher than expected despite the blunders."
+    "helpAccuracyDesc": "Accuracy measures the win probability lost per move compared to the engine's best moves. If you make blunders while in a completely lost position (Win Probability already near 0%), the engine will not deduct further probability since the game is already mathematically lost. Those specific moves will score near 100% precision. Consequently, your overall game average may appear higher than expected despite the blunders.",
+    "aiCoachAnalysis": "AI Coach Analysis",
+    "aiCoachAnalysisDesc": "Get personalized improvement tips from AI",
+    "analyzeMyProfile": "Analyze my profile",
+    "playMoreGamesFirst": "Play some games first",
+    "aiWillAnalyze": "AI will analyze ${count} games",
+    "analyzingProfile": "Analyzing your profile...",
+    "analysisError": "Analysis error",
+    "retry": "Retry",
+    "refreshAnalysis": "Refresh analysis"
 }

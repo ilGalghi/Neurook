@@ -17,6 +17,18 @@ export interface GamePhaseLosses {
     tactical: number;
 }
 
+export interface GameHistoryEntry {
+    timestamp: number;
+    result: 'win' | 'loss' | 'draw';
+    difficulty: number;
+    accuracy: number;
+    blunders: number;
+    totalMoves: number;
+    playerColor: 'w' | 'b';
+    lossPhase?: 'opening' | 'middlegame' | 'endgame' | 'tactical';
+    reason?: string; // checkmate, stalemate, resign, etc.
+}
+
 export interface PlayerStats {
     playerName: string;
     avatarId: string;
@@ -36,6 +48,7 @@ export interface PlayerStats {
     blunderlessStreak?: number;
     maxBlunderlessStreak?: number;
     phaseLosses?: GamePhaseLosses;
+    gameHistory?: GameHistoryEntry[];
 }
 
 const DEFAULT_STATS: PlayerStats = {
@@ -56,7 +69,8 @@ const DEFAULT_STATS: PlayerStats = {
     totalAccuracy: 0,
     blunderlessStreak: 0,
     maxBlunderlessStreak: 0,
-    phaseLosses: { opening: 0, middlegame: 0, endgame: 0, tactical: 0 }
+    phaseLosses: { opening: 0, middlegame: 0, endgame: 0, tactical: 0 },
+    gameHistory: []
 };
 
 // ELO rating calculation
@@ -97,7 +111,7 @@ interface PlayerStatsContextType {
     isLoaded: boolean;
     setPlayerName: (name: string) => void;
     setAvatar: (avatarId: string, colorId: string) => void;
-    recordGameResult: (result: 'win' | 'loss' | 'draw', difficulty: number, gameStats?: { accuracy: number; blunders: number; lossPhase?: keyof GamePhaseLosses }) => void;
+    recordGameResult: (result: 'win' | 'loss' | 'draw', difficulty: number, gameStats?: { accuracy: number; blunders: number; lossPhase?: keyof GamePhaseLosses; totalMoves?: number; playerColor?: 'w' | 'b'; reason?: string }) => void;
     resetStats: () => void;
     setOnboardingComplete: () => void;
 }
@@ -150,7 +164,7 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
     const recordGameResult = useCallback((
         result: 'win' | 'loss' | 'draw',
         difficulty: number,
-        gameStats?: { accuracy: number; blunders: number; lossPhase?: keyof GamePhaseLosses }
+        gameStats?: { accuracy: number; blunders: number; lossPhase?: keyof GamePhaseLosses; totalMoves?: number; playerColor?: 'w' | 'b'; reason?: string }
     ) => {
         console.log('Recording game result:', result, 'difficulty:', difficulty, 'gameStats:', gameStats);
         setStats(prev => {
@@ -216,7 +230,21 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
                 averageAccuracy: newAverageAccuracy,
                 blunderlessStreak: newBlunderlessStreak,
                 maxBlunderlessStreak: newMaxBlunderlessStreak,
-                phaseLosses: newPhaseLosses
+                phaseLosses: newPhaseLosses,
+                gameHistory: [
+                    ...(prev.gameHistory || []),
+                    {
+                        timestamp: Date.now(),
+                        result,
+                        difficulty,
+                        accuracy: gameStats?.accuracy || 0,
+                        blunders: gameStats?.blunders || 0,
+                        totalMoves: gameStats?.totalMoves || 0,
+                        playerColor: gameStats?.playerColor || 'w',
+                        lossPhase: gameStats?.lossPhase,
+                        reason: gameStats?.reason,
+                    } as GameHistoryEntry
+                ].slice(-100) // Keep last 100 games
             };
             
             console.log('New stats:', newStats);

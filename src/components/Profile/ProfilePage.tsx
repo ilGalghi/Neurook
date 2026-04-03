@@ -14,12 +14,16 @@ import {
     RotateCcw,
     Clock,
     Calendar,
-    BarChart
+    BarChart,
+    Sparkles,
+    Loader2
 } from 'lucide-react';
 import { usePlayerStats, type PlayerStats } from '@/hooks/usePlayerStats';
 import { Button } from '@/components/ui/button';
 import { RatingChart } from './RatingChart';
 import { AvatarDisplay, AvatarPicker } from './AvatarPicker';
+import { geminiService } from '@/lib/ai/gemini';
+import ReactMarkdown from 'react-markdown';
 
 interface Achievement {
     id: string;
@@ -71,12 +75,15 @@ const getAchievements = (stats: PlayerStats): Achievement[] => [
 ];
 
 export const ProfilePage: React.FC = () => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const { stats, isLoaded, setPlayerName, setAvatar, resetStats } = usePlayerStats();
     const [isEditingName, setIsEditingName] = useState(false);
     const [editedName, setEditedName] = useState('');
     const [showResetConfirm, setShowResetConfirm] = useState(false);
     const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+    const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
+    const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const [analysisError, setAnalysisError] = useState<string | null>(null);
 
     const winRate = stats.gamesPlayed > 0
         ? Math.round((stats.wins / stats.gamesPlayed) * 100)
@@ -116,6 +123,33 @@ export const ProfilePage: React.FC = () => {
         if (max === pl.tactical) return t('phase_tactical') || 'Errori Tattici';
         if (max === pl.endgame) return t('phase_endgame') || 'Finale';
         return t('phase_middlegame') || 'Medio Gioco';
+    };
+
+    const handleAiAnalysis = async () => {
+        setIsAnalyzing(true);
+        setAnalysisError(null);
+        setAiAnalysis(null);
+        try {
+            const result = await geminiService.analyzeProfile({
+                playerName: stats.playerName,
+                gamesPlayed: stats.gamesPlayed,
+                wins: stats.wins,
+                losses: stats.losses,
+                draws: stats.draws,
+                currentRating: stats.currentRating,
+                bestRating: stats.bestRating,
+                averageAccuracy: stats.averageAccuracy,
+                longestStreak: stats.longestStreak,
+                phaseLosses: stats.phaseLosses,
+                gameHistory: stats.gameHistory,
+            }, i18n.language);
+            setAiAnalysis(result);
+        } catch (e: any) {
+            console.error('AI Profile Analysis Error:', e);
+            setAnalysisError(e.message || 'Unknown error');
+        } finally {
+            setIsAnalyzing(false);
+        }
     };
 
     if (!isLoaded) {
@@ -292,6 +326,105 @@ export const ProfilePage: React.FC = () => {
                             <p className="text-xs text-muted-foreground mt-1">{t('recurringWeakness') || 'Punto Debole'}</p>
                         </div>
                     </div>
+                </div>
+
+                {/* AI Coach Analysis Card */}
+                <div className="group bg-card border rounded-xl p-5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
+                    <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-3">
+                            <div className="p-2.5 rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-500/20 text-amber-500 dark:text-amber-400">
+                                <Sparkles className="h-5 w-5" />
+                            </div>
+                            <div>
+                                <h2 className="text-lg font-semibold">{t('aiCoachAnalysis') || 'AI Coach Analysis'}</h2>
+                                <p className="text-xs text-muted-foreground">{t('aiCoachAnalysisDesc') || 'Get personalized improvement tips'}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Analysis Button */}
+                    {!aiAnalysis && !isAnalyzing && (
+                        <button
+                            onClick={handleAiAnalysis}
+                            disabled={stats.gamesPlayed === 0}
+                            className="w-full group/btn relative overflow-hidden rounded-xl p-4 text-left
+                                       bg-gradient-to-br from-amber-600 via-amber-700 to-orange-800
+                                       text-white shadow-lg shadow-amber-900/30
+                                       hover:shadow-xl hover:shadow-amber-800/40 hover:scale-[1.01]
+                                       active:scale-[0.99] transition-all duration-300
+                                       disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                        >
+                            <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/10 to-white/0 translate-x-[-100%] group-hover/btn:translate-x-[100%] transition-transform duration-700" />
+                            <div className="relative flex items-center gap-3">
+                                <Sparkles className="h-5 w-5" />
+                                <div>
+                                    <p className="font-semibold">{t('analyzeMyProfile') || 'Analyze my profile'}</p>
+                                    <p className="text-white/70 text-xs">
+                                        {stats.gamesPlayed === 0
+                                            ? (t('playMoreGamesFirst') || 'Play some games first')
+                                            : (t('aiWillAnalyze') || `AI will analyze ${stats.gamesPlayed} games`).replace('${count}', String(stats.gamesPlayed))
+                                        }
+                                    </p>
+                                </div>
+                            </div>
+                        </button>
+                    )}
+
+                    {/* Loading State */}
+                    {isAnalyzing && (
+                        <div className="flex items-center justify-center gap-3 py-8">
+                            <Loader2 className="h-5 w-5 animate-spin text-amber-500" />
+                            <span className="text-sm text-muted-foreground">{t('analyzingProfile') || 'Analyzing your profile...'}</span>
+                        </div>
+                    )}
+
+                    {/* Error State */}
+                    {analysisError && (
+                        <div className="p-4 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive text-sm">
+                            <p className="font-medium">{t('analysisError') || 'Analysis error'}</p>
+                            <p className="text-xs mt-1 opacity-75">{analysisError}</p>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="mt-3"
+                                onClick={handleAiAnalysis}
+                            >
+                                {t('retry') || 'Retry'}
+                            </Button>
+                        </div>
+                    )}
+
+                    {/* Analysis Result */}
+                    {aiAnalysis && (
+                        <div className="space-y-3">
+                            <div className="p-4 rounded-lg bg-muted/50 overflow-hidden text-sm">
+                                <ReactMarkdown
+                                    components={{
+                                        p: ({ children }) => <p className="mb-3 last:mb-0 leading-relaxed">{children}</p>,
+                                        strong: ({ children }) => <strong className="font-bold text-foreground">{children}</strong>,
+                                        em: ({ children }) => <em className="italic">{children}</em>,
+                                        ul: ({ children }) => <ul className="list-disc ml-4 mb-3">{children}</ul>,
+                                        ol: ({ children }) => <ol className="list-decimal ml-4 mb-3">{children}</ol>,
+                                        li: ({ children }) => <li className="mb-1.5 leading-relaxed">{children}</li>,
+                                        h1: ({ children }) => <h1 className="font-bold text-base mb-2 mt-4 text-foreground first:mt-0">{children}</h1>,
+                                        h2: ({ children }) => <h2 className="font-bold text-base mb-2 mt-4 text-foreground first:mt-0">{children}</h2>,
+                                        h3: ({ children }) => <h3 className="font-bold text-sm mb-2 mt-3 text-foreground underline underline-offset-4">{children}</h3>,
+                                    }}
+                                >
+                                    {aiAnalysis}
+                                </ReactMarkdown>
+                            </div>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="w-full"
+                                onClick={handleAiAnalysis}
+                            >
+                                <Sparkles className="h-3.5 w-3.5 mr-2" />
+                                {t('refreshAnalysis') || 'Refresh analysis'}
+                            </Button>
+                        </div>
+                    )}
                 </div>
 
              {/* Match History Card */}

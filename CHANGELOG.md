@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.13] - 2026-04-03
+
+### Added
+- **Analisi Profilo AI** — Aggiunta una funzionalità nel profilo che permette a Gemini di analizzare lo storico delle tue partite (risultati, precisione, blunder, fasi di perdita) per generare un report di coaching personalizzato con punti di forza, debolezze e un piano di allenamento specifico.
+- **Premove (Mossa Anticipata)** — Implementato il sistema di premove in stile chess.com: ora puoi prenotare la tua mossa mentre il motore sta pensando. La mossa viene evidenziata in blu e贼eseguita istantaneamente dopo la risposta dell'avversario se ancora legale.
+- **Selezione Difficoltà Pre-Partita** — Aggiunto un selettore di livello direttamente nel dialogo "Nuova Partita". Questo permette di impostare la forza di Stockfish prima di iniziare, risolvendo il problema del livello predefinito (1200) quando si gioca con il Nero.
+
+### Changed
+- **Overhaul Sistema Audio** — Riscritto l'intero `AudioService` migrando dalle API HTML5 Audio alle **Web Audio API** (`AudioContext`). Questo risolve i problemi di audio intermittente, i ritardi di caricamento e garantisce una riproduzione affidabile su tutti i browser e dispositivi mobili.
+- **Raffinamento Coaching AI** — Ottimizzato il prompt di Gemini per l'analisi del profilo: rimosse le allucinazioni sulle unità di misura (es. "metri" invece di punti rating) e vietato il suggerimento di piattaforme esterne (Chess.com/Lichess), favorendo invece l'uso delle funzionalità integrate nell'app.
+
+### Fixed
+- **Audio su Mobile** — Implementato un sistema di sblocco dell'AudioContext al primo tocco dell'utente, garantendo che i suoni funzionino correttamente anche su sistemi con politiche restrittive sull'auto-play.
+- **Markdown nel Riepilogo** — Corretto il rendering Markdown nelle spiegazioni AI del riepilogo partita; ora grassetti, elenchi e intestazioni vengono visualizzati correttamente invece del testo grezzo.
+- **Consistenza Dimensioni Testo** — Uniformate le dimensioni dei caratteri nei report AI (Profilo e Riepilogo) per evitare che elenchi e paragrafi abbiano dimensioni differenti.
 
 ## [0.0.12] - 2026-04-03
 

@@ -33,6 +33,7 @@ function App() {
   const [annotationMode, setAnnotationMode] = useState<'all' | 'standard' | 'serious'>('all');
   const [showHelp, setShowHelp] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
+  const [newGameDifficulty, setNewGameDifficulty] = useState(5);
   const { recordGameResult, stats, isLoaded: isStatsLoaded } = usePlayerStats();
   const { currentSessionId, createSession, updateSession, setCurrentSession, getSession, isLoaded: isSessionsLoaded } = useGameSessions();
 
@@ -232,8 +233,7 @@ function App() {
   };
 
   const handleColorSelect = (color: 'w' | 'b') => {
-    const defaultDifficulty = 5;
-    createSession(defaultDifficulty, color);
+    createSession(newGameDifficulty, color);
     setShowColorPicker(false);
     setView('chess');
   };
@@ -543,7 +543,7 @@ function App() {
                 
                 const accuracy = playerMovesCount > 0 ? Math.round(totalAccuracy / playerMovesCount) : 0;
                 
-                recordGameResult(result, difficulty, { accuracy, blunders, lossPhase });
+                recordGameResult(result, difficulty, { accuracy, blunders, lossPhase, totalMoves: gameReport?.length || 0, playerColor: playerCol, reason });
                 
                 const winner = result === 'draw' ? null
                   : result === 'win' ? (playerCol === 'w' ? 'white' : 'black')
@@ -676,27 +676,51 @@ function App() {
         </Button>
       </div>
 
-      {/* Color Picker Dialog */}
+      {/* Color & Difficulty Picker Dialog */}
       {showColorPicker && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
           <div className="bg-card border rounded-lg p-8 shadow-xl text-center max-w-sm mx-4">
             <h3 className="text-xl font-bold mb-2">{t('chooseColor')}</h3>
             <p className="text-muted-foreground text-sm mb-6">{t('chooseColorDesc')}</p>
-            <div className="flex gap-4 justify-center">
+
+            {/* Difficulty Selector */}
+            <div className="mb-6">
+              <label className="text-sm font-semibold text-muted-foreground block mb-2">
+                {t('skillLevel')}
+              </label>
+              <select
+                className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 transition-colors"
+                value={newGameDifficulty}
+                onChange={(e) => setNewGameDifficulty(Number(e.target.value))}
+              >
+                <option value={0}>Level 1 — ELO 800</option>
+                <option value={5}>Level 5 — ELO 1200</option>
+                <option value={10}>Level 10 — ELO 1600</option>
+                <option value={15}>Level 15 — ELO 2000</option>
+                <option value={20}>Level 20 — ELO 2500</option>
+                <option value={24}>MAX Strength</option>
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
               <button
                 onClick={() => handleColorSelect('w')}
-                className="flex flex-col items-center gap-3 p-5 rounded-xl border-2 border-transparent hover:border-primary bg-muted hover:bg-primary/10 transition-all"
+                className="flex flex-col items-center justify-center p-5 rounded-xl border-2 border-transparent hover:border-primary bg-muted hover:bg-primary/10 transition-all h-full"
               >
-                <span className="text-5xl">♔</span>
+                <span className="text-5xl mb-3">♔</span>
                 <span className="font-semibold">{t('white') || 'Bianco'}</span>
+                {/* Invisible text to ensure identical vertical alignment with Black button */}
+                <span className="text-xs opacity-0 mt-2 pointer-events-none select-none" aria-hidden="true">
+                  {t('movesSecond')}
+                </span>
               </button>
               <button
                 onClick={() => handleColorSelect('b')}
-                className="flex flex-col items-center gap-3 p-5 rounded-xl border-2 border-transparent hover:border-primary bg-muted hover:bg-primary/10 transition-all"
+                className="flex flex-col items-center justify-center p-5 rounded-xl border-2 border-transparent hover:border-primary bg-muted hover:bg-primary/10 transition-all h-full"
               >
-                <span className="text-5xl">♚</span>
+                <span className="text-5xl mb-3">♚</span>
                 <span className="font-semibold">{t('black')}</span>
-                <span className="text-xs text-muted-foreground">{t('movesSecond')}</span>
+                <span className="text-xs text-muted-foreground mt-2">{t('movesSecond')}</span>
               </button>
             </div>
             <button
