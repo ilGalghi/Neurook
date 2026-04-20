@@ -1,7 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X, Sparkles, ChevronUp } from 'lucide-react';
+import { X, Sparkles, ChevronUp, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { usePlayerStats } from '@/hooks/usePlayerStats';
+import { buildPgn, sharePgn } from '@/lib/exportPgn';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
     ResponsiveContainer, ReferenceLine
@@ -128,10 +130,13 @@ interface GameReportProps {
     result: 'win' | 'loss' | 'draw';
     playerColor: 'w' | 'b';
     accuracy?: number | null;
+    difficulty?: number;
 }
 
-export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, result, playerColor, accuracy }) => {
+export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, result, playerColor, accuracy, difficulty }) => {
     const { t, i18n } = useTranslation();
+    const { stats } = usePlayerStats();
+    const [exportToast, setExportToast] = useState<string | null>(null);
     const [explanations, setExplanations] = useState<Record<number, string>>({});
     const [loadingSet, setLoadingSet] = useState<Set<number>>(new Set());
     const [shownSet, setShownSet] = useState<Set<number>>(new Set());
@@ -176,6 +181,25 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
     }, [selectedMove]);
 
     if (!isOpen || moves.length === 0) return null;
+
+    const handleExportPgn = async () => {
+        const movesStr = moves.map((m, i) => {
+            if (m.color === 'w') return `${Math.floor(i / 2) + 1}. ${m.san}`;
+            return m.san;
+        }).join(' ');
+        const pgn = buildPgn(movesStr, {
+            playerName: stats.playerName,
+            playerColor,
+            difficulty,
+            result,
+        });
+        try {
+            const outcome = await sharePgn(pgn, `caissa-${Date.now()}.pgn`);
+            const msg = outcome === 'shared' ? t('pgnShared', 'Condiviso!') : outcome === 'copied' ? t('pgnCopied', 'Copiato!') : t('pgnDownloaded', 'Scaricato!');
+            setExportToast(msg);
+            setTimeout(() => setExportToast(null), 2500);
+        } catch {}
+    };
 
     const count = (ann: string) => moves.filter(m => m.annotation === ann).length;
     const blunders = count('??');
@@ -261,9 +285,25 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
                 {/* Header */}
                 <div className="flex items-center justify-between p-4 border-b shrink-0">
                     <h2 className="text-lg font-bold">{t('gameReport')}</h2>
-                    <Button variant="ghost" size="icon" onClick={onClose}>
-                        <X className="h-4 w-4" />
-                    </Button>
+                    <div className="flex items-center gap-1">
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={handleExportPgn}
+                            title={t('exportPgn', 'Esporta PGN')}
+                            className="relative"
+                        >
+                            <Download className="h-4 w-4" />
+                            {exportToast && (
+                                <span className="absolute -bottom-7 left-1/2 -translate-x-1/2 text-[10px] bg-popover border rounded px-2 py-0.5 whitespace-nowrap shadow-md z-10">
+                                    {exportToast}
+                                </span>
+                            )}
+                        </Button>
+                        <Button variant="ghost" size="icon" onClick={onClose}>
+                            <X className="h-4 w-4" />
+                        </Button>
+                    </div>
                 </div>
 
                 <div className="p-4 flex flex-col gap-5">

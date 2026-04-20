@@ -16,7 +16,7 @@ import { useState, useEffect } from 'react';
 import { HINT_STRENGTH_LEVELS, getHintStrengthLevel } from '@/lib/chess/hintStrength';
 
 // Versione dell'app - presa direttamente per semplicità
-const APP_VERSION = "0.0.14";
+const APP_VERSION = "0.0.15";
 const APP_NAME = "Caissa-Node";
 
 interface SettingsPageProps {
@@ -143,10 +143,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, setTheme, sho
                         <div className="flex flex-col gap-0.5">
                             <Label className="text-base font-medium">{t('language')}</Label>
                         </div>
-                        <Select value={i18n.language} onValueChange={changeLanguage}>
+                        <Select value={i18n.language.startsWith('it') ? 'it' : 'en'} onValueChange={changeLanguage}>
                             <SelectTrigger className="w-[160px] sm:w-[180px]">
                                 <SelectValue placeholder={t('language')}>
-                                    {i18n.language === 'it' ? '🇮🇹 Italiano' : '🇬🇧 English'}
+                                    {i18n.language.startsWith('it') ? '🇮🇹 Italiano' : '🇬🇧 English'}
                                 </SelectValue>
                             </SelectTrigger>
                             <SelectContent>

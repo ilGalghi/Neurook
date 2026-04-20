@@ -1,6 +1,7 @@
 {
   "name": "caissa-node",
   "private": true,
+  "license": "GPL-3.0-only",
   "version": "0.0.5",
   "main": "dist-electron/main.js",
   "type": "module",

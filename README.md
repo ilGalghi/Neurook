@@ -107,7 +107,11 @@ Caissa-Node/
 
 ## 📝 License
 
-MIT
+This project is licensed under the **GNU General Public License v3.0**.
+
+It includes Stockfish components distributed under GPLv3. When redistributing binaries, make sure the corresponding complete source code is also made available under GPLv3 terms.
+
+See `COPYING.txt` for the full license text.
 
 ## 🙏 Acknowledgments
 

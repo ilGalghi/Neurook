@@ -21,6 +21,8 @@ import type { ToastVariant } from '@/components/ui/Toast'
 import type { ChatMessage } from '@/components/AI/ChatInterface'
 import { geminiService } from '@/lib/ai/gemini'
 import { hapticsService } from '@/lib/haptics'
+import { buildPgn, sharePgn } from '@/lib/exportPgn'
+import { Download } from 'lucide-react'
 
 function App() {
   const { t, i18n } = useTranslation();
@@ -35,6 +37,14 @@ function App() {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [newGameDifficulty, setNewGameDifficulty] = useState(5);
   const { recordGameResult, stats, isLoaded: isStatsLoaded } = usePlayerStats();
+
+  // Apply default difficulty from onboarding once stats are loaded
+  useEffect(() => {
+    if (isStatsLoaded && stats.defaultDifficulty !== undefined) {
+      setNewGameDifficulty(stats.defaultDifficulty);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isStatsLoaded]);
   const { currentSessionId, createSession, updateSession, setCurrentSession, getSession, isLoaded: isSessionsLoaded } = useGameSessions();
 
   // Global Haptic Feedback for Clicks (not scrolls/touches)
@@ -543,7 +553,7 @@ function App() {
                 
                 const accuracy = playerMovesCount > 0 ? Math.round(totalAccuracy / playerMovesCount) : 0;
                 
-                recordGameResult(result, difficulty, { accuracy, blunders, lossPhase, totalMoves: gameReport?.length || 0, playerColor: playerCol, reason });
+                recordGameResult(result, difficulty, { accuracy, blunders, lossPhase, totalMoves: gameReport?.length || 0, playerColor: playerCol, reason, sessionId: currentSessionId ?? undefined });
                 
                 const winner = result === 'draw' ? null
                   : result === 'win' ? (playerCol === 'w' ? 'white' : 'black')
@@ -567,15 +577,37 @@ function App() {
               }}
               playerColor={currentSession?.playerColor ?? 'w'}
               onAnalyzeGame={handleAnalyzeGame}
-              onGameReport={(moves) => setGameReportData(moves)}
+              onGameReport={(moves) => {
+                setGameReportData(moves);
+                if (currentSessionId) {
+                  updateSession(currentSessionId, { reportData: moves });
+                }
+              }}
               onShowReport={() => setShowGameReport(true)}
             />
           </div>
 
           <div className="w-full xl:w-96 flex flex-col gap-4 shrink-0">
             <div className="min-h-[120px] max-h-[200px] xl:h-1/3 flex flex-col bg-card border rounded overflow-hidden">
-              <div className="bg-muted p-2 border-b font-bold text-sm">
-                {t('history')}
+              <div className="bg-muted p-2 border-b font-bold text-sm flex items-center justify-between">
+                <span>{t('history')}</span>
+                {moveHistory.length > 0 && (
+                  <button
+                    onClick={async () => {
+                      const pgn = buildPgn(formatPGN(moveHistory), {
+                        playerName: stats.playerName,
+                        playerColor: currentSession?.playerColor,
+                        difficulty: currentSession?.difficulty,
+                        result: gameStatus.isOver ? (gameStatus.winner === null ? 'draw' : gameStatus.winner === (currentSession?.playerColor === 'w' ? 'white' : 'black') ? 'win' : 'loss') : undefined,
+                      });
+                      try { await sharePgn(pgn); } catch {}
+                    }}
+                    className="text-muted-foreground hover:text-foreground transition-colors"
+                    title={t('exportPgn', 'Esporta PGN')}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
               <div className="flex-1 p-2 text-sm font-mono overflow-auto text-muted-foreground whitespace-pre-wrap">
                 {formatPGN(moveHistory)}
@@ -745,6 +777,7 @@ function App() {
               result={gameReportResult}
               accuracy={gameReportAccuracy}
               playerColor={currentSession?.playerColor ?? 'w'}
+              difficulty={currentSession?.difficulty}
           />
       )}
 

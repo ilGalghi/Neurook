@@ -9,9 +9,16 @@ i18n
     .use(initReactI18next)
     .init({
         fallbackLng: 'en',
-        debug: true,
+        supportedLngs: ['en', 'it'],
+        load: 'languageOnly',      // strips region: 'it-IT' → 'it', 'en-US' → 'en'
+        nonExplicitSupportedLngs: true,
+        detection: {
+            order: ['localStorage', 'navigator', 'htmlTag'],
+            caches: ['localStorage'],
+            lookupLocalStorage: 'i18nextLng',
+        },
         interpolation: {
-            escapeValue: false, // not needed for react as it escapes by default
+            escapeValue: false,
         },
         backend: {
             loadPath: '/locales/{{lng}}/{{ns}}.json',

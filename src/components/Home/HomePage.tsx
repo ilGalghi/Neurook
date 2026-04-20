@@ -2,7 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStats } from '@/hooks/usePlayerStats';
 import { useGameSessions } from '@/hooks/useGameSessions';
-import { Gamepad2, User, Settings, ChevronRight, Star, Trophy, Clock, Trash2, Plus } from 'lucide-react';
+import { Gamepad2, User, Settings, ChevronRight, Star, Trophy, Clock, Trash2, Plus, Download } from 'lucide-react';
+import { buildPgn, sharePgn } from '@/lib/exportPgn';
 import { Button } from '@/components/ui/button';
 import { MiniBoard } from './MiniBoard';
 import { AvatarDisplay } from '@/components/Profile/AvatarPicker';
@@ -37,6 +38,17 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
     const { t } = useTranslation();
     const { stats } = usePlayerStats();
     const { sessions, deleteSession } = useGameSessions();
+
+    const handleExportSession = async (e: React.MouseEvent, session: typeof sessions[0]) => {
+        e.stopPropagation();
+        const pgn = buildPgn(session.pgn, {
+            playerName: stats.playerName,
+            playerColor: session.playerColor,
+            difficulty: session.difficulty,
+            result: session.result,
+        });
+        try { await sharePgn(pgn); } catch {}
+    };
     
     const playerName = stats.playerName || t('guest');
     const greeting = t('homeGreeting', { name: playerName });
@@ -140,14 +152,25 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
                                         <p className="font-semibold text-sm truncate">
                                             {t('vsLevel', { level: getLevelDisplay(session.difficulty) })}
                                         </p>
-                                        <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            className="h-6 w-6 text-muted-foreground hover:text-destructive -mr-1"
-                                            onClick={(e) => handleDeleteGame(e, session.id)}
-                                        >
-                                            <Trash2 className="w-3 h-3" />
-                                        </Button>
+                                        <div className="flex items-center -mr-1">
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-6 w-6 text-muted-foreground hover:text-primary"
+                                                onClick={(e) => handleExportSession(e, session)}
+                                                title={t('exportPgn', 'Esporta PGN')}
+                                            >
+                                                <Download className="w-3 h-3" />
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                                                onClick={(e) => handleDeleteGame(e, session.id)}
+                                            >
+                                                <Trash2 className="w-3 h-3" />
+                                            </Button>
+                                        </div>
                                     </div>
                                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                         <Clock className="w-3 h-3" />

@@ -16,14 +16,18 @@ import {
     Calendar,
     BarChart,
     Sparkles,
-    Loader2
+    Loader2,
+    BarChart2,
 } from 'lucide-react';
 import { usePlayerStats, type PlayerStats } from '@/hooks/usePlayerStats';
+import { useGameSessions } from '@/hooks/useGameSessions';
 import { Button } from '@/components/ui/button';
 import { RatingChart } from './RatingChart';
 import { AvatarDisplay, AvatarPicker } from './AvatarPicker';
 import { geminiService } from '@/lib/ai/gemini';
 import ReactMarkdown from 'react-markdown';
+import { GameReport } from '@/components/Chess/GameReport';
+import type { MoveReportData } from '@/components/Chess/Chessboard';
 
 interface Achievement {
     id: string;
@@ -77,9 +81,11 @@ const getAchievements = (stats: PlayerStats): Achievement[] => [
 export const ProfilePage: React.FC = () => {
     const { t, i18n } = useTranslation();
     const { stats, isLoaded, setPlayerName, setAvatar, resetStats } = usePlayerStats();
+    const { sessions } = useGameSessions();
     const [isEditingName, setIsEditingName] = useState(false);
     const [editedName, setEditedName] = useState('');
     const [showResetConfirm, setShowResetConfirm] = useState(false);
+    const [reportModal, setReportModal] = useState<{ moves: MoveReportData[]; result: 'win' | 'loss' | 'draw'; playerColor: 'w' | 'b'; difficulty?: number; accuracy?: number } | null>(null);
     const [showAvatarPicker, setShowAvatarPicker] = useState(false);
     const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -455,6 +461,9 @@ export const ProfilePage: React.FC = () => {
                                     ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                                     : date.toLocaleDateString();
 
+                                const linkedSession = game.sessionId ? sessions.find(s => s.id === game.sessionId) : undefined;
+                                const hasReport = !!linkedSession?.reportData?.length;
+
                                 return (
                                     <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
                                         <div className="flex items-center gap-3">
@@ -466,20 +475,38 @@ export const ProfilePage: React.FC = () => {
                                                     {isWin ? (t('victory') || 'Victory') : isLoss ? (t('defeat') || 'Defeat') : (t('draw') || 'Draw')}
                                                 </p>
                                                 <p className="text-xs text-muted-foreground">
-                                                    vs Stockfish {game.opponentDifficulty !== undefined 
-                                                        ? `(Lvl ${game.opponentDifficulty === 24 ? 'MAX' : game.opponentDifficulty})` 
+                                                    vs Stockfish {game.opponentDifficulty !== undefined
+                                                        ? `(Lvl ${game.opponentDifficulty === 24 ? 'MAX' : game.opponentDifficulty})`
                                                         : ''}
                                                 </p>
                                             </div>
                                         </div>
-                                        
-                                        <div className="text-right">
-                                            <div className="font-mono font-bold text-sm">
-                                                {game.rating}
-                                            </div>
-                                            <div className="text-xs text-muted-foreground flex items-center justify-end gap-1">
-                                                <Calendar className="w-3 h-3" />
-                                                {dateStr}
+
+                                        <div className="flex items-center gap-2">
+                                            {hasReport && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-7 px-2 text-xs text-muted-foreground hover:text-primary gap-1"
+                                                    onClick={() => setReportModal({
+                                                        moves: linkedSession!.reportData as MoveReportData[],
+                                                        result: game.result,
+                                                        playerColor: linkedSession!.playerColor,
+                                                        difficulty: linkedSession!.difficulty,
+                                                    })}
+                                                >
+                                                    <BarChart2 className="w-3 h-3" />
+                                                    {t('viewReport', 'Riepilogo')}
+                                                </Button>
+                                            )}
+                                            <div className="text-right">
+                                                <div className="font-mono font-bold text-sm">
+                                                    {game.rating}
+                                                </div>
+                                                <div className="text-xs text-muted-foreground flex items-center justify-end gap-1">
+                                                    <Calendar className="w-3 h-3" />
+                                                    {dateStr}
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -584,6 +611,19 @@ export const ProfilePage: React.FC = () => {
                     selectedColorId={stats.avatarColor || 'blue'}
                     onSelect={(avatarId, colorId) => setAvatar(avatarId, colorId)}
                     onClose={() => setShowAvatarPicker(false)}
+                />
+            )}
+
+            {/* Game Report Modal from history */}
+            {reportModal && (
+                <GameReport
+                    isOpen={true}
+                    onClose={() => setReportModal(null)}
+                    moves={reportModal.moves}
+                    result={reportModal.result}
+                    playerColor={reportModal.playerColor}
+                    difficulty={reportModal.difficulty}
+                    accuracy={reportModal.accuracy}
                 />
             )}
         </>

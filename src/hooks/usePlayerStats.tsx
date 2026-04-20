@@ -7,7 +7,8 @@ export interface RatingHistoryEntry {
     rating: number;
     timestamp: number;
     result: 'win' | 'loss' | 'draw';
-    opponentDifficulty?: number; // Level 0-24
+    opponentDifficulty?: number;
+    sessionId?: string;
 }
 
 export interface GamePhaseLosses {
@@ -49,6 +50,7 @@ export interface PlayerStats {
     maxBlunderlessStreak?: number;
     phaseLosses?: GamePhaseLosses;
     gameHistory?: GameHistoryEntry[];
+    defaultDifficulty?: number;
 }
 
 const DEFAULT_STATS: PlayerStats = {
@@ -70,7 +72,8 @@ const DEFAULT_STATS: PlayerStats = {
     blunderlessStreak: 0,
     maxBlunderlessStreak: 0,
     phaseLosses: { opening: 0, middlegame: 0, endgame: 0, tactical: 0 },
-    gameHistory: []
+    gameHistory: [],
+    defaultDifficulty: 5,
 };
 
 // ELO rating calculation
@@ -111,9 +114,11 @@ interface PlayerStatsContextType {
     isLoaded: boolean;
     setPlayerName: (name: string) => void;
     setAvatar: (avatarId: string, colorId: string) => void;
-    recordGameResult: (result: 'win' | 'loss' | 'draw', difficulty: number, gameStats?: { accuracy: number; blunders: number; lossPhase?: keyof GamePhaseLosses; totalMoves?: number; playerColor?: 'w' | 'b'; reason?: string }) => void;
+    recordGameResult: (result: 'win' | 'loss' | 'draw', difficulty: number, gameStats?: { accuracy: number; blunders: number; lossPhase?: keyof GamePhaseLosses; totalMoves?: number; playerColor?: 'w' | 'b'; reason?: string; sessionId?: string }) => void;
     resetStats: () => void;
     setOnboardingComplete: () => void;
+    setDefaultDifficulty: (difficulty: number) => void;
+    setInitialRating: (rating: number) => void;
 }
 
 const PlayerStatsContext = createContext<PlayerStatsContextType | null>(null);
@@ -164,7 +169,7 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
     const recordGameResult = useCallback((
         result: 'win' | 'loss' | 'draw',
         difficulty: number,
-        gameStats?: { accuracy: number; blunders: number; lossPhase?: keyof GamePhaseLosses; totalMoves?: number; playerColor?: 'w' | 'b'; reason?: string }
+        gameStats?: { accuracy: number; blunders: number; lossPhase?: keyof GamePhaseLosses; totalMoves?: number; playerColor?: 'w' | 'b'; reason?: string; sessionId?: string }
     ) => {
         console.log('Recording game result:', result, 'difficulty:', difficulty, 'gameStats:', gameStats);
         setStats(prev => {
@@ -211,7 +216,8 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
                 rating: newRating,
                 timestamp: Date.now(),
                 result,
-                opponentDifficulty: difficulty
+                opponentDifficulty: difficulty,
+                sessionId: gameStats?.sessionId,
             };
             const newHistory = [...prev.ratingHistory, newHistoryEntry].slice(-50);
             
@@ -265,8 +271,21 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
         setStats(prev => ({ ...prev, hasCompletedOnboarding: true }));
     }, []);
 
+    const setDefaultDifficulty = useCallback((difficulty: number) => {
+        setStats(prev => ({ ...prev, defaultDifficulty: difficulty }));
+    }, []);
+
+    const setInitialRating = useCallback((rating: number) => {
+        setStats(prev => ({
+            ...prev,
+            currentRating: rating,
+            bestRating: rating,
+            ratingHistory: [{ rating, timestamp: Date.now(), result: 'draw' as const }],
+        }));
+    }, []);
+
     return (
-        <PlayerStatsContext.Provider value={{ stats, isLoaded, setPlayerName, setAvatar, recordGameResult, resetStats, setOnboardingComplete }}>
+        <PlayerStatsContext.Provider value={{ stats, isLoaded, setPlayerName, setAvatar, recordGameResult, resetStats, setOnboardingComplete, setDefaultDifficulty, setInitialRating }}>
             {children}
         </PlayerStatsContext.Provider>
     );

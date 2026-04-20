@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [0.0.15] - 2026-04-20
+
+### Added
+- **Lingua automatica dal dispositivo** — i18n rileva ora automaticamente la lingua del browser/OS al primo avvio (`load: 'languageOnly'` + `supportedLngs`). Rimosso `debug: true` dalla config i18n.
+- **Onboarding livello esperienza** — il setup iniziale ora include un secondo step con 4 card selezionabili (Principiante/Casual/Intermedio/Avanzato). La scelta imposta ELO iniziale del profilo (800/1200/1600/2000) e difficoltà di default di Stockfish. Aggiunto "Sii onesto" per incoraggiare una selezione accurata.
+- **Export PGN** — pulsante `⬇` in tre posti: nel Riepilogo partita, nella sidebar cronologia in-game, e sulle card partite in corso in Home. Usa Web Share API su mobile (share sheet nativo), download file su desktop, clipboard come fallback. PGN generato con headers completi (`[Event]`, `[White]`, `[Black]`, `[Result]`).
+- **Riepilogo dalla cronologia profilo** — `MoveReportData[]` viene ora salvato nella sessione al termine di ogni partita. Ogni riga della cronologia nel Profilo mostra il pulsante "Riepilogo" che riapre il report completo (grafico eval, mosse annotate, mini board, AI).
+
+### Fixed
+- **ELO profilo non corrispondeva al livello scelto in onboarding** — selezionando "Principiante" il profilo partiva comunque da 1200. Ora `setInitialRating` sovrascrive `currentRating`, `bestRating` e `ratingHistory` con il valore corretto al completamento dell'onboarding.
+- **Select lingua nelle impostazioni** — il selettore mostrava "English" anche con browser in italiano perché confrontava `i18n.language === 'it'` invece di `startsWith('it')`. Corretto per gestire codici come `it-IT`.
+
 ## [0.0.14] - 2026-04-20
 
 ### Added

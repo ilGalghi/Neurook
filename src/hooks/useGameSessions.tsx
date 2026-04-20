@@ -13,6 +13,7 @@ export interface GameSession {
     result?: 'win' | 'loss' | 'draw';
     createdAt: number;
     updatedAt: number;
+    reportData?: any[]; // MoveReportData[] — stored after game ends
 }
 
 interface GameSessionsContextType {
