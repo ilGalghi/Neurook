@@ -1,8 +1,145 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { Chess } from 'chess.js';
+
+/**
+ * Convert a FEN string into a human-readable board description.
+ * This helps the LLM reason about the position without having to parse raw FEN.
+ * @param moveTargetSquare Optional square (e.g. 'h5') — if provided, the description
+ *   will include which enemy pieces can attack that square. This prevents the model
+ *   from confusing which piece delivers the threat.
+ */
+function describeFen(fen: string, moveTargetSquare?: string): string {
+    try {
+        const chess = new Chess(fen);
+        const board = chess.board();
+
+        // Material inventory
+        const pieces: Record<string, string[]> = { w: [], b: [] };
+        const pieceNames: Record<string, string> = { k: 'King', q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: 'Pawn' };
+        const kingSquares: Record<string, string> = {};
+
+        for (let rank = 0; rank < 8; rank++) {
+            for (let file = 0; file < 8; file++) {
+                const sq = board[rank][file];
+                if (sq) {
+                    const squareName = String.fromCharCode(97 + file) + (8 - rank);
+                    pieces[sq.color].push(`${pieceNames[sq.type]} on ${squareName}`);
+                    if (sq.type === 'k') kingSquares[sq.color] = squareName;
+                }
+            }
+        }
+
+        const lines: string[] = [];
+        lines.push(`Turn: ${chess.turn() === 'w' ? 'White' : 'Black'} to move`);
+        lines.push(`White pieces: ${pieces.w.join(', ')}`);
+        lines.push(`Black pieces: ${pieces.b.join(', ')}`);
+
+        if (chess.isCheck()) {
+            lines.push(`CHECK: ${chess.turn() === 'w' ? 'White' : 'Black'} king is in check!`);
+        }
+        if (chess.isCheckmate()) {
+            lines.push(`CHECKMATE: ${chess.turn() === 'w' ? 'White' : 'Black'} is checkmated!`);
+        }
+
+        // Count material values
+        const values: Record<string, number> = { q: 9, r: 5, b: 3, n: 3, p: 1 };
+        let wMat = 0, bMat = 0;
+        for (let rank = 0; rank < 8; rank++) {
+            for (let file = 0; file < 8; file++) {
+                const sq = board[rank][file];
+                if (sq && sq.type !== 'k') {
+                    if (sq.color === 'w') wMat += values[sq.type] || 0;
+                    else bMat += values[sq.type] || 0;
+                }
+            }
+        }
+        const diff = wMat - bMat;
+        if (diff > 0) lines.push(`Material: White is ahead by ${diff} point${diff > 1 ? 's' : ''}`);
+        else if (diff < 0) lines.push(`Material: Black is ahead by ${-diff} point${-diff > 1 ? 's' : ''}`);
+        else lines.push(`Material: Equal`);
+
+        // Show which pieces can reach the target square (attackers analysis)
+        if (moveTargetSquare) {
+            try {
+                const attackers: string[] = [];
+                // Check every piece on the board to see if it can move to the target
+                for (let rank = 0; rank < 8; rank++) {
+                    for (let file = 0; file < 8; file++) {
+                        const sq = board[rank][file];
+                        if (!sq) continue;
+                        const fromSquare = String.fromCharCode(97 + file) + (8 - rank);
+                        if (fromSquare === moveTargetSquare) continue;
+                        // Use chess.js to check if this piece can legally move/capture there
+                        const testChess = new Chess(fen);
+                        // We need to check if this piece attacks the square, regardless of whose turn it is.
+                        // chess.js isAttacked can do this.
+                        if (testChess.isAttacked(moveTargetSquare as any, sq.color)) {
+                            // Find which specific pieces of this color attack the square
+                            // by trying moves to that square
+                            const movesToTarget = testChess.moves({ verbose: true, square: fromSquare as any })
+                                .filter((m: any) => m.to === moveTargetSquare);
+                            if (movesToTarget.length > 0) {
+                                attackers.push(`${sq.color === 'w' ? 'White' : 'Black'} ${pieceNames[sq.type]} on ${fromSquare}`);
+                            }
+                        }
+                    }
+                }
+                if (attackers.length > 0) {
+                    lines.push(`Pieces that can reach ${moveTargetSquare}: ${attackers.join(', ')}`);
+                }
+            } catch { /* ignore attack analysis errors */ }
+        }
+
+        return lines.join('\n');
+    } catch {
+        return `FEN: ${fen}`;
+    }
+}
+
+/**
+ * Explains a SAN move in plain English to prevent the LLM from hallucinating board geometry.
+ * E.g., "Nxd4+" -> "Black Knight moved from c6 to d4, capturing White Queen"
+ */
+function describeMove(fen: string, san: string): string {
+    try {
+        const chess = new Chess(fen);
+        const move = chess.move(san);
+        if (!move) return san;
+
+        const pieceNames: Record<string, string> = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
+        const color = move.color === 'w' ? 'White' : 'Black';
+        const piece = pieceNames[move.piece];
+        
+        let desc = `${color} ${piece} moved from ${move.from} to ${move.to}`;
+        
+        if (move.captured) {
+            const capturedColor = move.color === 'w' ? 'Black' : 'White';
+            const capturedPiece = pieceNames[move.captured];
+            desc += `, capturing ${capturedColor} ${capturedPiece}`;
+        }
+        
+        if (move.flags.includes('k') || move.flags.includes('q')) {
+            desc = `${color} castled ${move.flags.includes('k') ? 'kingside' : 'queenside'}`;
+        }
+        
+        if (move.promotion) {
+            desc += `, promoting to a ${pieceNames[move.promotion]}`;
+        }
+
+        if (san.includes('+')) desc += ` and delivering check`;
+        if (san.includes('#')) desc += ` and delivering CHECKMATE`;
+
+        return desc;
+    } catch {
+        return san; // fallback
+    }
+}
 
 export class GeminiService {
     private genAI: GoogleGenerativeAI | null = null;
     private model: any = null;
+    /** Stronger model used for analysis tasks (explainBlunder, analyzeMove) where accuracy is critical */
+    private analysisModel: any = null;
 
     constructor(apiKey?: string) {
         if (apiKey) {
@@ -18,6 +155,34 @@ export class GeminiService {
         console.log("GeminiService: Initializing with key", apiKey.substring(0, 4) + '...');
         this.genAI = new GoogleGenerativeAI(apiKey);
         this.model = this.genAI.getGenerativeModel({ model: "gemini-2.5-flash-lite" });
+        this.analysisModel = this.genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+    }
+
+    /**
+     * Try generating content with the analysis model first.
+     * If it fails (e.g. 503 overload), fall back to the lite model.
+     */
+    private async generateWithFallback(prompt: string): Promise<string> {
+        const primary = this.analysisModel || this.model;
+        if (!primary) throw new Error("API Key not set");
+
+        try {
+            const result = await primary.generateContent(prompt);
+            return result.response.text();
+        } catch (e: any) {
+            // If analysis model failed and we have a fallback, try lite model
+            if (this.analysisModel && this.model) {
+                console.warn('Gemini analysis model failed, falling back to lite model:', e.message);
+                try {
+                    const fallbackResult = await this.model.generateContent(prompt);
+                    return fallbackResult.response.text();
+                } catch (fallbackError: any) {
+                    console.error('Gemini fallback model also failed:', fallbackError.message);
+                    throw fallbackError;
+                }
+            }
+            throw e;
+        }
     }
 
     private getSystemPrompt(isItalian: boolean, playerColor: 'w' | 'b' = 'w'): string {
@@ -132,56 +297,152 @@ export class GeminiService {
         }
     }
 
-    async analyzeMove(fenBefore: string, movePlayed: string, annotation: string | undefined, bestMoveSan: string | undefined, language: string = 'en'): Promise<string> {
-        if (!this.model) throw new Error("API Key not set");
+    async analyzeMove(opts: {
+        fenBefore: string;
+        fenAfter: string;
+        movePlayed: string;
+        annotation?: string;
+        bestMoveSan?: string;
+        pgn: string;
+        playerColor: 'w' | 'b';
+        opponentResponse?: string;
+    }, language: string = 'en'): Promise<string> {
+        if (!this.analysisModel && !this.model) throw new Error("API Key not set");
         const isItalian = language.startsWith('it');
-        const annDescription = annotation === '!!' ? 'brilliant'
-            : annotation === '!' ? 'a good'
-            : annotation === '!?' ? 'an interesting'
-            : annotation === '?!' ? 'a slightly dubious'
+        const annDescription = opts.annotation === '!!' ? 'brilliant'
+            : opts.annotation === '!' ? 'a good'
+            : opts.annotation === '!?' ? 'an interesting'
+            : opts.annotation === '?!' ? 'a slightly dubious'
             : 'the played';
+
+        // Extract the target square from the move for attacker analysis
+        const moveTarget = this.extractMoveTarget(opts.fenBefore, opts.movePlayed);
+        const boardBefore = describeFen(opts.fenBefore, moveTarget);
+        const boardAfter = describeFen(opts.fenAfter);
+
+        const moveDesc = describeMove(opts.fenBefore, opts.movePlayed);
+        let opponentResponseDesc = '';
+        if (opts.opponentResponse) {
+            opponentResponseDesc = describeMove(opts.fenAfter, opts.opponentResponse);
+        }
+        let bestMoveDesc = '';
+        if (opts.bestMoveSan) {
+            bestMoveDesc = describeMove(opts.fenBefore, opts.bestMoveSan);
+        }
+
         const prompt = `
-${this.getSystemPrompt(isItalian)}
+${this.getSystemPrompt(isItalian, opts.playerColor)}
 
 Task: Analyze a chess move.
 
-Context:
-- Position (FEN): ${fenBefore}
-- Move played: ${movePlayed}${annotation ? ` (annotation: ${annotation})` : ''}
-${bestMoveSan ? `- Engine's best move: ${bestMoveSan}` : ''}
+Game PGN so far:
+${opts.pgn}
+
+Position BEFORE the move:
+${boardBefore}
+FEN: ${opts.fenBefore}
+
+Move played: **${opts.movePlayed}** (${moveDesc})${opts.annotation ? ` (annotation: ${opts.annotation})` : ''}
+
+Position AFTER the move:
+${boardAfter}
+FEN: ${opts.fenAfter}
+${opts.opponentResponse ? `
+Opponent responded with: **${opts.opponentResponse}** (${opponentResponseDesc})` : ''}
+${opts.bestMoveSan ? `Engine's best move instead: **${opts.bestMoveSan}** (${bestMoveDesc})` : ''}
+
+CRITICAL RULES:
+- Base your analysis ONLY on the board descriptions and explicit move descriptions provided above. Do NOT guess or invent piece positions or what the moves do.
+- Identify the correct pieces on the relevant squares from the board description.
+- When explaining threats, use the "Pieces that can reach" info to identify the EXACT attacker — do not assume.
+- If the position after the move shows checkmate, explicitly say so.
 
 Instructions:
-1. Explain what **${movePlayed}** does in this position — strategically and/or tactically.
+1. Explain what **${opts.movePlayed}** does in this position — strategically and/or tactically.
 2. Why is this considered ${annDescription} move?
-${bestMoveSan && bestMoveSan !== movePlayed ? `3. Compare briefly with the engine's best: **${bestMoveSan}**.` : ''}
+${opts.bestMoveSan && opts.bestMoveSan !== opts.movePlayed ? `3. Compare briefly with the engine's best: **${opts.bestMoveSan}**.` : ''}
 4. Keep it concise (2-4 sentences).
 `;
-        const result = await this.model.generateContent(prompt);
-        return result.response.text();
+        return this.generateWithFallback(prompt);
     }
 
-    async explainBlunder(fenBefore: string, movePlayed: string, bestMove: string | undefined, lostCp: number, language: string = 'en'): Promise<string> {
-        if (!this.model) throw new Error("API Key not set");
+    async explainBlunder(opts: {
+        fenBefore: string;
+        fenAfter: string;
+        movePlayed: string;
+        bestMoveSan?: string;
+        lostCp: number;
+        pgn: string;
+        playerColor: 'w' | 'b';
+        opponentResponse?: string;
+    }, language: string = 'en'): Promise<string> {
+        if (!this.analysisModel && !this.model) throw new Error("API Key not set");
         const isItalian = language.startsWith('it');
+
+        // Extract the target square from the move for attacker analysis
+        const moveTarget = this.extractMoveTarget(opts.fenBefore, opts.movePlayed);
+        const boardBefore = describeFen(opts.fenBefore, moveTarget);
+        const boardAfter = describeFen(opts.fenAfter);
+
+        const moveDesc = describeMove(opts.fenBefore, opts.movePlayed);
+        let opponentResponseDesc = '';
+        if (opts.opponentResponse) {
+            opponentResponseDesc = describeMove(opts.fenAfter, opts.opponentResponse);
+        }
+        let bestMoveDesc = '';
+        if (opts.bestMoveSan) {
+            bestMoveDesc = describeMove(opts.fenBefore, opts.bestMoveSan);
+        }
+
         const prompt = `
-    ${this.getSystemPrompt(isItalian)}
+    ${this.getSystemPrompt(isItalian, opts.playerColor)}
 
     Task: Explain why a chess move was a BLUNDER or MISTAKE.
 
-    Context:
-    - Position (FEN): ${fenBefore}
-    - Move played: ${movePlayed}
-    - Evaluation loss: ~${(lostCp / 100).toFixed(1)} pawns
-    ${bestMove ? `- Engine's best move instead: ${bestMove}` : ''}
+    Game PGN so far:
+    ${opts.pgn}
+
+    Position BEFORE the move:
+    ${boardBefore}
+    FEN: ${opts.fenBefore}
+
+    Move played: **${opts.movePlayed}** (${moveDesc})
+    Evaluation loss: ~${(opts.lostCp / 100).toFixed(1)} pawns
+
+    Position AFTER the move:
+    ${boardAfter}
+    FEN: ${opts.fenAfter}
+    ${opts.opponentResponse ? `
+    Opponent's punishing response: **${opts.opponentResponse}** (${opponentResponseDesc})` : ''}
+    ${opts.bestMoveSan ? `Engine's best move instead: **${opts.bestMoveSan}** (${bestMoveDesc})` : ''}
+
+    CRITICAL RULES:
+    - Base your analysis ONLY on the board descriptions and explicit move descriptions provided above. Do NOT guess or invent piece positions or what the moves do.
+    - Identify the correct pieces on the relevant squares from the board description.
+    - When explaining threats, use the "Pieces that can reach" info to identify the EXACT attacker — do not assume.
+    - If the opponent's response is checkmate, explicitly state that this move allowed checkmate.
 
     Instructions:
-    1. Explain concisely why "${movePlayed}" was a blunder in this position.
-    2. What tactical or strategic problem does it create? (e.g., loses material, weakens king, allows fork)
-    ${bestMove ? `3. Explain why "${bestMove}" was better.` : ''}
-    4. Keep it brief (3-4 sentences max).
+    1. Explain concisely why **${opts.movePlayed}** was a blunder in this position.
+    2. What tactical or strategic problem does it create? Reference the SPECIFIC pieces and squares involved based on the move descriptions.
+    ${opts.opponentResponse ? `3. Explain how the opponent punishes with **${opts.opponentResponse}**.` : ''}
+    ${opts.bestMoveSan ? `4. Explain why **${opts.bestMoveSan}** was better.` : ''}
+    5. Keep it brief (3-4 sentences max).
     `;
-        const result = await this.model.generateContent(prompt);
-        return result.response.text();
+        return this.generateWithFallback(prompt);
+    }
+
+    /**
+     * Extract the target square from a SAN move (e.g. 'Qh5' -> 'h5', 'Nxh5' -> 'h5', 'O-O' -> null).
+     */
+    private extractMoveTarget(fen: string, san: string): string | undefined {
+        try {
+            const chess = new Chess(fen);
+            const move = chess.move(san);
+            return move?.to;
+        } catch {
+            return undefined;
+        }
     }
 
     async chat(message: string, context: { fen: string, pgn: string, evalData: any, gameStatus?: { isOver: boolean, winner: string | null, reason: string | null } }) {

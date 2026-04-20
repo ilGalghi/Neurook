@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.16] - 2026-04-20
+
+### Changed
+- **Modello AI Analisi** — le funzioni di analisi (`analyzeMove` e `explainBlunder`) nel Riepilogo Partita utilizzano ora il modello superiore `gemini-2.5-flash` per garantire maggiore accuratezza scacchistica, mantenendo `flash-lite` per la chat veloce.
+- **Fallback AI Automatico** — implementato un sistema di fallback automatico a `gemini-2.5-flash-lite` in caso di errore 503 (sovraccarico temporaneo API) del modello principale, prevenendo crash visibili all'utente.
+
+### Fixed
+- **Allucinazioni AI Analisi Mosse** — risolto il problema per cui il tutor AI inventava le spiegazioni delle mosse (confondendo pezzi o non vedendo gli scacchi matti) nel Riepilogo Partita.
+  - Aggiunto un traduttore di mosse interno (`describeMove`) che converte la notazione algebrica (es. `Nxd4+`) in un'azione fisica descrittiva in inglese ("Black Knight moved from c6 to d4..."), eliminando il problema del ragionamento geometrico per il modello.
+  - Il prompt riceve ora il contesto completo: l'intera cronologia PGN, le coordinate dei pezzi "prima" e "dopo" la mossa, e l'effettiva mossa successiva di punizione giocata dall'avversario.
+  - Aggiunto un analizzatore di minacce (`describeFen`) che indica esplicitamente all'AI quali pezzi nemici minacciano la casella target, impedendo scambi di identità tra pezzi dello stesso tipo.
 
 ## [0.0.15] - 2026-04-20
 

@@ -232,23 +232,52 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
         if (explanations[move.moveIndex]) return;
         setLoadingSet(prev => new Set(prev).add(move.moveIndex));
         try {
+            // Compute FEN after the move
+            let fenAfter = move.fenBefore;
+            try {
+                const tempChess = new Chess(move.fenBefore);
+                const uci = move.playedMoveUci;
+                tempChess.move({
+                    from: uci.slice(0, 2) as any,
+                    to: uci.slice(2, 4) as any,
+                    promotion: uci.length > 4 ? uci[4] as any : undefined,
+                });
+                fenAfter = tempChess.fen();
+            } catch { /* fallback to fenBefore */ }
+
+            // Build PGN from moves up to (and including) this move
+            const pgnMoves = moves.slice(0, move.moveIndex + 1).map((m, i) => {
+                if (m.color === 'w') return `${Math.floor(i / 2) + 1}. ${m.san}`;
+                return m.san;
+            }).join(' ');
+
+            // Find opponent's response (the next move in the list, if any)
+            const nextMove = moves[move.moveIndex + 1];
+            const opponentResponse = nextMove?.san;
+
             let text: string;
             if (move.annotation === '??' || move.annotation === '?') {
-                text = await geminiService.explainBlunder(
-                    move.fenBefore,
-                    move.san,
-                    move.bestMoveSan,
-                    Math.abs(move.annotationDelta ?? 0),
-                    i18n.language,
-                );
+                text = await geminiService.explainBlunder({
+                    fenBefore: move.fenBefore,
+                    fenAfter,
+                    movePlayed: move.san,
+                    bestMoveSan: move.bestMoveSan,
+                    lostCp: Math.abs(move.annotationDelta ?? 0),
+                    pgn: pgnMoves,
+                    playerColor,
+                    opponentResponse,
+                }, i18n.language);
             } else {
-                text = await geminiService.analyzeMove(
-                    move.fenBefore,
-                    move.san,
-                    move.annotation,
-                    move.bestMoveSan,
-                    i18n.language,
-                );
+                text = await geminiService.analyzeMove({
+                    fenBefore: move.fenBefore,
+                    fenAfter,
+                    movePlayed: move.san,
+                    annotation: move.annotation,
+                    bestMoveSan: move.bestMoveSan,
+                    pgn: pgnMoves,
+                    playerColor,
+                    opponentResponse,
+                }, i18n.language);
             }
             setExplanations(prev => ({ ...prev, [move.moveIndex]: text }));
         } catch (e: any) {
