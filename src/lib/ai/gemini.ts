@@ -132,6 +132,34 @@ export class GeminiService {
         }
     }
 
+    async analyzeMove(fenBefore: string, movePlayed: string, annotation: string | undefined, bestMoveSan: string | undefined, language: string = 'en'): Promise<string> {
+        if (!this.model) throw new Error("API Key not set");
+        const isItalian = language.startsWith('it');
+        const annDescription = annotation === '!!' ? 'brilliant'
+            : annotation === '!' ? 'a good'
+            : annotation === '!?' ? 'an interesting'
+            : annotation === '?!' ? 'a slightly dubious'
+            : 'the played';
+        const prompt = `
+${this.getSystemPrompt(isItalian)}
+
+Task: Analyze a chess move.
+
+Context:
+- Position (FEN): ${fenBefore}
+- Move played: ${movePlayed}${annotation ? ` (annotation: ${annotation})` : ''}
+${bestMoveSan ? `- Engine's best move: ${bestMoveSan}` : ''}
+
+Instructions:
+1. Explain what **${movePlayed}** does in this position — strategically and/or tactically.
+2. Why is this considered ${annDescription} move?
+${bestMoveSan && bestMoveSan !== movePlayed ? `3. Compare briefly with the engine's best: **${bestMoveSan}**.` : ''}
+4. Keep it concise (2-4 sentences).
+`;
+        const result = await this.model.generateContent(prompt);
+        return result.response.text();
+    }
+
     async explainBlunder(fenBefore: string, movePlayed: string, bestMove: string | undefined, lostCp: number, language: string = 'en'): Promise<string> {
         if (!this.model) throw new Error("API Key not set");
         const isItalian = language.startsWith('it');

@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+
+## [0.0.14] - 2026-04-20
+
+### Added
+- **Ispeziona Mosse nel Riepilogo** — Cliccando su qualsiasi mossa nella lista del riepilogo si apre un mini-pannello con la scacchiera che mostra la posizione dopo quella mossa, con frecce verde (mossa giocata) e arancione (mossa ottimale del motore).
+- **Analisi AI su tutte le mosse** — Il pulsante AI (✦) è ora disponibile su ogni mossa, non solo su errori e blunder. Mosse buone, brillanti o dubbie possono essere spiegate da Gemini con contesto strategico/tattico appropriato.
+
+### Fixed
+- **Schermata nera al click su "Riepilogo"** — Risolto un crash critico causato da una `useMemo` dichiarata dopo un early return nel componente `GameReport`, in violazione delle Hook Rules di React. L'app smontava l'intero albero React rendendo la schermata completamente nera.
+- **Pulsanti fine partita troppo ravvicinati** — I pulsanti "Nuova Partita", "Analizza Partita" e "Riepilogo" ora usano un layout `flex-col` con gap uniforme invece di margin-top individuali, migliorando la leggibilità e la spaziatura.
+
 ## [0.0.13] - 2026-04-03
 
 ### Added

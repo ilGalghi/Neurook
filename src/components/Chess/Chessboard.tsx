@@ -924,22 +924,24 @@ export const Chessboard = ({
                                     {t('gameDrawn') || 'Partita patta'}
                                 </p>
                             )}
-                            <Button onClick={resetGame} size="lg" className="mt-4">
-                                <RefreshCw className="mr-2 h-5 w-5" /> {t('newGame')}
-                            </Button>
-                            {onAnalyzeGame && !hasAnalyzed && (
-                                <Button onClick={() => {
-                                    onAnalyzeGame();
-                                    setHasAnalyzed(true);
-                                }} size="lg" variant="secondary" className="mt-2">
-                                    <Sparkles className="mr-2 h-5 w-5" /> {t('analyzeGameButton')}
+                            <div className="flex flex-col gap-3 mt-6 w-full">
+                                <Button onClick={resetGame} size="lg" className="w-full">
+                                    <RefreshCw className="mr-2 h-5 w-5" /> {t('newGame')}
                                 </Button>
-                            )}
-                            {onShowReport && (
-                                <Button onClick={() => { setShowGameOverDialog(false); onShowReport(); }} size="lg" variant="outline" className="mt-2">
-                                    <BarChart2 className="mr-2 h-5 w-5" /> {t('viewReport') || 'Riepilogo'}
-                                </Button>
-                            )}
+                                {onAnalyzeGame && !hasAnalyzed && (
+                                    <Button onClick={() => {
+                                        onAnalyzeGame();
+                                        setHasAnalyzed(true);
+                                    }} size="lg" variant="secondary" className="w-full">
+                                        <Sparkles className="mr-2 h-5 w-5" /> {t('analyzeGameButton')}
+                                    </Button>
+                                )}
+                                {onShowReport && (
+                                    <Button onClick={() => { setShowGameOverDialog(false); onShowReport(); }} size="lg" variant="outline" className="w-full">
+                                        <BarChart2 className="mr-2 h-5 w-5" /> {t('viewReport') || 'Riepilogo'}
+                                    </Button>
+                                )}
+                            </div>
                         </div>
                     </div>
                 )}

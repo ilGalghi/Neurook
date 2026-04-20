@@ -16,7 +16,7 @@ import { useState, useEffect } from 'react';
 import { HINT_STRENGTH_LEVELS, getHintStrengthLevel } from '@/lib/chess/hintStrength';
 
 // Versione dell'app - presa direttamente per semplicità
-const APP_VERSION = "0.0.13";
+const APP_VERSION = "0.0.14";
 const APP_NAME = "Caissa-Node";
 
 interface SettingsPageProps {
