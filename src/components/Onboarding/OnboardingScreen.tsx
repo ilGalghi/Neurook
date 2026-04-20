@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStats } from '@/hooks/usePlayerStats';
 import { Button } from '@/components/ui/button';
-import { Sparkles, Crown, ChevronRight } from 'lucide-react';
+import { Sparkles, Crown, ChevronRight, ExternalLink, Eye, EyeOff } from 'lucide-react';
+import { geminiService } from '@/lib/ai/gemini';
 
 interface ExperienceLevel {
     difficulty: number;
@@ -19,6 +20,14 @@ const EXPERIENCE_LEVELS: ExperienceLevel[] = [
     { difficulty: 15, rating: 2000, emoji: '🏆', labelKey: 'expAdvanced',     descKey: 'expAdvancedDesc'     },
 ];
 
+const GEMINI_MODELS = [
+    { value: 'gemini-3.1-pro-preview',      label: 'Gemini 3.1 Pro — SOTA reasoning ($2/$12)'         },
+    { value: 'gemini-3-flash-preview',      label: 'Gemini 3 Flash — Intelligent + fast ($0.50/$3)'    },
+    { value: 'gemini-2.5-flash',            label: 'Gemini 2.5 Flash — Balanced ($0.30/$2.50)'         },
+    { value: 'gemini-3.1-flash-lite-preview', label: 'Gemini 3.1 Flash Lite — Cost-efficient ($0.25/$1.50)' },
+    { value: 'gemini-flash-lite-latest',    label: 'Gemini Flash-Lite Latest — Always updated ($0.10/$0.40)' },
+];
+
 interface OnboardingScreenProps {
     onComplete: () => void;
 }
@@ -27,9 +36,13 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
     const { t } = useTranslation();
     const { setPlayerName, setOnboardingComplete, setDefaultDifficulty, setInitialRating } = usePlayerStats();
     const [name, setName] = useState('');
-    const [step, setStep] = useState<1 | 2>(1);
+    const [step, setStep] = useState<1 | 2 | 3>(1);
     const [selectedDifficulty, setSelectedDifficulty] = useState<number | null>(null);
     const [isAnimating, setIsAnimating] = useState(false);
+    const [apiKey, setApiKey] = useState('');
+    const [showKey, setShowKey] = useState(false);
+    const [defaultModel, setDefaultModel] = useState('gemini-2.5-flash');
+    const [analysisModel, setAnalysisModel] = useState('gemini-3-flash-preview');
 
     const handleNameContinue = () => {
         if (name.trim()) setStep(2);
@@ -43,7 +56,11 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
         setSelectedDifficulty(difficulty);
     };
 
-    const handleComplete = () => {
+    const handleLevelContinue = () => {
+        if (selectedDifficulty !== null) setStep(3);
+    };
+
+    const handleComplete = (skipKey = false) => {
         if (selectedDifficulty === null) return;
         const level = EXPERIENCE_LEVELS.find(l => l.difficulty === selectedDifficulty)!;
         setIsAnimating(true);
@@ -51,6 +68,14 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
         setDefaultDifficulty(selectedDifficulty);
         setInitialRating(level.rating);
         setOnboardingComplete();
+
+        if (!skipKey && apiKey.trim()) {
+            localStorage.setItem('GEMINI_API_KEY', apiKey.trim());
+            localStorage.setItem('GEMINI_DEFAULT_MODEL', defaultModel);
+            localStorage.setItem('GEMINI_ANALYSIS_MODEL', analysisModel);
+            geminiService.init(apiKey.trim(), defaultModel, analysisModel);
+        }
+
         setTimeout(() => onComplete(), 300);
     };
 
@@ -96,6 +121,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                 <div className="flex items-center gap-2">
                     <div className={`w-2 h-2 rounded-full transition-colors ${step === 1 ? 'bg-primary' : 'bg-primary/40'}`} />
                     <div className={`w-2 h-2 rounded-full transition-colors ${step === 2 ? 'bg-primary' : 'bg-muted-foreground/30'}`} />
+                    <div className={`w-2 h-2 rounded-full transition-colors ${step === 3 ? 'bg-primary' : 'bg-muted-foreground/30'}`} />
                 </div>
 
                 {/* Step 1 — Name */}
@@ -133,8 +159,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                 {step === 2 && (
                     <div className="w-full space-y-4 animate-in fade-in duration-300">
                         <div className="text-center">
-                            <p className="text-sm font-medium text-muted-foreground">{t('expLevelQuestion', 'Qual è il tuo livello scacchistico?')}</p>
-                            <p className="text-xs text-muted-foreground/60 mt-1">{t('expLevelHonest', 'Sii onesto — ti aiuterà a trovare la difficoltà giusta 🤞')}</p>
+                            <p className="text-sm font-medium text-muted-foreground">{t('expLevelQuestion')}</p>
+                            <p className="text-xs text-muted-foreground/60 mt-1">{t('expLevelHonest')}</p>
                         </div>
 
                         <div className="flex flex-col gap-2">
@@ -164,15 +190,112 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                         </div>
 
                         <Button
-                            onClick={handleComplete}
+                            onClick={handleLevelContinue}
                             disabled={selectedDifficulty === null}
                             size="lg"
                             className="w-full py-6 text-lg font-semibold rounded-xl bg-gradient-to-r from-primary to-primary/80
                                        hover:from-primary/90 hover:to-primary/70 transition-all duration-300
                                        disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-primary/20"
                         >
-                            {t('startPlaying', 'Inizia a giocare')} 🎉
+                            {t('continue')} <ChevronRight className="ml-1 w-5 h-5" />
                         </Button>
+                    </div>
+                )}
+
+                {/* Step 3 — API Key */}
+                {step === 3 && (
+                    <div className="w-full space-y-4 animate-in fade-in duration-300">
+                        <div className="text-center">
+                            <p className="text-sm font-medium text-muted-foreground">{t('aiKeyStep')}</p>
+                            <p className="text-xs text-muted-foreground/60 mt-1">{t('aiKeyOptional')}</p>
+                        </div>
+
+                        {/* API Key input */}
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium text-muted-foreground">{t('apiKeyLabel')}</label>
+                            <div className="relative">
+                                <input
+                                    type={showKey ? 'text' : 'password'}
+                                    value={apiKey}
+                                    onChange={(e) => setApiKey(e.target.value)}
+                                    placeholder={t('apiKeyPlaceholder')}
+                                    className="w-full px-4 py-3 pr-12 bg-muted/50 border border-border rounded-xl
+                                               focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent
+                                               placeholder:text-muted-foreground/50 transition-all duration-200 font-mono text-sm"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setShowKey(v => !v)}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                                >
+                                    {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                </button>
+                            </div>
+                            <p className="text-xs text-muted-foreground">{t('apiKeyDesc')}</p>
+                        </div>
+
+                        {/* How to get API key link */}
+                        <a
+                            href="https://ilgalghi.github.io"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-2 text-sm text-primary hover:underline"
+                        >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            {t('howToGetApiKey')}
+                        </a>
+
+                        {/* Model selection */}
+                        {apiKey.trim() && (
+                            <div className="space-y-3 pt-1 border-t border-border">
+                                <div className="space-y-1">
+                                    <label className="text-sm font-medium text-muted-foreground">{t('defaultModel')}</label>
+                                    <p className="text-xs text-muted-foreground/60">{t('defaultModelDesc')}</p>
+                                    <select
+                                        value={defaultModel}
+                                        onChange={(e) => setDefaultModel(e.target.value)}
+                                        className="w-full px-3 py-2 bg-muted/50 border border-border rounded-lg text-sm
+                                                   focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                                    >
+                                        {GEMINI_MODELS.map(m => (
+                                            <option key={m.value} value={m.value}>{m.label}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="text-sm font-medium text-muted-foreground">{t('analysisModel')}</label>
+                                    <p className="text-xs text-muted-foreground/60">{t('analysisModelDesc')}</p>
+                                    <select
+                                        value={analysisModel}
+                                        onChange={(e) => setAnalysisModel(e.target.value)}
+                                        className="w-full px-3 py-2 bg-muted/50 border border-border rounded-lg text-sm
+                                                   focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                                    >
+                                        {GEMINI_MODELS.map(m => (
+                                            <option key={m.value} value={m.value}>{m.label}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="flex flex-col gap-2">
+                            <Button
+                                onClick={() => handleComplete(false)}
+                                size="lg"
+                                className="w-full py-6 text-lg font-semibold rounded-xl bg-gradient-to-r from-primary to-primary/80
+                                           hover:from-primary/90 hover:to-primary/70 transition-all duration-300
+                                           shadow-lg shadow-primary/20"
+                            >
+                                {t('startPlaying')} 🎉
+                            </Button>
+                            <button
+                                onClick={() => handleComplete(true)}
+                                className="text-sm text-muted-foreground hover:text-foreground transition-colors py-1"
+                            >
+                                {t('aiKeySkip')}
+                            </button>
+                        </div>
                     </div>
                 )}
             </div>

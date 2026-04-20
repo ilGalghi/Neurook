@@ -2,8 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStats } from '@/hooks/usePlayerStats';
 import { useGameSessions } from '@/hooks/useGameSessions';
-import { Gamepad2, User, Settings, ChevronRight, Star, Trophy, Clock, Trash2, Plus, Download } from 'lucide-react';
-import { buildPgn, sharePgn } from '@/lib/exportPgn';
+import { Gamepad2, User, Settings, ChevronRight, Star, Trophy, Clock, Trash2, Plus, Download, Copy } from 'lucide-react';
+import { buildPgn, sharePgn, isAndroid } from '@/lib/exportPgn';
 import { Button } from '@/components/ui/button';
 import { MiniBoard } from './MiniBoard';
 import { AvatarDisplay } from '@/components/Profile/AvatarPicker';
@@ -158,9 +158,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
                                                 size="icon"
                                                 className="h-6 w-6 text-muted-foreground hover:text-primary"
                                                 onClick={(e) => handleExportSession(e, session)}
-                                                title={t('exportPgn', 'Esporta PGN')}
+                                                title={isAndroid() ? t('copyPgn', 'Copia PGN') : t('exportPgn', 'Esporta PGN')}
                                             >
-                                                <Download className="w-3 h-3" />
+                                                {isAndroid() ? <Copy className="w-3 h-3" /> : <Download className="w-3 h-3" />}
                                             </Button>
                                             <Button
                                                 variant="ghost"

@@ -9,14 +9,23 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
-import { Moon, Sun, Palette, Globe, Info, Heart, Github, ChevronRight, Target, HelpCircle, Volume2, Lightbulb } from 'lucide-react';
+import { Moon, Sun, Palette, Globe, Info, Heart, Github, ChevronRight, Target, HelpCircle, Volume2, Lightbulb, Bot, Eye, EyeOff, ExternalLink, Check } from 'lucide-react';
 import { audioService } from '@/lib/audio';
 import { hapticsService } from '@/lib/haptics';
 import { useState, useEffect } from 'react';
 import { HINT_STRENGTH_LEVELS, getHintStrengthLevel } from '@/lib/chess/hintStrength';
+import { geminiService } from '@/lib/ai/gemini';
+
+const GEMINI_MODELS = [
+    { value: 'gemini-3.1-pro-preview',      label: 'Gemini 3.1 Pro — SOTA reasoning ($2/$12)'         },
+    { value: 'gemini-3-flash-preview',      label: 'Gemini 3 Flash — Intelligent + fast ($0.50/$3)'    },
+    { value: 'gemini-2.5-flash',            label: 'Gemini 2.5 Flash — Balanced ($0.30/$2.50)'         },
+    { value: 'gemini-3.1-flash-lite-preview', label: 'Gemini 3.1 Flash Lite — Cost-efficient ($0.25/$1.50)' },
+    { value: 'gemini-flash-lite-latest',    label: 'Gemini Flash-Lite Latest — Always updated ($0.10/$0.40)' },
+];
 
 // Versione dell'app - presa direttamente per semplicità
-const APP_VERSION = "0.0.16";
+const APP_VERSION = "0.0.17";
 const APP_NAME = "Caissa-Node";
 
 interface SettingsPageProps {
@@ -38,6 +47,34 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, setTheme, sho
     const [soundEnabled, setSoundEnabled] = useState(!audioService.isMuted());
     const [hapticsEnabled, setHapticsEnabled] = useState(hapticsService.isEnabled());
     const isHapticsSupported = hapticsService.isSupported();
+
+    const [apiKey, setApiKey] = useState('');
+    const [apiKeyInput, setApiKeyInput] = useState('');
+    const [showKey, setShowKey] = useState(false);
+    const [editingKey, setEditingKey] = useState(false);
+    const [keySaved, setKeySaved] = useState(false);
+    const [defaultModel, setDefaultModel] = useState('gemini-2.5-flash');
+    const [analysisModel, setAnalysisModel] = useState('gemini-3-flash-preview');
+
+    useEffect(() => {
+        const saved = localStorage.getItem('GEMINI_API_KEY') || '';
+        setApiKey(saved);
+        setApiKeyInput(saved);
+        setDefaultModel(localStorage.getItem('GEMINI_DEFAULT_MODEL') || 'gemini-2.5-flash');
+        setAnalysisModel(localStorage.getItem('GEMINI_ANALYSIS_MODEL') || 'gemini-3-flash-preview');
+    }, []);
+
+    const saveAiSettings = () => {
+        const key = apiKeyInput.trim();
+        localStorage.setItem('GEMINI_API_KEY', key);
+        localStorage.setItem('GEMINI_DEFAULT_MODEL', defaultModel);
+        localStorage.setItem('GEMINI_ANALYSIS_MODEL', analysisModel);
+        if (key) geminiService.init(key, defaultModel, analysisModel);
+        setApiKey(key);
+        setEditingKey(false);
+        setKeySaved(true);
+        setTimeout(() => setKeySaved(false), 2000);
+    };
 
     useEffect(() => {
         audioService.setMuted(!soundEnabled);
@@ -203,14 +240,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, setTheme, sho
                                 >
                                     <SelectTrigger className="w-[160px] sm:w-[180px] shrink-0">
                                         <SelectValue>
-                                            {getHintStrengthLevel(hintStrength).label}
+                                            {t(getHintStrengthLevel(hintStrength).labelKey)}
                                         </SelectValue>
                                     </SelectTrigger>
                                     <SelectContent>
                                         {HINT_STRENGTH_LEVELS.map(level => (
                                             <SelectItem key={level.value} value={String(level.value)}>
                                                 <div className="flex flex-col">
-                                                    <span className="font-medium">{level.label}</span>
+                                                    <span className="font-medium">{t(level.labelKey)}</span>
                                                 </div>
                                             </SelectItem>
                                         ))}
@@ -222,7 +259,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, setTheme, sho
                             <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 flex flex-col gap-1.5">
                                 <div className="flex items-center justify-between">
                                     <span className="text-sm font-semibold text-amber-600 dark:text-amber-400">
-                                        {getHintStrengthLevel(hintStrength).label}
+                                        {t(getHintStrengthLevel(hintStrength).labelKey)}
                                     </span>
                                     <div className="flex items-center gap-2">
                                         {getHintStrengthLevel(hintStrength).elo ? (
@@ -240,10 +277,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, setTheme, sho
                                     </div>
                                 </div>
                                 <p className="text-xs text-muted-foreground">
-                                    {getHintStrengthLevel(hintStrength).description}
+                                    {t(getHintStrengthLevel(hintStrength).descKey)}
                                 </p>
                                 <p className="text-xs font-medium text-green-600 dark:text-green-400">
-                                    ✓ {getHintStrengthLevel(hintStrength).recommendedFor}
+                                    ✓ {t(getHintStrengthLevel(hintStrength).recommendedForKey)}
                                 </p>
                             </div>
                         </div>
@@ -361,6 +398,154 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, setTheme, sho
                                 disabled={!isHapticsSupported}
                             />
                         </div>
+                    </div>
+                </div>
+
+                {/* AI Settings Section */}
+                <div className="group bg-card border rounded-xl p-5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2.5 rounded-xl bg-gradient-to-br from-violet-500/20 to-indigo-500/20 text-violet-500 dark:text-violet-400">
+                            <Bot className="h-5 w-5" />
+                        </div>
+                        <h2 className="text-lg font-semibold">{t('aiSettings')}</h2>
+                    </div>
+
+                    <div className="flex flex-col gap-3">
+                        {/* API Key */}
+                        <div className="flex flex-col gap-2 p-4 rounded-lg bg-muted/50">
+                            <div className="flex items-center justify-between">
+                                <Label className="text-base font-medium">{t('apiKeyLabel')}</Label>
+                                {apiKey && !editingKey && (
+                                    <button
+                                        onClick={() => setEditingKey(true)}
+                                        className="text-xs text-primary hover:underline"
+                                    >
+                                        {t('changeApiKey')}
+                                    </button>
+                                )}
+                            </div>
+
+                            {!apiKey && !editingKey ? (
+                                <div className="space-y-2">
+                                    <p className="text-sm text-amber-600 dark:text-amber-400">{t('apiKeyMissing')}</p>
+                                    <button
+                                        onClick={() => setEditingKey(true)}
+                                        className="text-sm text-primary hover:underline"
+                                    >
+                                        + {t('apiKeyLabel')}
+                                    </button>
+                                </div>
+                            ) : editingKey || !apiKey ? (
+                                <div className="space-y-2">
+                                    <div className="relative">
+                                        <input
+                                            type={showKey ? 'text' : 'password'}
+                                            value={apiKeyInput}
+                                            onChange={(e) => setApiKeyInput(e.target.value)}
+                                            placeholder={t('apiKeyPlaceholder')}
+                                            className="w-full px-3 py-2 pr-10 bg-background border border-border rounded-lg text-sm font-mono
+                                                       focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowKey(v => !v)}
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                                        >
+                                            {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                        </button>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={saveAiSettings}
+                                            className="px-3 py-1.5 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+                                        >
+                                            {t('saveApiKey')}
+                                        </button>
+                                        {editingKey && (
+                                            <button
+                                                onClick={() => { setEditingKey(false); setApiKeyInput(apiKey); }}
+                                                className="px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                                            >
+                                                {t('cancel')}
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="flex items-center gap-2">
+                                    <span className="text-sm font-mono text-muted-foreground">
+                                        {apiKey.substring(0, 6)}{'•'.repeat(Math.min(apiKey.length - 6, 20))}
+                                    </span>
+                                    {keySaved && <Check className="w-4 h-4 text-green-500" />}
+                                </div>
+                            )}
+
+                            <p className="text-xs text-muted-foreground">{t('apiKeyDesc')}</p>
+
+                            {/* How to get API key */}
+                            <a
+                                href="https://ilgalghi.github.io"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-1.5 text-xs text-primary hover:underline w-fit"
+                            >
+                                <ExternalLink className="w-3 h-3" />
+                                {t('howToGetApiKey')}
+                            </a>
+                        </div>
+
+                        {/* Model selection — only shown when key is set */}
+                        {apiKey && (
+                            <>
+                                <div className="flex flex-col gap-2 p-4 rounded-lg bg-muted/50">
+                                    <div className="flex flex-col gap-0.5">
+                                        <Label className="text-base font-medium">{t('defaultModel')}</Label>
+                                        <span className="text-xs text-muted-foreground">{t('defaultModelDesc')}</span>
+                                    </div>
+                                    <Select
+                                        value={defaultModel}
+                                        onValueChange={(val) => {
+                                            setDefaultModel(val);
+                                            localStorage.setItem('GEMINI_DEFAULT_MODEL', val);
+                                            geminiService.init(apiKey, val, analysisModel);
+                                        }}
+                                    >
+                                        <SelectTrigger className="w-full">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {GEMINI_MODELS.map(m => (
+                                                <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                <div className="flex flex-col gap-2 p-4 rounded-lg bg-muted/50">
+                                    <div className="flex flex-col gap-0.5">
+                                        <Label className="text-base font-medium">{t('analysisModel')}</Label>
+                                        <span className="text-xs text-muted-foreground">{t('analysisModelDesc')}</span>
+                                    </div>
+                                    <Select
+                                        value={analysisModel}
+                                        onValueChange={(val) => {
+                                            setAnalysisModel(val);
+                                            localStorage.setItem('GEMINI_ANALYSIS_MODEL', val);
+                                            geminiService.init(apiKey, defaultModel, val);
+                                        }}
+                                    >
+                                        <SelectTrigger className="w-full">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {GEMINI_MODELS.map(m => (
+                                                <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </>
+                        )}
                     </div>
                 </div>
 

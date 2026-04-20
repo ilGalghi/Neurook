@@ -1,9 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X, Sparkles, ChevronUp, Download } from 'lucide-react';
+import { X, Sparkles, ChevronUp, Download, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { usePlayerStats } from '@/hooks/usePlayerStats';
-import { buildPgn, sharePgn } from '@/lib/exportPgn';
+import { buildPgn, sharePgn, isAndroid } from '@/lib/exportPgn';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
     ResponsiveContainer, ReferenceLine
@@ -319,10 +319,10 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
                             variant="ghost"
                             size="icon"
                             onClick={handleExportPgn}
-                            title={t('exportPgn', 'Esporta PGN')}
+                            title={isAndroid() ? t('copyPgn', 'Copia PGN') : t('exportPgn', 'Esporta PGN')}
                             className="relative"
                         >
-                            <Download className="h-4 w-4" />
+                            {isAndroid() ? <Copy className="h-4 w-4" /> : <Download className="h-4 w-4" />}
                             {exportToast && (
                                 <span className="absolute -bottom-7 left-1/2 -translate-x-1/2 text-[10px] bg-popover border rounded px-2 py-0.5 whitespace-nowrap shadow-md z-10">
                                     {exportToast}

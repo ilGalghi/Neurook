@@ -21,8 +21,8 @@ import type { ToastVariant } from '@/components/ui/Toast'
 import type { ChatMessage } from '@/components/AI/ChatInterface'
 import { geminiService } from '@/lib/ai/gemini'
 import { hapticsService } from '@/lib/haptics'
-import { buildPgn, sharePgn } from '@/lib/exportPgn'
-import { Download } from 'lucide-react'
+import { buildPgn, sharePgn, isAndroid } from '@/lib/exportPgn'
+import { Download, Copy } from 'lucide-react'
 
 function App() {
   const { t, i18n } = useTranslation();
@@ -45,6 +45,18 @@ function App() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isStatsLoaded]);
+
+  // Init Gemini from user-saved key on startup
+  useEffect(() => {
+    const key = localStorage.getItem('GEMINI_API_KEY');
+    if (key) {
+      geminiService.init(
+        key,
+        localStorage.getItem('GEMINI_DEFAULT_MODEL') || undefined,
+        localStorage.getItem('GEMINI_ANALYSIS_MODEL') || undefined,
+      );
+    }
+  }, []);
   const { currentSessionId, createSession, updateSession, setCurrentSession, getSession, isLoaded: isSessionsLoaded } = useGameSessions();
 
   // Global Haptic Feedback for Clicks (not scrolls/touches)
@@ -487,6 +499,7 @@ function App() {
           <div className="flex-1 flex justify-center items-center bg-card/50 rounded-lg border p-2 sm:p-4">
             <Chessboard
               key={currentSessionId || 'no-session'}
+              isVisible={view === 'chess'}
               initialFen={currentSession?.fen}
               initialPgn={currentSession?.pgn}
               initialDifficulty={currentSession?.difficulty}
@@ -603,9 +616,9 @@ function App() {
                       try { await sharePgn(pgn); } catch {}
                     }}
                     className="text-muted-foreground hover:text-foreground transition-colors"
-                    title={t('exportPgn', 'Esporta PGN')}
+                    title={isAndroid() ? t('copyPgn', 'Copia PGN') : t('exportPgn', 'Esporta PGN')}
                   >
-                    <Download className="h-3.5 w-3.5" />
+                    {isAndroid() ? <Copy className="h-3.5 w-3.5" /> : <Download className="h-3.5 w-3.5" />}
                   </button>
                 )}
               </div>

@@ -34,10 +34,7 @@ export const ChatInterface = ({
     }, [messages]);
 
     useEffect(() => {
-        const envKey = import.meta.env.VITE_GEMINI_API_KEY;
-        const localKey = localStorage.getItem('GEMINI_API_KEY');
-        const key = envKey || localKey;
-
+        const key = localStorage.getItem('GEMINI_API_KEY');
         if (key) {
             geminiService.init(key);
             setApiKey(key);
@@ -47,8 +44,8 @@ export const ChatInterface = ({
 
     const saveKey = () => {
         if (apiKey.trim()) {
-            localStorage.setItem('GEMINI_API_KEY', apiKey);
-            geminiService.init(apiKey);
+            localStorage.setItem('GEMINI_API_KEY', apiKey.trim());
+            geminiService.init(apiKey.trim());
             setHasKey(true);
         }
     };

@@ -147,15 +147,19 @@ export class GeminiService {
         }
     }
 
-    init(apiKey: string) {
+    init(apiKey: string, defaultModel?: string, analysisModel?: string) {
         if (!apiKey) {
             console.warn("GeminiService: apiKey is empty");
             return;
         }
         console.log("GeminiService: Initializing with key", apiKey.substring(0, 4) + '...');
         this.genAI = new GoogleGenerativeAI(apiKey);
-        this.model = this.genAI.getGenerativeModel({ model: "gemini-2.5-flash-lite" });
-        this.analysisModel = this.genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+        this.model = this.genAI.getGenerativeModel({
+            model: defaultModel || localStorage.getItem('GEMINI_DEFAULT_MODEL') || 'gemini-2.5-flash'
+        });
+        this.analysisModel = this.genAI.getGenerativeModel({
+            model: analysisModel || localStorage.getItem('GEMINI_ANALYSIS_MODEL') || 'gemini-3-flash-preview'
+        });
     }
 
     /**

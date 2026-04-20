@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.17] - 2026-04-20
+
+### Added
+- **API Key utente** — la chiave Gemini non viene più letta da `.env` ma inserita dall'utente. Salvata in localStorage, mai condivisa. Rimosso `VITE_GEMINI_API_KEY` da `Chessboard` e `ChatInterface`.
+- **Selezione modello AI** — campo per scegliere modello principale e di analisi tra 5 opzioni (da Gemini 3.1 Pro a Flash-Lite). Default: `gemini-2.5-flash` (chat) + `gemini-3-flash-preview` (analisi).
+- **Step API Key in onboarding** — terzo step con input chiave (mostra/nascondi), selezione modelli, link "Come ottenere una API key?" → `ilgalghi.github.io`. Saltabile.
+- **Sezione AI nelle impostazioni** — modifica chiave, selezione modelli, stesso link guida.
+- **Haptics differenziate** — `selectionStart` al pickup pezzo, `Light` per mossa, `Medium` per cattura, `Warning`/`Success` per fine partita.
+- **Permesso VIBRATE Android** — aggiunto `android.permission.VIBRATE` in `AndroidManifest.xml`.
+
+### Fixed
+- **Crash "Square width not found"** — Stockfish faceva mossa mentre la view era nascosta (`display:none`), causando render del board a larghezza zero. Engine ora si ferma al cambio view e i movimenti vengono bloccati via `isVisibleRef`.
+- **Mossa engine lenta al ritorno** — se Stockfish aveva già calcolato la mossa prima che l'utente cambiasse schermata, ora viene rigiocata immediatamente al ritorno senza ricalcolare.
+- **Traduzioni mancanti** — aggiunte ~50 chiavi mancanti in EN e IT: hint strength, export PGN, review mode, phase labels, AI settings e altre stringhe precedentemente hardcoded in italiano.
+- **Hint strength in italiano anche con lingua EN** — `HINT_STRENGTH_LEVELS` usava stringhe hardcoded in italiano. Convertito a chiavi i18n (`labelKey`, `descKey`, `recommendedForKey`).
+
+### Changed
+- **PGN su Android → Copia** — su Capacitor (Android) il pulsante export PGN copia negli appunti invece di scaricare il file. Icona cambia da Download a Copy.
+- **Modelli Gemini aggiornati** — lista modelli selezionabili aggiornata ai 5 più recenti (Gemini 3.1 Pro, 3 Flash, 2.5 Flash, 3.1 Flash Lite, Flash-Lite Latest).
+
 ## [0.0.16] - 2026-04-20
 
 ### Changed

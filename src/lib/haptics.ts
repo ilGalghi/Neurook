@@ -1,61 +1,75 @@
-import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+
 
 export class HapticsService {
   private enabled: boolean = false;
 
   constructor() {
-    // Only enable by default on mobile, and ensure it's not desktop
     this.enabled = localStorage.getItem('chess_haptics') === 'true';
-    console.log('[Haptics] Initialized, enabled:', this.enabled, 'supported:', this.isSupported());
   }
 
   isSupported() {
-    // Capacitor runs in a WebView, so we check if we're on mobile
-    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    return isMobile;
+    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   }
 
-  // Light haptic feedback - the most subtle impact style
-  private async triggerHaptic() {
-    if (!this.enabled) {
-      console.log('[Haptics] Skipped: disabled');
-      return;
-    }
-    if (!this.isSupported()) {
-      console.log('[Haptics] Skipped: not supported');
-      return;
-    }
-    
+  private async impact(style: ImpactStyle) {
+    if (!this.enabled || !this.isSupported()) return;
     try {
-      console.log('[Haptics] Triggering light impact...');
-      await Haptics.impact({ style: ImpactStyle.Light });
-      console.log('[Haptics] Success');
+      await Haptics.impact({ style });
     } catch (e) {
-      console.error('[Haptics] Error:', e);
+      console.warn('[Haptics]', e);
     }
   }
 
-  // All haptic methods use the same light, professional feedback
+  private async notification(type: NotificationType) {
+    if (!this.enabled || !this.isSupported()) return;
+    try {
+      await Haptics.notification({ type });
+    } catch (e) {
+      console.warn('[Haptics]', e);
+    }
+  }
+
+  /** UI tap — subtle */
   async vibrateTouch() {
-    await this.triggerHaptic();
+    await this.impact(ImpactStyle.Light);
   }
 
+  /** Piece picked up — start selection feedback */
+  async vibratePiecePickup() {
+    if (!this.enabled || !this.isSupported()) return;
+    try { await Haptics.selectionStart(); } catch (e) { console.warn('[Haptics]', e); }
+  }
+
+  /** Piece dropped — end selection feedback */
+  async vibratePieceDrop() {
+    if (!this.enabled || !this.isSupported()) return;
+    try { await Haptics.selectionEnd(); } catch (e) { console.warn('[Haptics]', e); }
+  }
+
+  /** Piece moved — light click */
   async vibrateMove() {
-    await this.triggerHaptic();
+    await this.impact(ImpactStyle.Light);
   }
 
+  /** Piece captured — medium thud */
   async vibrateCapture() {
-    await this.triggerHaptic();
+    await this.impact(ImpactStyle.Medium);
   }
 
+  /** Game event (check, game over) — notification pattern */
   async vibrateNotify() {
-    await this.triggerHaptic();
+    await this.notification(NotificationType.Warning);
+  }
+
+  /** Success event (win) */
+  async vibrateSuccess() {
+    await this.notification(NotificationType.Success);
   }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
-    localStorage.setItem('chess_haptics', String(this.enabled));
-    console.log('[Haptics] setEnabled:', enabled);
+    localStorage.setItem('chess_haptics', String(enabled));
   }
 
   isEnabled() {

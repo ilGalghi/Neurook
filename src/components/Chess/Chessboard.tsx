@@ -9,7 +9,6 @@ import { AnalysisPanel } from './AnalysisPanel';
 import { GameHeader } from './GameHeader';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, RotateCcw, AlertTriangle, X, Sparkles, ChevronLeft, ChevronRight, Lightbulb, BarChart2, Play } from 'lucide-react';
-import { geminiService } from '@/lib/ai/gemini';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
 import { audioService } from '@/lib/audio';
 import { hapticsService } from '@/lib/haptics';
@@ -56,6 +55,7 @@ interface ChessboardProps {
     playerColor?: 'w' | 'b';
     onGameReport?: (moves: MoveReportData[]) => void;
     onShowReport?: () => void;
+    isVisible?: boolean;
 }
 
 interface PendingPromotion {
@@ -89,6 +89,7 @@ export const Chessboard = ({
     playerColor = 'w',
     onGameReport,
     onShowReport,
+    isVisible = true,
 }: ChessboardProps) => {
     const engineColor = playerColor === 'w' ? 'b' : 'w';
     const { t } = useTranslation();
@@ -124,6 +125,7 @@ export const Chessboard = ({
     const [difficulty, setDifficulty] = useState(initialDifficulty ?? 5);
     const [optionSquares, setOptionSquares] = useState<Record<string, any>>({});
     const lastEngineMoveRef = useRef<string | null>(null);
+    const [resumeTrigger, setResumeTrigger] = useState(0);
 
     // Annotation detection refs
     const evalBeforePlayerMoveRef = useRef<{ cp: number; mate?: number } | null>(null);
@@ -134,6 +136,10 @@ export const Chessboard = ({
     // Keep a ref to game to read inside effects without adding game to deps
     const gameRef = useRef(game);
     useEffect(() => { gameRef.current = game; }, [game]);
+    const isVisibleRef = useRef(isVisible);
+    useEffect(() => { isVisibleRef.current = isVisible; }, [isVisible]);
+    // Stash the engine's computed move so we can replay it instantly on return
+    const pendingEngineMoveRef = useRef<string | null>(null);
     const moveDataRef = useRef<Array<{ cp: number; mate?: number; bestMove?: string }>>([]);
     const annotationHistoryRef = useRef<Array<{ san: string; annotation: '??' | '?' | '?!' | '!?' | '!' | '!!'; delta: number } | null>>([]);
     const reviewIndexRef = useRef<number | null>(null);
@@ -213,8 +219,8 @@ export const Chessboard = ({
             setWinner(winnerColor);
             setShowGameOverDialog(true);
             audioService.play('notify');
-            hapticsService.vibrateNotify();
             const result = winnerColor === (playerColor === 'w' ? 'white' : 'black') ? 'win' : 'loss';
+            result === 'win' ? hapticsService.vibrateSuccess() : hapticsService.vibrateNotify();
             onGameEnd?.(result, difficulty, 'Checkmate', report);
             onGameReport?.(report);
         } else if (g.isStalemate()) {
@@ -272,14 +278,6 @@ export const Chessboard = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fen, gameOverReason]);
 
-    // Init Gemini if Env key is present
-    useEffect(() => {
-        const envKey = import.meta.env.VITE_GEMINI_API_KEY;
-        if (envKey) {
-            console.log("Chessboard: Initializing Gemini with Env Key");
-            geminiService.init(envKey);
-        }
-    }, []);
 
     // Unified Engine Configuration and Search
     useEffect(() => {
@@ -394,6 +392,31 @@ export const Chessboard = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [evaluation?.bestMove, evaluation?.mate]);
 
+    // Stop engine when view is hidden, replay instantly or restart when visible again
+    useEffect(() => {
+        if (!isVisible) {
+            // Save any already-computed move so we can replay it immediately on return
+            if (gameRef.current.turn() === engineColor && evaluation?.bestMove) {
+                pendingEngineMoveRef.current = evaluation.bestMove;
+            }
+            stop();
+            lastEngineMoveRef.current = null;
+        } else if (isReady && !gameRef.current.isGameOver() && reviewIndex === null) {
+            if (pendingEngineMoveRef.current && gameRef.current.turn() === engineColor) {
+                // Engine already has its answer — reset guard and nudge the play effect
+                lastEngineMoveRef.current = null;
+                setResumeTrigger(n => n + 1);
+            } else {
+                // No cached move — restart analysis
+                setPosition(gameRef.current.fen());
+                const level = getHintStrengthLevel(hintStrength);
+                go({ depth: level.depth });
+            }
+            pendingEngineMoveRef.current = null;
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isVisible]);
+
     // Engine plays automatically when it's the engine's turn
     useEffect(() => {
         // Only act if:
@@ -402,6 +425,7 @@ export const Chessboard = ({
         // 3. We have a bestMove from the engine
         // 4. This bestMove hasn't been played yet (avoid double moves)
         if (isReady &&
+            isVisibleRef.current &&
             reviewIndex === null &&
             game.turn() === engineColor &&
             evaluation?.bestMove &&
@@ -426,6 +450,8 @@ export const Chessboard = ({
 
             // Small delay to make the move visible
             setTimeout(() => {
+                // If user navigated away during the delay, abort
+                if (!isVisibleRef.current) return;
                 try {
                     const gameCopy = new Chess();
                     gameCopy.loadPgn(game.pgn());
@@ -507,7 +533,7 @@ export const Chessboard = ({
                 }
             }, 300);
         }
-    }, [evaluation?.bestMove, game, isReady, reviewIndex]);
+    }, [evaluation?.bestMove, game, isReady, reviewIndex, resumeTrigger]);
 
     const handlePreviousMove = () => {
         if (reviewIndex === null) {
@@ -765,7 +791,6 @@ export const Chessboard = ({
                                     }
 
                                     lastEngineMoveRef.current = null;
-                                    
                                     if (move.captured) {
                                         audioService.play('capture');
                                         hapticsService.vibrateCapture();
@@ -786,8 +811,8 @@ export const Chessboard = ({
                                     return false;
                                 }
                             },
-                            onPieceDrag: ({ piece, square }: { piece: any; square: string | null }) => {
-                                console.log('Drag Start:', square, piece);
+                            onPieceDrag: ({ square }: { piece: any; square: string | null }) => {
+                                hapticsService.vibratePiecePickup();
                                 if (!square || reviewIndex !== null) {
                                     setOptionSquares({});
                                     return;
