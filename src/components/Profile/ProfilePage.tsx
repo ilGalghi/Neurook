@@ -4,6 +4,7 @@ import {
     Trophy,
     Target,
     TrendingUp,
+    TrendingDown,
     Medal,
     Flame,
     Crown,
@@ -18,7 +19,19 @@ import {
     Sparkles,
     Loader2,
     BarChart2,
+    Flag,
+    Palette,
+    Minus,
 } from 'lucide-react';
+import {
+    BarChart as RBarChart,
+    Bar,
+    XAxis,
+    YAxis,
+    ResponsiveContainer,
+    Cell,
+    Tooltip as RTooltip,
+} from 'recharts';
 import { usePlayerStats, type PlayerStats } from '@/hooks/usePlayerStats';
 import { useGameSessions } from '@/hooks/useGameSessions';
 import { Button } from '@/components/ui/button';
@@ -80,7 +93,7 @@ const getAchievements = (stats: PlayerStats): Achievement[] => [
 
 export const ProfilePage: React.FC = () => {
     const { t, i18n } = useTranslation();
-    const { stats, isLoaded, setPlayerName, setAvatar, resetStats } = usePlayerStats();
+    const { stats, isLoaded, setPlayerName, setAvatar, resetStats, setRatingGoal } = usePlayerStats();
     const { sessions } = useGameSessions();
     const [isEditingName, setIsEditingName] = useState(false);
     const [editedName, setEditedName] = useState('');
@@ -96,6 +109,64 @@ export const ProfilePage: React.FC = () => {
         : 0;
 
     const achievements = getAchievements(stats);
+
+    // --- Phase losses chart ---
+    const phaseLosses = stats.phaseLosses || { opening: 0, middlegame: 0, endgame: 0, tactical: 0 };
+    const phaseChartData = [
+        { name: t('phase_opening'), value: phaseLosses.opening, color: '#3b82f6' },
+        { name: t('phase_middlegame'), value: phaseLosses.middlegame, color: '#8b5cf6' },
+        { name: t('phase_endgame'), value: phaseLosses.endgame, color: '#22c55e' },
+        { name: t('phase_tactical_short') || 'Tattico', value: phaseLosses.tactical, color: '#ef4444' },
+    ];
+    const recentLossGames = (stats.gameHistory || []).filter(g => g.result === 'loss').slice(-10);
+    const recentPhaseCounts = {
+        opening: recentLossGames.filter(g => g.lossPhase === 'opening').length,
+        middlegame: recentLossGames.filter(g => g.lossPhase === 'middlegame').length,
+        endgame: recentLossGames.filter(g => g.lossPhase === 'endgame').length,
+        tactical: recentLossGames.filter(g => g.lossPhase === 'tactical').length,
+    };
+    const totalLosses = stats.losses || 0;
+
+    // --- Color stats ---
+    const gameHistory = stats.gameHistory || [];
+    const computeColorStats = (games: typeof gameHistory) => {
+        const wins = games.filter(g => g.result === 'win').length;
+        const losses = games.filter(g => g.result === 'loss').length;
+        const draws = games.filter(g => g.result === 'draw').length;
+        const accuracy = games.length > 0
+            ? Math.round(games.reduce((s, g) => s + (g.accuracy || 0), 0) / games.length)
+            : 0;
+        const winRate = games.length > 0 ? Math.round((wins / games.length) * 100) : 0;
+        return { total: games.length, wins, losses, draws, accuracy, winRate };
+    };
+    const whiteColorStats = computeColorStats(gameHistory.filter(g => g.playerColor === 'w'));
+    const blackColorStats = computeColorStats(gameHistory.filter(g => g.playerColor === 'b'));
+
+    // --- Rating goal ---
+    const [isSettingGoal, setIsSettingGoal] = useState(false);
+    const [goalInput, setGoalInput] = useState('');
+    const [goalInputError, setGoalInputError] = useState('');
+
+    const handleSaveGoal = () => {
+        const goal = parseInt(goalInput, 10);
+        if (isNaN(goal) || goal <= stats.currentRating) {
+            setGoalInputError(t('goalMustBeHigher') || 'Goal must be higher than current rating');
+            return;
+        }
+        setRatingGoal(goal);
+        setIsSettingGoal(false);
+        setGoalInput('');
+        setGoalInputError('');
+    };
+
+    const startRating = stats.ratingHistory.length > 0 ? stats.ratingHistory[0].rating : 1200;
+    const goalReached = stats.ratingGoal !== undefined && stats.currentRating >= stats.ratingGoal;
+    const goalProgress = stats.ratingGoal && stats.ratingGoal > startRating
+        ? Math.min(100, Math.max(0, Math.round(
+            (stats.currentRating - startRating) / (stats.ratingGoal - startRating) * 100
+          )))
+        : (goalReached ? 100 : 0);
+    const pointsRemaining = stats.ratingGoal ? Math.max(0, stats.ratingGoal - stats.currentRating) : 0;
 
     const handleStartEditing = () => {
         setEditedName(stats.playerName);
@@ -332,6 +403,222 @@ export const ProfilePage: React.FC = () => {
                             <p className="text-xs text-muted-foreground mt-1">{t('recurringWeakness') || 'Punto Debole'}</p>
                         </div>
                     </div>
+                </div>
+
+                {/* Phase Losses Chart Card */}
+                <div className="group bg-card border rounded-xl p-5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2.5 rounded-xl bg-gradient-to-br from-red-500/20 to-orange-500/20 text-red-500 dark:text-red-400">
+                            <BarChart2 className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <h2 className="text-lg font-semibold">{t('phaseLossesChart')}</h2>
+                            <p className="text-xs text-muted-foreground">{t('phaseLossesChartDesc')}</p>
+                        </div>
+                    </div>
+
+                    {totalLosses === 0 ? (
+                        <div className="text-center text-muted-foreground py-6 text-sm">{t('noLossesYet')}</div>
+                    ) : (
+                        <>
+                            <ResponsiveContainer width="100%" height={130}>
+                                <RBarChart data={phaseChartData} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
+                                    <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                                    <YAxis type="category" dataKey="name" tick={{ fontSize: 12 }} width={80} />
+                                    <RTooltip
+                                        contentStyle={{ fontSize: 12, borderRadius: 8 }}
+                                        formatter={(value: number) => [value, t('losses')]}
+                                    />
+                                    <Bar dataKey="value" radius={[0, 4, 4, 0]}>
+                                        {phaseChartData.map((entry, index) => (
+                                            <Cell key={index} fill={entry.color} fillOpacity={0.85} />
+                                        ))}
+                                    </Bar>
+                                </RBarChart>
+                            </ResponsiveContainer>
+
+                            {recentLossGames.length > 0 && (
+                                <div className="mt-3">
+                                    <p className="text-xs text-muted-foreground mb-2">{t('last10Losses')}</p>
+                                    <div className="grid grid-cols-4 gap-2">
+                                        {([
+                                            { key: 'opening', label: t('phase_opening'), color: '#3b82f6' },
+                                            { key: 'middlegame', label: t('phase_middlegame'), color: '#8b5cf6' },
+                                            { key: 'endgame', label: t('phase_endgame'), color: '#22c55e' },
+                                            { key: 'tactical', label: t('phase_tactical_short') || 'Tattico', color: '#ef4444' },
+                                        ] as const).map(p => {
+                                            const recentCount = recentPhaseCounts[p.key];
+                                            const allTimeRate = totalLosses > 0 ? phaseLosses[p.key] / totalLosses : 0;
+                                            const recentRate = recentLossGames.length > 0 ? recentCount / recentLossGames.length : 0;
+                                            const trend = recentRate > allTimeRate + 0.05 ? 'worse'
+                                                : recentRate < allTimeRate - 0.05 ? 'better'
+                                                : 'same';
+                                            return (
+                                                <div key={p.key} className="p-2 rounded-lg bg-muted/50 text-center">
+                                                    <p className="text-xs text-muted-foreground truncate">{p.label}</p>
+                                                    <p className="text-sm font-bold mt-0.5" style={{ color: p.color }}>{recentCount}</p>
+                                                    {trend === 'worse' && <TrendingUp className="h-3 w-3 mx-auto mt-0.5 text-red-400" />}
+                                                    {trend === 'better' && <TrendingDown className="h-3 w-3 mx-auto mt-0.5 text-green-400" />}
+                                                    {trend === 'same' && <Minus className="h-3 w-3 mx-auto mt-0.5 text-muted-foreground" />}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
+
+                {/* Color Statistics Card */}
+                <div className="group bg-card border rounded-xl p-5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
+                    <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2.5 rounded-xl bg-gradient-to-br from-slate-500/20 to-gray-500/20 text-slate-500 dark:text-slate-400">
+                            <Palette className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <h2 className="text-lg font-semibold">{t('colorStats')}</h2>
+                            <p className="text-xs text-muted-foreground">{t('colorStatsDesc')}</p>
+                        </div>
+                    </div>
+
+                    {gameHistory.length === 0 ? (
+                        <div className="text-center text-muted-foreground py-6 text-sm">{t('noGamesPlayed')}</div>
+                    ) : (
+                        <div className="grid grid-cols-2 gap-3">
+                            {([
+                                { label: t('asWhite'), stats: whiteColorStats, dotClass: 'bg-white border border-gray-300' },
+                                { label: t('asBlack'), stats: blackColorStats, dotClass: 'bg-gray-800 border border-gray-600' },
+                            ]).map(({ label, stats: cs, dotClass }) => (
+                                <div key={label} className="p-4 rounded-lg bg-muted/50">
+                                    <div className="flex items-center gap-2 mb-3">
+                                        <div className={`w-3.5 h-3.5 rounded-full flex-shrink-0 ${dotClass}`} />
+                                        <span className="text-sm font-semibold">{label}</span>
+                                        <span className="text-xs text-muted-foreground ml-auto">{t('colorGames', { count: cs.total })}</span>
+                                    </div>
+                                    {cs.total === 0 ? (
+                                        <p className="text-xs text-muted-foreground">{t('noGamesPlayed')}</p>
+                                    ) : (
+                                        <div className="space-y-1.5 text-sm">
+                                            <div className="flex justify-between">
+                                                <span className="text-muted-foreground">{t('wins')}</span>
+                                                <span className="font-bold text-green-500">{cs.wins}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-muted-foreground">{t('losses')}</span>
+                                                <span className="font-bold text-red-500">{cs.losses}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-muted-foreground">{t('draws')}</span>
+                                                <span className="font-bold text-yellow-500">{cs.draws}</span>
+                                            </div>
+                                            <div className="h-px bg-border my-1" />
+                                            <div className="flex justify-between">
+                                                <span className="text-muted-foreground">{t('winRate')}</span>
+                                                <span className="font-bold">{cs.winRate}%</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-muted-foreground">{t('averageAccuracy')}</span>
+                                                <span className="font-bold text-blue-500">{cs.accuracy}%</span>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                {/* Rating Goal Card */}
+                <div className="group bg-card border rounded-xl p-5 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
+                    <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-3">
+                            <div className="p-2.5 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-500/20 text-cyan-500 dark:text-cyan-400">
+                                <Flag className="h-5 w-5" />
+                            </div>
+                            <div>
+                                <h2 className="text-lg font-semibold">{t('ratingGoal')}</h2>
+                                <p className="text-xs text-muted-foreground">{t('ratingGoalDesc')}</p>
+                            </div>
+                        </div>
+                        {stats.ratingGoal && !isSettingGoal && (
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={() => { setGoalInput(String(stats.ratingGoal)); setIsSettingGoal(true); }}
+                                    className="text-xs text-muted-foreground hover:text-primary transition-colors"
+                                >
+                                    {t('editGoal')}
+                                </button>
+                                <span className="text-muted-foreground">·</span>
+                                <button
+                                    onClick={() => setRatingGoal(undefined)}
+                                    className="text-xs text-muted-foreground hover:text-destructive transition-colors"
+                                >
+                                    {t('removeGoal')}
+                                </button>
+                            </div>
+                        )}
+                    </div>
+
+                    {isSettingGoal ? (
+                        <div className="space-y-2">
+                            <div className="flex gap-2">
+                                <input
+                                    type="number"
+                                    value={goalInput}
+                                    onChange={e => { setGoalInput(e.target.value); setGoalInputError(''); }}
+                                    placeholder={t('enterRatingGoal') || '1500'}
+                                    className="flex-1 rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                                    min={stats.currentRating + 1}
+                                    max={3000}
+                                    onKeyDown={e => { if (e.key === 'Enter') handleSaveGoal(); if (e.key === 'Escape') { setIsSettingGoal(false); setGoalInputError(''); } }}
+                                    autoFocus
+                                />
+                                <button onClick={handleSaveGoal} className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors">
+                                    {t('save')}
+                                </button>
+                                <button onClick={() => { setIsSettingGoal(false); setGoalInputError(''); }} className="px-3 py-2 rounded-lg border text-sm hover:bg-muted transition-colors">
+                                    {t('cancel')}
+                                </button>
+                            </div>
+                            {goalInputError && <p className="text-xs text-destructive">{goalInputError}</p>}
+                        </div>
+                    ) : !stats.ratingGoal ? (
+                        <button
+                            onClick={() => setIsSettingGoal(true)}
+                            className="w-full rounded-xl border-2 border-dashed border-muted-foreground/30 p-6 text-center hover:border-cyan-500/50 hover:bg-cyan-500/5 transition-all duration-200"
+                        >
+                            <Flag className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
+                            <p className="text-sm font-medium text-muted-foreground">{t('setRatingGoalBtn')}</p>
+                        </button>
+                    ) : (
+                        <div className="space-y-3">
+                            {goalReached ? (
+                                <div className="flex items-center gap-2 p-3 rounded-lg bg-green-500/10 border border-green-500/30">
+                                    <Trophy className="h-5 w-5 text-green-500" />
+                                    <span className="text-sm font-semibold text-green-500">{t('goalReached')}</span>
+                                </div>
+                            ) : (
+                                <div className="flex justify-between text-sm text-muted-foreground">
+                                    <span>{stats.currentRating}</span>
+                                    <span className="font-semibold text-cyan-500">
+                                        {t('goalRemainingPoints', { points: pointsRemaining })}
+                                    </span>
+                                    <span>{stats.ratingGoal}</span>
+                                </div>
+                            )}
+                            <div className="h-3 bg-muted rounded-full overflow-hidden">
+                                <div
+                                    className="h-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all duration-700 rounded-full"
+                                    style={{ width: `${goalProgress}%` }}
+                                />
+                            </div>
+                            <div className="flex justify-between text-xs text-muted-foreground">
+                                <span>{t('goalProgress')}</span>
+                                <span className="font-bold text-cyan-500">{goalProgress}%</span>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 {/* AI Coach Analysis Card */}

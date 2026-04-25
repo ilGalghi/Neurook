@@ -25,7 +25,7 @@ const GEMINI_MODELS = [
 ];
 
 // Versione dell'app - presa direttamente per semplicità
-const APP_VERSION = "0.0.17";
+const APP_VERSION = "0.0.18";
 const APP_NAME = "Caissa-Node";
 
 interface SettingsPageProps {
@@ -484,7 +484,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ theme, setTheme, sho
 
                             {/* How to get API key */}
                             <a
-                                href="https://ilgalghi.github.io"
+                                href="https://ilgalghi.github.io/app/caissachess/how-to-get-api-key"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="flex items-center gap-1.5 text-xs text-primary hover:underline w-fit"

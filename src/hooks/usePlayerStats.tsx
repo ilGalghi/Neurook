@@ -51,6 +51,7 @@ export interface PlayerStats {
     phaseLosses?: GamePhaseLosses;
     gameHistory?: GameHistoryEntry[];
     defaultDifficulty?: number;
+    ratingGoal?: number;
 }
 
 const DEFAULT_STATS: PlayerStats = {
@@ -74,6 +75,7 @@ const DEFAULT_STATS: PlayerStats = {
     phaseLosses: { opening: 0, middlegame: 0, endgame: 0, tactical: 0 },
     gameHistory: [],
     defaultDifficulty: 5,
+    ratingGoal: undefined,
 };
 
 // ELO rating calculation
@@ -119,6 +121,7 @@ interface PlayerStatsContextType {
     setOnboardingComplete: () => void;
     setDefaultDifficulty: (difficulty: number) => void;
     setInitialRating: (rating: number) => void;
+    setRatingGoal: (goal: number | undefined) => void;
 }
 
 const PlayerStatsContext = createContext<PlayerStatsContextType | null>(null);
@@ -284,8 +287,12 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
         }));
     }, []);
 
+    const setRatingGoal = useCallback((goal: number | undefined) => {
+        setStats(prev => ({ ...prev, ratingGoal: goal }));
+    }, []);
+
     return (
-        <PlayerStatsContext.Provider value={{ stats, isLoaded, setPlayerName, setAvatar, recordGameResult, resetStats, setOnboardingComplete, setDefaultDifficulty, setInitialRating }}>
+        <PlayerStatsContext.Provider value={{ stats, isLoaded, setPlayerName, setAvatar, recordGameResult, resetStats, setOnboardingComplete, setDefaultDifficulty, setInitialRating, setRatingGoal }}>
             {children}
         </PlayerStatsContext.Provider>
     );

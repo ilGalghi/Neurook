@@ -1,35 +1,50 @@
-import { app as t, BrowserWindow as r, ipcMain as c } from "electron";
-import { fileURLToPath as d } from "node:url";
-import n from "node:path";
-const i = n.dirname(d(import.meta.url));
-process.env.DIST = n.join(i, "../dist");
-process.env.VITE_PUBLIC = t.isPackaged ? process.env.DIST : n.join(i, "../public");
-let e;
-const s = process.env.VITE_DEV_SERVER_URL, p = process.env.VITE_PUBLIC || "";
-function l() {
-  e = new r({
+import { app, BrowserWindow, ipcMain } from "electron";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+const __dirname$1 = path.dirname(fileURLToPath(import.meta.url));
+process.env.DIST = path.join(__dirname$1, "../dist");
+process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : path.join(__dirname$1, "../public");
+let win;
+const VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];
+const publicDir = process.env.VITE_PUBLIC || "";
+function createWindow() {
+  win = new BrowserWindow({
     width: 1280,
     height: 800,
-    icon: n.join(p, "logo/web/icon-512.png"),
+    icon: path.join(publicDir, "logo/web/icon-512.png"),
     webPreferences: {
-      preload: n.join(i, "preload.js"),
-      nodeIntegration: !0,
-      contextIsolation: !1,
-      webSecurity: !1
+      preload: path.join(__dirname$1, "preload.js"),
+      nodeIntegration: true,
+      contextIsolation: false,
+      webSecurity: false
     }
-  }), e.webContents.on("did-finish-load", () => {
-    e?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString());
-  }), s ? (e.loadURL(s), e.webContents.openDevTools()) : e.loadFile(n.join(process.env.DIST || "", "index.html")), e.webContents.on("before-input-event", (a, o) => {
-    (o.key === "F12" || o.control && o.shift && o.key === "I") && e?.webContents.toggleDevTools();
+  });
+  win.webContents.on("did-finish-load", () => {
+    win?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString());
+  });
+  if (VITE_DEV_SERVER_URL) {
+    win.loadURL(VITE_DEV_SERVER_URL);
+    win.webContents.openDevTools();
+  } else {
+    win.loadFile(path.join(process.env.DIST || "", "index.html"));
+  }
+  win.webContents.on("before-input-event", (event, input) => {
+    if (input.key === "F12" || input.control && input.shift && input.key === "I") {
+      win?.webContents.toggleDevTools();
+    }
   });
 }
-t.on("window-all-closed", () => {
-  process.platform !== "darwin" && t.quit();
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") {
+    app.quit();
+  }
 });
-t.on("activate", () => {
-  r.getAllWindows().length === 0 && l();
+app.on("activate", () => {
+  if (BrowserWindow.getAllWindows().length === 0) {
+    createWindow();
+  }
 });
-c.on("log", (a, o) => {
-  console.log("[Renderer]", o);
+ipcMain.on("log", (event, arg) => {
+  console.log("[Renderer]", arg);
 });
-t.whenReady().then(l);
+app.whenReady().then(createWindow);

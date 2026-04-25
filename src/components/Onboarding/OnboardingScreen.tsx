@@ -236,7 +236,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
 
                         {/* How to get API key link */}
                         <a
-                            href="https://ilgalghi.github.io"
+                            href="https://ilgalghi.github.io/app/caissachess/how-to-get-api-key"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="flex items-center gap-2 text-sm text-primary hover:underline"

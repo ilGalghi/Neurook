@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.18] - 2026-04-25
+
+### Added
+- **Grafico perdite per fase** — card nel profilo con barchart orizzontale (apertura / medio gioco / finale / tattico). Griglia "ultime 10 sconfitte" con indicatori trend rispetto alla media storica.
+- **Statistiche per colore** — card nel profilo con win rate e accuratezza media separata per Bianco e Nero, calcolate sulla cronologia partite.
+- **Obiettivo rating** — card nel profilo per impostare un traguardo ELO. Mostra barra di progressione, punti rimanenti e stato "raggiunto". Modificabile e rimovibile.
+
 ## [0.0.17] - 2026-04-20
 
 ### Added
