@@ -15,8 +15,8 @@ The application allows users to play against the **Stockfish** chess engine (run
 - **Chess Logic**:
   - `chess.js`: Move validation and game state management.
   - `react-chessboard`: UI component for the board.
-  - `stockfish.js`: Chess engine (WASM) for analysis and opponent moves.
-- **AI Integration**: `@google/generative-ai` (Gemini API).
+  - Stockfish 18 Lite (WASM, `public/stockfish/`): chess engine for analysis and opponent moves.
+- **AI Integration**: `@google/genai` (Gemini API).
 - **Internationalization**: `i18next` / `react-i18next`.
 
 ## 3. Project Structure

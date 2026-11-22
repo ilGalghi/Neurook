@@ -5,6 +5,55 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-11-22
+
+Release dedicata ai "motori" dell'app (scacchi, AI, audio, piattaforme) e alla preparazione per il Play Store, più la nuova sezione **Teoria**.
+
+### Added
+- **Scheda Teoria (aperture e finali dinamici)** — nuova scheda nel pannello di gioco, accanto ad Analisi, Tutor e Mosse.
+  - *Apertura in corso*: nome ECO della linea più profonda riconosciuta (es. "Italian Game: Two Knights Defense") e avviso "fuori teoria" quando la partita esce dal libro.
+  - *Mosse di teoria* per chi deve muovere, con il nome dell'apertura a cui portano; toccandone una compare una freccia blu di anteprima sulla scacchiera.
+  - *Aperture ancora possibili*, divise in **Tue** e **Avversario**: all'inizio con il Bianco vedi tutte le principali (≈60 aperture e difese curate: Spagnola, Italiana, Siciliana e varianti Najdorf/Dragone, Francese, Caro-Kann, Gambetto di Donna, Indiane, Olandese, Londra, ecc.); ogni mossa elimina quelle non più raggiungibili. Per ogni linea: mosse già giocate barrate, prossima mossa evidenziata, barra di avanzamento, spunta quando è stata giocata. Le **trasposizioni** (stessa posizione con ordine di mosse diverso) sono riconosciute confrontando le posizioni, non solo le sequenze.
+  - *Finali*: classificazione del finale in corso per materiale (Donna/Torre contro Re, due Alfieri, Alfiere e Cavallo, Re e pedone, Donna contro Torre, Donna contro pedone in settima, finali di pedoni/Torri/Donne/Cavalli, Alfieri di colore contrario o uguale, Alfiere contro Cavallo, Torre contro pezzo minore, materiale insufficiente) con un consiglio tecnico per ognuno (opposizione, regola del quadrato, Lucena/Philidor, ecc.), e l'elenco dei finali **ancora raggiungibili** con il materiale rimasto, divisi in "puoi vincere con…", "l'avversario può vincere con…" e "altri finali". La lista si riduce man mano che i pezzi vengono catturati.
+  - Database: 3.865 linee dal dataset [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0, pubblico dominio), caricato on-demand in un chunk separato; rigenerabile con `scripts/generate-openings.py`.
+- **Lobby "Gioca"** — la scheda Gioca ora mostra la partita aperta oppure, se non ce n'è una, una schermata per iniziarne una nuova (livello + Bianco / Nero / **Casuale**) o riprendere quelle in corso. Prima "Gioca" senza partita mostrava una scacchiera non salvata. Nella barra comandi della scacchiera c'è il pulsante "Le mie partite" per tornare alla lobby.
+- **Analisi AI del profilo persistente** — i report del coach AI vengono salvati sul dispositivo (ultimi 5) con **data e ora di generazione** e numero di partite analizzate; restano visibili dopo il riavvio, durante la rigenerazione e in caso di errore. Avviso quando ci sono nuove partite da allora e chip per rileggere i report precedenti.
+- **Tasto Indietro di Android** (`@capacitor/app`) — chiude prima dialog e schermate a tutto schermo, poi torna alla Home, poi mette l'app in background.
+- **Error boundary per schermata** — un errore di rendering mostra una schermata di recupero (Riprova / Home) invece di lasciare l'app nera.
+- **Privacy policy** (`docs/privacy-policy.md`, IT/EN) e link nelle Impostazioni, necessari per la scheda del Play Store; sezione **Motore** nelle Impostazioni (Stockfish 18, offline, GPLv3).
+- Domande AI, elenco modelli e messaggi di errore AI tradotti (chiave non valida, quota, sovraccarico, modello non disponibile, rete assente, risposta bloccata).
+
+### Changed
+- **Motore: Stockfish 10-dev (2019) → Stockfish 18 Lite** (WASM single-thread, ≈7 MB, funziona senza header CORS e nella WebView Android). L'header della partita diceva "Stockfish 16" ma il binario incluso era del 2019.
+- **Livelli di difficoltà reali** — il vecchio motore non supportava `UCI_Elo` / `UCI_LimitStrength`, quindi i livelli "ELO" erano solo Skill Level. Ora: `UCI_Elo` per i livelli ≥ 1320, Skill Level sotto (livelli principianti), forza piena per MAX; ogni ricerca ha anche un limite di tempo per restare reattiva sui telefoni.
+- **Suggerimenti e valutazione separati** — la "forza del suggerimento" cambia solo la mossa consigliata; la valutazione usata per annotazioni, precisione e riepilogo viene sempre da una ricerca ad almeno 12 semimosse, quindi è coerente tra livelli diversi.
+- **Integrazione AI riscritta** (`src/lib/ai/gemini.ts`):
+  - migrazione dall'SDK deprecato `@google/generative-ai` al nuovo **`@google/genai`**;
+  - ogni richiesta è "ancorata" ai fatti: descrizione esplicita dei pezzi, materiale, scacco, mosse legali, valutazione Stockfish dal punto di vista del giocatore, mossa migliore e **linea principale convertite in SAN** (prima la mossa migliore era passata in UCI tipo `e2e4`, senza scacchiera), nome dell'apertura;
+  - regole di sistema contro le allucinazioni (non inventare pezzi o mosse, usare la linea del motore per le varianti, dire quando non si è sicuri);
+  - "Analizza ultima mossa" usa la posizione **prima e dopo la tua mossa** con le relative valutazioni e l'alternativa del motore (prima usava la posizione dopo la risposta dell'avversario);
+  - il riepilogo passa le valutazioni prima/dopo e la perdita in pedoni per ogni mossa;
+  - la chat ricorda gli **ultimi messaggi** della conversazione e risponde nella lingua dell'app (prima la lingua veniva indovinata dagli accenti e poteva forzare l'inglese);
+  - **elenco modelli dinamico** letto dall'account Gemini dell'utente, default sugli alias stabili `gemini-flash-latest` (gli ID fissi precedenti diventano obsoleti nel tempo); fallback automatico su un altro modello in caso di sovraccarico, quota o modello non disponibile.
+- La chat del tutor e lo stato della partita si azzerano quando si cambia partita; riaprendo una partita conclusa il riepilogo torna disponibile.
+- Le partite concluse salvate sono limitate alle ultime 50 (le partite in corso non vengono mai eliminate).
+- Asset con percorsi relativi (`base: './'`), necessari per la build Electron.
+- Footer: "All rights reserved" sostituito con GPL-3.0, coerente con la licenza del progetto.
+
+### Fixed
+- **Schermo nero cambiando schermata** — `react-chessboard` lancia `Square width not found` quando anima un pezzo e non trova la casella visibile. Tutte le scacchiere usavano lo stesso id, quindi la scacchiera del Riepilogo cercava le caselle in quella principale (nascosta): l'eccezione smontava l'intera app. Ora ogni scacchiera ha un id univoco, le animazioni sono disattivate a schermata nascosta e c'è un error boundary per schermata.
+- **Suoni che a volte non si sentivano** — l'`AudioContext` veniva sbloccato una sola volta: dopo che l'app andava in background restava sospeso e `play()` aspettava un `resume()` che senza un tocco non arriva mai (suoni persi o riprodotti in ritardo tutti insieme). Ora lo sblocco resta attivo per tutta la sessione, `resume()` ha un timeout e, se il contesto non riparte, il suono viene riprodotto con un elemento `<audio>`.
+- **Valutazioni e annotazioni "sporche"** — cambiando posizione durante una ricerca arrivava il `bestmove` della ricerca precedente, che veniva salvato come valutazione della nuova posizione; inoltre con Skill Level attivo il motore emette righe `multipv 2…4` che sovrascrivevano la valutazione principale. Ora le ricerche sono serializzate (`stop` + scarto dell'output obsoleto) e si usano solo le righe `multipv 1` non di tipo bound.
+- **Preload Electron mai caricato** — `main.ts` cercava `preload.js` mentre la build produceva codice CommonJS in un file `.mjs`, quindi `window.ipcRenderer` non esisteva. Ora il preload viene emesso come `preload.cjs`, con `contextIsolation`, `sandbox` attivi e `nodeIntegration` disattivato.
+- **Build Electron di produzione** — veniva caricata da `file://` con percorsi assoluti (`/stockfish/…`, `/sounds/…`), quindi motore e suoni non funzionavano. Ora la build è servita da un protocollo privilegiato `app://` con `webSecurity` attiva; i link esterni si aprono nel browser di sistema.
+- Dopo lo scacco matto la valutazione mostrava il segno sbagliato o "Matto 9999": ora mostra "Scacco Matto!".
+- Riprendendo una partita salvata non viene più annunciata di nuovo l'apertura già giocata.
+- Nella lobby il numero di mosse contava anche le intestazioni PGN.
+
+### Removed
+- Vecchi file del motore (`stockfish.js`, `stockfish.wasm`, `stockfish.wasm.js`, Stockfish 10-dev) e dipendenza npm `stockfish.js` inutilizzata.
+- `@google/generative-ai` (sostituito da `@google/genai`), vecchio dizionario aperture `src/lib/chess/openings.ts` (43 voci), `public/vite.svg`, `.env.example` (la chiave Gemini si inserisce nell'app dalla 0.0.17).
+
 ## [0.1.0] - 2026-11-22
 
 ### Changed

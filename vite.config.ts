@@ -6,6 +6,8 @@ import pkg from './package.json' with { type: 'json' }
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  // Relative asset URLs: required for Electron (file://) and fine for Capacitor/web.
+  base: './',
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
@@ -20,6 +22,15 @@ export default defineConfig({
         // Shortcut of `build.rollupOptions.input`.
         // Preload scripts may contain Web assets, so use the `build.rollupOptions.input` instead `build.lib.entry`.
         input: path.join(__dirname, 'electron/preload.ts'),
+        // Emit a real CommonJS file: required for sandboxed preload scripts
+        // (the default output is CommonJS code inside a .mjs file, which never loads).
+        vite: {
+          build: {
+            rollupOptions: {
+              output: { format: 'cjs', entryFileNames: '[name].cjs', inlineDynamicImports: true },
+            },
+          },
+        },
       },
       // Ployfill the Electron and Node.js built-in modules for Renderer process.
       // See 👉 https://github.com/electron-vite/vite-plugin-electron-renderer

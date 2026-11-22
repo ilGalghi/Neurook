@@ -11,6 +11,7 @@ import { Chessboard as ReactChessboardBase } from 'react-chessboard';
 const ReactChessboard = ReactChessboardBase as any;
 import type { MoveReportData } from '@/components/Chess/Chessboard';
 import { geminiService } from '@/lib/ai/gemini';
+import { aiErrorMessage } from '@/lib/ai/errors';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { Button, Card, CircularProgress, FullScreenDialog, Icon, IconButton, Markdown } from '@/components/m3';
 import { cn } from '@/lib/utils';
@@ -184,7 +185,7 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
             const msg = outcome === 'shared' ? t('pgnShared', 'Condiviso!') : outcome === 'copied' ? t('pgnCopied', 'Copiato!') : t('pgnDownloaded', 'Scaricato!');
             setExportToast(msg);
             setTimeout(() => setExportToast(null), 2500);
-        } catch {}
+        } catch { /* share cancelled */ }
     };
 
     const count = (ann: string) => moves.filter(m => m.annotation === ann).length;
@@ -240,33 +241,27 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
             const nextMove = moves[move.moveIndex + 1];
             const opponentResponse = nextMove?.san;
 
-            let text: string;
-            if (move.annotation === '??' || move.annotation === '?') {
-                text = await geminiService.explainBlunder({
-                    fenBefore: move.fenBefore,
-                    fenAfter,
-                    movePlayed: move.san,
-                    bestMoveSan: move.bestMoveSan,
-                    lostCp: Math.abs(move.annotationDelta ?? 0),
-                    pgn: pgnMoves,
-                    playerColor,
-                    opponentResponse,
-                }, i18n.language);
-            } else {
-                text = await geminiService.analyzeMove({
-                    fenBefore: move.fenBefore,
-                    fenAfter,
-                    movePlayed: move.san,
-                    annotation: move.annotation,
-                    bestMoveSan: move.bestMoveSan,
-                    pgn: pgnMoves,
-                    playerColor,
-                    opponentResponse,
-                }, i18n.language);
-            }
+            // Engine evaluations (pawns, player's perspective) before and after the move
+            const sign = playerColor === 'w' ? 1 : -1;
+            const toPawns = (m?: MoveReportData) => m === undefined ? undefined
+                : (m.mateBefore !== undefined ? (m.mateBefore > 0 ? 10 : -10) : m.cpBefore / 100) * sign;
+
+            const text = await geminiService.analyzeMove({
+                fenBefore: move.fenBefore,
+                fenAfter,
+                movePlayed: move.san,
+                annotation: move.annotation,
+                bestMoveSan: move.bestMoveSan,
+                evalBefore: toPawns(move),
+                evalAfter: nextMove ? toPawns(nextMove) : undefined,
+                lostPawns: move.annotationDelta !== undefined ? Math.abs(move.annotationDelta) / 100 : undefined,
+                pgn: pgnMoves,
+                playerColor,
+                opponentResponse,
+            }, i18n.language);
             setExplanations(prev => ({ ...prev, [move.moveIndex]: text }));
-        } catch (e: any) {
-            setExplanations(prev => ({ ...prev, [move.moveIndex]: `Error: ${e.message}` }));
+        } catch (e) {
+            setExplanations(prev => ({ ...prev, [move.moveIndex]: `⚠️ ${aiErrorMessage(e, t)}` }));
         } finally {
             setLoadingSet(prev => { const n = new Set(prev); n.delete(move.moveIndex); return n; });
         }

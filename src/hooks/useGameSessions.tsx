@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useCallback, type React
 import { storageService } from '@/lib/storage';
 
 const GAME_SESSIONS_KEY = 'caissa_game_sessions';
+const MAX_COMPLETED_SESSIONS = 50;
 
 export interface GameSession {
     id: string;
@@ -52,10 +53,13 @@ export const GameSessionsProvider: React.FC<{ children: ReactNode }> = ({ childr
         loadSessions();
     }, []);
 
-    // Save sessions whenever they change
+    // Save sessions whenever they change. Finished games are kept (for their
+    // reports) up to a limit, so storage doesn't grow forever.
     useEffect(() => {
         if (isLoaded) {
-            storageService.set(GAME_SESSIONS_KEY, sessions);
+            let completed = 0;
+            const pruned = sessions.filter(s => s.isComplete ? ++completed <= MAX_COMPLETED_SESSIONS : true);
+            storageService.set(GAME_SESSIONS_KEY, pruned);
         }
     }, [sessions, isLoaded]);
 

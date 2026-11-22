@@ -6,11 +6,14 @@ const ReactChessboard = ReactChessboardBase as any;
 import { useStockfish } from '@/hooks/useStockfish';
 import { Button, Dialog, Icon, IconButton } from '@/components/m3';
 import { AnalysisPanel } from './AnalysisPanel';
+import { TheoryPanel } from './TheoryPanel';
+import { exploreOpenings, loadOpenings, positionKey, type OpeningLine, type OpeningsDb } from '@/lib/chess/openingExplorer';
 import { GameHeader, PlayerStrip } from './GameHeader';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { usePlayerStats } from '@/hooks/usePlayerStats';
-import { getPlayerEval } from '@/lib/chess/eval';
+import { botSearch, engineOptionCommands, getPlayerEval, hintSearch } from '@/lib/chess/eval';
+import { formatLine, uciLineToSan } from '@/lib/ai/gemini';
 import { cn } from '@/lib/utils';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
 import { audioService } from '@/lib/audio';
@@ -59,8 +62,12 @@ interface ChessboardProps {
     onGameReport?: (moves: MoveReportData[]) => void;
     onShowReport?: () => void;
     isVisible?: boolean;
-    /** Renders the side panel (tabs, chat…) next to the board, receiving the analysis panel. */
-    renderSidePanel?: (analysisPanel: React.ReactNode) => React.ReactNode;
+    /** Renders the side panel (tabs, chat…) next to the board, receiving the analysis and theory panels. */
+    renderSidePanel?: (panels: { analysis: React.ReactNode; theory: React.ReactNode }) => React.ReactNode;
+    /** Called when the named opening on the board changes (deepest known line). */
+    onOpeningChange?: (opening: OpeningLine | null, exactMatch: boolean) => void;
+    /** Leaves the board and goes back to the games list. */
+    onExitGame?: () => void;
 }
 
 interface PendingPromotion {
@@ -96,6 +103,8 @@ export const Chessboard = ({
     onShowReport,
     isVisible = true,
     renderSidePanel,
+    onOpeningChange,
+    onExitGame,
 }: ChessboardProps) => {
     const engineColor = playerColor === 'w' ? 'b' : 'w';
     const { t } = useTranslation();
@@ -128,7 +137,7 @@ export const Chessboard = ({
         return g;
     });
     
-    const { isReady, evaluation, setPosition, go, setSkillLevel, sendCommand, stop } = useStockfish();
+    const { isReady, evaluation, setPosition, go, sendCommand, stop } = useStockfish();
     const [fen, setFen] = useState(game.fen());
     const [difficulty, setDifficulty] = useState(initialDifficulty ?? 5);
     const [optionSquares, setOptionSquares] = useState<Record<string, any>>({});
@@ -148,7 +157,7 @@ export const Chessboard = ({
     useEffect(() => { isVisibleRef.current = isVisible; }, [isVisible]);
     // Stash the engine's computed move so we can replay it instantly on return
     const pendingEngineMoveRef = useRef<string | null>(null);
-    const moveDataRef = useRef<Array<{ cp: number; mate?: number; bestMove?: string }>>([]);
+    const moveDataRef = useRef<Array<{ cp: number; mate?: number; bestMove?: string; pv?: string }>>([]);
     const annotationHistoryRef = useRef<Array<{ san: string; annotation: '??' | '?' | '?!' | '!?' | '!' | '!!'; delta: number } | null>>([]);
     const reviewIndexRef = useRef<number | null>(null);
     const gameOverRef = useRef<GameOverReason>(null);
@@ -172,6 +181,7 @@ export const Chessboard = ({
             cp: whiteCp,
             mate: whiteMate,
             bestMove: evaluation.bestMove,
+            pv: evaluation.pvh,
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [evaluation?.bestMove]);
@@ -194,11 +204,35 @@ export const Chessboard = ({
                     tempGame.move(move);
                     history.push(tempGame.fen());
                 }
-            } catch (e) {}
+            } catch { /* invalid PGN: keep the start position */ }
             return history;
         }
         return [initialFen ?? new Chess().fen()];
     });
+    // Opening explorer (database loaded lazily)
+    const [openingsDb, setOpeningsDb] = useState<OpeningsDb | null>(null);
+    useEffect(() => { loadOpenings().then(setOpeningsDb).catch(e => console.error('Openings DB', e)); }, []);
+    const explorer = React.useMemo(() => {
+        if (!openingsDb) return null;
+        const keys = new Set(positionHistory.map(positionKey));
+        keys.add(positionKey(fen));
+        return exploreOpenings(openingsDb, game.history(), fen, keys);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [openingsDb, fen]);
+    const openingName = explorer?.current?.name;
+    // Plies already on the board when this game was opened: don't re-announce those openings.
+    const initialPliesRef = useRef(game.history().length);
+    useEffect(() => {
+        if (!explorer) return;
+        const current = explorer.current ?? null;
+        const plies = game.history().length;
+        onOpeningChange?.(current, !!current && current.moves.length === plies && plies > initialPliesRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [openingName, explorer]);
+    // Preview arrow from the theory tab (cleared on every move)
+    const [previewUci, setPreviewUci] = useState<string | null>(null);
+    useEffect(() => { setPreviewUci(null); }, [fen]);
+
     // null = live game, number = reviewing that index in positionHistory
     const [reviewIndex, setReviewIndex] = useState<number | null>(null);
 
@@ -228,7 +262,7 @@ export const Chessboard = ({
             setShowGameOverDialog(true);
             audioService.play('notify');
             const result = winnerColor === (playerColor === 'w' ? 'white' : 'black') ? 'win' : 'loss';
-            result === 'win' ? hapticsService.vibrateSuccess() : hapticsService.vibrateNotify();
+            if (result === 'win') hapticsService.vibrateSuccess(); else hapticsService.vibrateNotify();
             onGameEnd?.(result, difficulty, 'Checkmate', report);
             onGameReport?.(report);
         } else if (g.isStalemate()) {
@@ -287,55 +321,27 @@ export const Chessboard = ({
     }, [fen, gameOverReason]);
 
 
-    // Unified Engine Configuration and Search
+    // Unified Engine Configuration and Search.
+    // Player's turn → hint strength (suggested move) + full-depth evaluation baseline.
+    // Engine's turn → opponent difficulty.
+    const runSearch = (position: Chess) => {
+        const search = position.turn() === playerColor
+            ? hintSearch(getHintStrengthLevel(hintStrength), hintStrength === 0, difficulty)
+            : botSearch(difficulty);
+        stop();
+        engineOptionCommands(search).forEach(sendCommand);
+        setPosition(position.fen());
+        go({ depth: search.depth, movetime: search.movetime });
+    };
+
     useEffect(() => {
+        // Also runs on finished games: Stockfish reports "mate 0" for a mated side,
+        // which keeps the evaluation consistent with the final position.
         if (isReady) {
-            let searchDepth = 15;
-
-            if (game.turn() === playerColor) {
-                // Player's turn: configure analysis strength based on hintStrength setting
-                const level = getHintStrengthLevel(hintStrength);
-
-                if (hintStrength === 0) {
-                    // Auto: mirror the opponent's configured difficulty
-                    if (difficulty === 24) {
-                        sendCommand('setoption name UCI_LimitStrength value false');
-                        sendCommand('setoption name Skill Level value 20');
-                    } else {
-                        const elo = 800 + (difficulty / 20) * (2500 - 800);
-                        sendCommand('setoption name UCI_LimitStrength value true');
-                        sendCommand(`setoption name UCI_Elo value ${Math.floor(elo)}`);
-                        sendCommand(`setoption name Skill Level value ${difficulty}`);
-                    }
-                    searchDepth = 15;
-                } else if (level.elo !== null) {
-                    // Fixed ELO-limited level
-                    sendCommand('setoption name UCI_LimitStrength value true');
-                    sendCommand(`setoption name UCI_Elo value ${level.elo}`);
-                    sendCommand(`setoption name Skill Level value ${level.skillLevel}`);
-                    searchDepth = level.depth;
-                } else {
-                    // Max strength (no limit)
-                    sendCommand('setoption name UCI_LimitStrength value false');
-                    sendCommand('setoption name Skill Level value 20');
-                    searchDepth = level.depth;
-                }
-            } else {
-                // Bot's turn: apply the user-selected opponent difficulty
-                setSkillLevel(difficulty === 24 ? 20 : difficulty);
-                if (difficulty === 24) {
-                    sendCommand('setoption name UCI_LimitStrength value false');
-                } else {
-                    const elo = 800 + (difficulty / 20) * (2500 - 800);
-                    sendCommand('setoption name UCI_LimitStrength value true');
-                    sendCommand(`setoption name UCI_Elo value ${Math.floor(elo)}`);
-                }
-            }
-
-            setPosition(fen);
-            go({ depth: searchDepth });
+            runSearch(game);
         }
-    }, [fen, difficulty, hintStrength, isReady, setPosition, go, setSkillLevel, sendCommand, game]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [fen, difficulty, hintStrength, isReady, game]);
 
     // Notify parent of state changes
     useEffect(() => {
@@ -347,6 +353,8 @@ export const Chessboard = ({
     useEffect(() => {
         if (!annotationsEnabled) { annotationPendingRef.current = false; return; }
         if (!annotationPendingRef.current) return;
+        // Wait for the final result of the search (bestmove), not intermediate depths
+        if (!evaluation?.bestMove) return;
         // Must be engine's turn → player just moved
         if (gameRef.current.turn() !== engineColor) return;
 
@@ -416,9 +424,7 @@ export const Chessboard = ({
                 setResumeTrigger(n => n + 1);
             } else {
                 // No cached move — restart analysis
-                setPosition(gameRef.current.fen());
-                const level = getHintStrengthLevel(hintStrength);
-                go({ depth: level.depth });
+                runSearch(gameRef.current);
             }
             pendingEngineMoveRef.current = null;
         }
@@ -573,6 +579,7 @@ export const Chessboard = ({
     };
 
     const confirmResetGame = () => {
+        initialPliesRef.current = 0;
         const newGame = new Chess();
         setGame(newGame);
         setFen(newGame.fen());
@@ -686,7 +693,7 @@ export const Chessboard = ({
                     const prom = bestMove.length > 4 ? bestMove[4] as PieceSymbol : undefined;
                     const testMove = testGame.move({ from, to, promotion: prom });
                     bestMoveSan = testMove?.san;
-                } catch {}
+                } catch { /* best move not legal here: skip */ }
             } else {
                 // Best move is the same as played — don't show it to avoid contradictions
                 bestMove = undefined;
@@ -858,7 +865,14 @@ export const Chessboard = ({
     const boardArrows = (() => {
         const arrs: any[] = [];
         if (reviewIndex === null) {
-            if ((showBestMove || showHint) && evaluation?.bestMove) {
+            if (previewUci) {
+                arrs.push({
+                    startSquare: previewUci.substring(0, 2),
+                    endSquare: previewUci.substring(2, 4),
+                    color: 'rgba(66, 133, 244, 0.85)'
+                });
+            }
+            if ((showBestMove || showHint) && evaluation?.bestMove && evaluation.bestMove !== previewUci) {
                 arrs.push({
                     startSquare: evaluation.bestMove.substring(0, 2),
                     endSquare: evaluation.bestMove.substring(2, 4),
@@ -933,11 +947,43 @@ export const Chessboard = ({
     const { winPct } = getPlayerEval(displayedEvaluation, displayFen, playerColor);
     const gameActive = game.history().length > 0 && !gameOverReason;
 
+    // Data for "analyze my last move": position before/after, engine evals and alternative.
+    const lastMoveInfo = (() => {
+        const verbose = game.history({ verbose: true });
+        let i = verbose.length - 1;
+        while (i >= 0 && verbose[i].color !== playerColor) i--;
+        if (i < 0) return null;
+        const toPlayer = (d?: { cp: number; mate?: number }) => d === undefined ? undefined
+            : (d.mate !== undefined ? (d.mate > 0 ? 10 : -10) : d.cp / 100) * (playerColor === 'w' ? 1 : -1);
+        const before = moveDataRef.current[i];
+        const after = moveDataRef.current[i + 1];
+        const fenBefore = positionHistory[i] ?? verbose[i].before;
+        const fenAfter = positionHistory[i + 1] ?? verbose[i].after;
+        const playedUci = verbose[i].from + verbose[i].to;
+        const bestMoveSan = before?.bestMove && before.bestMove.slice(0, 4) !== playedUci
+            ? uciLineToSan(fenBefore, before.bestMove, 1)[0] : undefined;
+        const sans = verbose.slice(0, i + 1).map(m => m.san);
+        return {
+            san: verbose[i].san,
+            fenBefore,
+            fenAfter,
+            evalBefore: toPlayer(before),
+            evalAfter: toPlayer(after),
+            bestMoveSan,
+            annotation: annotationHistoryRef.current[i]?.annotation,
+            opponentResponse: verbose[i + 1]?.san,
+            engineLineAfter: after?.pv ? formatLine(fenAfter, uciLineToSan(fenAfter, after.pv, 6)) : undefined,
+            pgn: sans.map((m, k) => (k % 2 === 0 ? `${k / 2 + 1}. ${m}` : m)).join(' '),
+        };
+    })();
+
     const analysisPanel = (
         <AnalysisPanel
             evaluation={displayedEvaluation}
             fen={displayFen}
-            lastMove={[...game.history({ verbose: true })].reverse().find(m => m.color === playerColor)?.san || null}
+            lastMove={lastMoveInfo}
+            pgn={game.history().map((m, k) => (k % 2 === 0 ? `${k / 2 + 1}. ${m}` : m)).join(' ')}
+            openingName={openingName}
             showBestMove={showBestMove}
             playerColor={playerColor}
             isReviewMode={reviewIndex !== null}
@@ -989,6 +1035,8 @@ export const Chessboard = ({
                         <div className="relative aspect-square min-w-0 flex-1 overflow-hidden rounded-lg shadow-elevation-1">
                             <ReactChessboard
                                 options={{
+                                    id: 'caissa-main-board',
+                                    showAnimations: isVisible,
                                     position: displayFen,
                                     boardOrientation: playerColor === 'b' ? 'black' : 'white',
                                     onPieceDrop: handlePieceDrop,
@@ -1057,6 +1105,7 @@ export const Chessboard = ({
 
                     {/* Board toolbar */}
                     <div className="flex w-full items-center gap-1 rounded-full bg-surface-container-high p-1.5">
+                        {onExitGame && <IconButton icon="arrow_back" label={t('myGames')} onClick={onExitGame} />}
                         <IconButton icon="restart_alt" label={t('newGame')} onClick={resetGame} />
                         <IconButton
                             icon="undo"
@@ -1105,7 +1154,19 @@ export const Chessboard = ({
                 </div>
             </div>
 
-            {renderSidePanel ? renderSidePanel(analysisPanel) : analysisPanel}
+            {renderSidePanel ? renderSidePanel({
+                analysis: analysisPanel,
+                theory: (
+                    <TheoryPanel
+                        explorer={explorer}
+                        fen={fen}
+                        playerColor={playerColor}
+                        plies={game.history().length}
+                        previewUci={previewUci}
+                        onPreview={setPreviewUci}
+                    />
+                ),
+            }) : analysisPanel}
 
             {/* Game over dialog */}
             <Dialog

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { Icon, type IconName } from './Icon';
 import { IconButton } from './Button';
+import { useBackHandler } from '@/lib/backHandler';
 
 /* ─────────────────────────────────── Dialog ──────────────────────────────── */
 
@@ -23,6 +24,7 @@ interface DialogProps {
 
 /** M3 basic dialog: 28dp radius, surface-container-high, right-aligned text actions. */
 export const Dialog = ({ open, onClose, icon, headline, supportingText, children, actions, className, dismissible = true, contained }: DialogProps) => {
+    useBackHandler(open && !!onClose && dismissible, () => onClose?.());
     React.useEffect(() => {
         if (!open || !onClose || !dismissible) return;
         const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -81,6 +83,7 @@ interface FullScreenDialogProps {
  * (M3 adaptive pattern).
  */
 export const FullScreenDialog = ({ open, onClose, title, actions, children, maxWidth = 'sm:max-w-3xl' }: FullScreenDialogProps) => {
+    useBackHandler(open, onClose);
     React.useEffect(() => {
         if (!open) return;
         const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };

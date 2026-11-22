@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     BarChart as RBarChart,
@@ -13,6 +13,8 @@ import { useGameSessions } from '@/hooks/useGameSessions';
 import { RatingChart } from './RatingChart';
 import { AvatarDisplay, AvatarPicker } from './AvatarPicker';
 import { geminiService } from '@/lib/ai/gemini';
+import { aiErrorMessage } from '@/lib/ai/errors';
+import { storageService } from '@/lib/storage';
 import { GameReport } from '@/components/Chess/GameReport';
 import type { MoveReportData } from '@/components/Chess/Chessboard';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -21,6 +23,7 @@ import {
     Button,
     Card,
     CardHeader,
+    Chip,
     CircularProgress,
     Dialog,
     Icon,
@@ -81,6 +84,16 @@ const getAchievements = (stats: PlayerStats): Achievement[] => [
     }
 ];
 
+const AI_ANALYSES_KEY = 'ai_profile_analyses';
+const MAX_SAVED_ANALYSES = 5;
+
+interface SavedAnalysis {
+    text: string;
+    createdAt: number;
+    gamesPlayed: number;
+    rating: number;
+}
+
 const StatTile = ({ value, label, tone = 'text-on-surface' }: { value: React.ReactNode; label: string; tone?: string }) => (
     <div className="flex flex-col gap-1 rounded-lg bg-surface-container-highest p-4">
         <p className={cn('text-headline-small tabular-nums leading-tight', tone)}>{value}</p>
@@ -98,9 +111,17 @@ export const ProfilePage: React.FC = () => {
     const [showResetConfirm, setShowResetConfirm] = useState(false);
     const [reportModal, setReportModal] = useState<{ moves: MoveReportData[]; result: 'win' | 'loss' | 'draw'; playerColor: 'w' | 'b'; difficulty?: number; accuracy?: number } | null>(null);
     const [showAvatarPicker, setShowAvatarPicker] = useState(false);
-    const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
+    // AI coach reports are persisted (latest first) so they survive restarts and regenerations.
+    const [analyses, setAnalyses] = useState<SavedAnalysis[]>([]);
+    const [selectedAnalysis, setSelectedAnalysis] = useState(0);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [analysisError, setAnalysisError] = useState<string | null>(null);
+    useEffect(() => {
+        storageService.get<SavedAnalysis[]>(AI_ANALYSES_KEY).then(saved => {
+            if (Array.isArray(saved)) setAnalyses(saved);
+        });
+    }, []);
+    const shownAnalysis = analyses[selectedAnalysis] ?? null;
 
     const winRate = stats.gamesPlayed > 0
         ? Math.round((stats.wins / stats.gamesPlayed) * 100)
@@ -203,7 +224,6 @@ export const ProfilePage: React.FC = () => {
     const handleAiAnalysis = async () => {
         setIsAnalyzing(true);
         setAnalysisError(null);
-        setAiAnalysis(null);
         try {
             const result = await geminiService.analyzeProfile({
                 playerName: stats.playerName,
@@ -218,10 +238,14 @@ export const ProfilePage: React.FC = () => {
                 phaseLosses: stats.phaseLosses,
                 gameHistory: stats.gameHistory,
             }, i18n.language);
-            setAiAnalysis(result);
-        } catch (e: any) {
+            const entry: SavedAnalysis = { text: result, createdAt: Date.now(), gamesPlayed: stats.gamesPlayed, rating: stats.currentRating };
+            const next = [entry, ...analyses].slice(0, MAX_SAVED_ANALYSES);
+            setAnalyses(next);
+            setSelectedAnalysis(0);
+            storageService.set(AI_ANALYSES_KEY, next);
+        } catch (e) {
             console.error('AI Profile Analysis Error:', e);
-            setAnalysisError(e.message || 'Unknown error');
+            setAnalysisError(aiErrorMessage(e, t));
         } finally {
             setIsAnalyzing(false);
         }
@@ -516,7 +540,7 @@ export const ProfilePage: React.FC = () => {
                     subtitle={t('aiCoachAnalysisDesc') || 'Get personalized improvement tips'}
                 />
 
-                {!aiAnalysis && !isAnalyzing && (
+                {!shownAnalysis && !isAnalyzing && (
                     <div className="flex flex-col gap-2">
                         <Button
                             icon="wand_stars"
@@ -535,13 +559,6 @@ export const ProfilePage: React.FC = () => {
                     </div>
                 )}
 
-                {isAnalyzing && (
-                    <div className="flex items-center gap-3 py-6 text-tertiary">
-                        <CircularProgress size={24} />
-                        <span className="text-body-medium text-on-surface-variant">{t('analyzingProfile') || 'Analyzing your profile...'}</span>
-                    </div>
-                )}
-
                 {analysisError && (
                     <div className="flex flex-col gap-2 rounded-lg bg-error-container p-4 text-on-error-container">
                         <p className="text-title-small">{t('analysisError') || 'Analysis error'}</p>
@@ -552,14 +569,52 @@ export const ProfilePage: React.FC = () => {
                     </div>
                 )}
 
-                {aiAnalysis && (
+                {shownAnalysis && (
                     <div className="flex flex-col gap-3">
-                        <div className="rounded-lg bg-surface p-4 text-on-surface">
-                            <Markdown compact>{aiAnalysis}</Markdown>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-small text-on-surface-variant">
+                            <Icon name="schedule" size={16} />
+                            <span>
+                                {t('aiAnalysisGeneratedAt', { date: new Date(shownAnalysis.createdAt).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }) })}
+                                {' · '}{t('aiAnalysisBasedOn', { count: shownAnalysis.gamesPlayed })}
+                            </span>
                         </div>
-                        <Button variant="text" icon="wand_stars" className="self-start text-tertiary" onClick={handleAiAnalysis}>
-                            {t('refreshAnalysis') || 'Refresh analysis'}
-                        </Button>
+                        {selectedAnalysis === 0 && stats.gamesPlayed > shownAnalysis.gamesPlayed && (
+                            <p className="rounded-md bg-surface px-3 py-2 text-body-small text-on-surface">
+                                {t('aiAnalysisNewGames', { count: stats.gamesPlayed - shownAnalysis.gamesPlayed })}
+                            </p>
+                        )}
+                        <div className="rounded-lg bg-surface p-4 text-on-surface">
+                            <Markdown compact>{shownAnalysis.text}</Markdown>
+                        </div>
+                        {isAnalyzing ? (
+                            <div className="flex items-center gap-3 py-2 text-tertiary">
+                                <CircularProgress size={20} />
+                                <span className="text-body-medium text-on-surface-variant">{t('analyzingProfile') || 'Analyzing your profile...'}</span>
+                            </div>
+                        ) : (
+                            <Button variant="text" icon="wand_stars" className="self-start text-tertiary" onClick={handleAiAnalysis} disabled={stats.gamesPlayed === 0}>
+                                {t('refreshAnalysis') || 'Refresh analysis'}
+                            </Button>
+                        )}
+                        {analyses.length > 1 && (
+                            <div className="flex flex-col gap-2">
+                                <p className="text-label-medium text-on-surface-variant">{t('aiAnalysisHistory')}</p>
+                                <div className="flex flex-wrap gap-2">
+                                    {analyses.map((a, i) => (
+                                        <Chip key={a.createdAt} kind="filter" selected={i === selectedAnalysis} onClick={() => setSelectedAnalysis(i)}>
+                                            {i === 0 ? `${t('aiAnalysisCurrent')} · ` : ''}{new Date(a.createdAt).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' })}
+                                        </Chip>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {!shownAnalysis && isAnalyzing && (
+                    <div className="flex items-center gap-3 py-6 text-tertiary">
+                        <CircularProgress size={24} />
+                        <span className="text-body-medium text-on-surface-variant">{t('analyzingProfile') || 'Analyzing your profile...'}</span>
                     </div>
                 )}
             </Card>

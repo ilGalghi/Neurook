@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStats } from '@/hooks/usePlayerStats';
-import { geminiService } from '@/lib/ai/gemini';
+import { DEFAULT_ANALYSIS_MODEL, DEFAULT_CHAT_MODEL, geminiService } from '@/lib/ai/gemini';
+import { useGeminiModels } from '@/lib/ai/useGeminiModels';
 import { Button, Icon, IconButton, Radio, SelectField, TextField, type IconName } from '@/components/m3';
 import { cn } from '@/lib/utils';
 
@@ -20,13 +21,6 @@ const EXPERIENCE_LEVELS: ExperienceLevel[] = [
     { difficulty: 15, rating: 2000, icon: 'trophy',       labelKey: 'expAdvanced',     descKey: 'expAdvancedDesc'     },
 ];
 
-const GEMINI_MODELS = [
-    { value: 'gemini-3.1-pro-preview',      label: 'Gemini 3.1 Pro — SOTA reasoning ($2/$12)'         },
-    { value: 'gemini-3-flash-preview',      label: 'Gemini 3 Flash — Intelligent + fast ($0.50/$3)'    },
-    { value: 'gemini-2.5-flash',            label: 'Gemini 2.5 Flash — Balanced ($0.30/$2.50)'         },
-    { value: 'gemini-3.1-flash-lite-preview', label: 'Gemini 3.1 Flash Lite — Cost-efficient ($0.25/$1.50)' },
-    { value: 'gemini-flash-lite-latest',    label: 'Gemini Flash-Lite Latest — Always updated ($0.10/$0.40)' },
-];
 
 interface OnboardingScreenProps {
     onComplete: () => void;
@@ -41,8 +35,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
     const [isAnimating, setIsAnimating] = useState(false);
     const [apiKey, setApiKey] = useState('');
     const [showKey, setShowKey] = useState(false);
-    const [defaultModel, setDefaultModel] = useState('gemini-2.5-flash');
-    const [analysisModel, setAnalysisModel] = useState('gemini-3-flash-preview');
+    const [defaultModel, setDefaultModel] = useState(DEFAULT_CHAT_MODEL);
+    const [analysisModel, setAnalysisModel] = useState(DEFAULT_ANALYSIS_MODEL);
+    const { models: availableModels } = useGeminiModels(step === 3 ? apiKey : '');
 
     const handleNameContinue = () => {
         if (name.trim()) setStep(2);
@@ -121,7 +116,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                         <div className="flex flex-col gap-5">
                             <div className="relative w-fit">
                                 <div className="flex size-24 items-center justify-center rounded-xl bg-primary-container">
-                                    <img src="/logo/web/icon-192.png" alt="Caissa Node" className="size-16 rounded-lg" />
+                                    <img src={`${import.meta.env.BASE_URL}logo/web/icon-192.png`} alt="Caissa Node" className="size-16 rounded-lg" />
                                 </div>
                                 <span className="absolute -right-2 -top-2 flex size-9 items-center justify-center rounded-full bg-tertiary-container text-on-tertiary-container shadow-elevation-1">
                                     <Icon name="wand_stars" size={20} />
@@ -228,7 +223,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                                         value={defaultModel}
                                         onChange={(e) => setDefaultModel(e.target.value)}
                                     >
-                                        {GEMINI_MODELS.map(m => (
+                                        {availableModels.map(m => (
                                             <option key={m.value} value={m.value}>{m.label}</option>
                                         ))}
                                     </SelectField>
@@ -238,7 +233,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                                         value={analysisModel}
                                         onChange={(e) => setAnalysisModel(e.target.value)}
                                     >
-                                        {GEMINI_MODELS.map(m => (
+                                        {availableModels.map(m => (
                                             <option key={m.value} value={m.value}>{m.label}</option>
                                         ))}
                                     </SelectField>

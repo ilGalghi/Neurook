@@ -147,6 +147,15 @@ import balanceFill from '@material-symbols/svg-400/rounded/balance-fill.svg?raw'
 import replay from '@material-symbols/svg-400/rounded/replay.svg?raw';
 import replayFill from '@material-symbols/svg-400/rounded/replay-fill.svg?raw';
 
+import menuBookIcon from '@material-symbols/svg-400/rounded/menu_book.svg?raw';
+import menuBookIconFill from '@material-symbols/svg-400/rounded/menu_book-fill.svg?raw';
+
+import schoolIcon from '@material-symbols/svg-400/rounded/school.svg?raw';
+import schoolIconFill from '@material-symbols/svg-400/rounded/school-fill.svg?raw';
+
+import autorenewIcon from '@material-symbols/svg-400/rounded/autorenew.svg?raw';
+import autorenewIconFill from '@material-symbols/svg-400/rounded/autorenew-fill.svg?raw';
+
 export const ICONS = {
     home: [home, homeFill],
     sports_esports: [sportsEsports, sportsEsportsFill],
@@ -221,6 +230,9 @@ export const ICONS = {
     stars: [stars, starsFill],
     balance: [balance, balanceFill],
     replay: [replay, replayFill],
+    menu_book: [menuBookIcon, menuBookIconFill],
+    school: [schoolIcon, schoolIconFill],
+    autorenew: [autorenewIcon, autorenewIconFill],
 } as const;
 
 export type IconName = keyof typeof ICONS;

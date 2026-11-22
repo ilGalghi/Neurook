@@ -1,50 +1,50 @@
-import { app, BrowserWindow, ipcMain } from "electron";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
-const __dirname$1 = path.dirname(fileURLToPath(import.meta.url));
-process.env.DIST = path.join(__dirname$1, "../dist");
-process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : path.join(__dirname$1, "../public");
-let win;
-const VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];
-const publicDir = process.env.VITE_PUBLIC || "";
-function createWindow() {
-  win = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    icon: path.join(publicDir, "logo/web/icon-512.png"),
-    webPreferences: {
-      preload: path.join(__dirname$1, "preload.js"),
-      nodeIntegration: true,
-      contextIsolation: false,
-      webSecurity: false
-    }
-  });
-  win.webContents.on("did-finish-load", () => {
-    win?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString());
-  });
-  if (VITE_DEV_SERVER_URL) {
-    win.loadURL(VITE_DEV_SERVER_URL);
-    win.webContents.openDevTools();
-  } else {
-    win.loadFile(path.join(process.env.DIST || "", "index.html"));
-  }
-  win.webContents.on("before-input-event", (event, input) => {
-    if (input.key === "F12" || input.control && input.shift && input.key === "I") {
-      win?.webContents.toggleDevTools();
-    }
+import { app as s, protocol as p, BrowserWindow as d, ipcMain as w, shell as f, net as m } from "electron";
+import { fileURLToPath as g, pathToFileURL as u } from "node:url";
+import n from "node:path";
+const r = n.dirname(g(import.meta.url));
+process.env.DIST = n.join(r, "../dist");
+process.env.VITE_PUBLIC = s.isPackaged ? process.env.DIST : n.join(r, "../public");
+let e;
+const i = "app";
+p.registerSchemesAsPrivileged([
+  { scheme: i, privileges: { standard: !0, secure: !0, supportFetchAPI: !0, stream: !0 } }
+]);
+function v() {
+  const t = n.resolve(process.env.DIST || "");
+  p.handle(i, (o) => {
+    const { pathname: a } = new URL(o.url), l = n.resolve(t, "." + decodeURIComponent(a === "/" ? "/index.html" : a));
+    return l.startsWith(t + n.sep) ? m.fetch(u(l).toString()) : new Response("Not found", { status: 404 });
   });
 }
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") {
-    app.quit();
-  }
+const c = process.env.VITE_DEV_SERVER_URL, R = process.env.VITE_PUBLIC || "";
+function h() {
+  e = new d({
+    width: 1280,
+    height: 800,
+    icon: n.join(R, "logo/web/icon-512.png"),
+    webPreferences: {
+      // CommonJS preload (see vite.config.ts) exposing a minimal IPC bridge
+      preload: n.join(r, "preload.cjs"),
+      // Secure defaults: the renderer has no Node.js access.
+      contextIsolation: !0,
+      nodeIntegration: !1,
+      sandbox: !0
+    }
+  }), e.webContents.on("did-finish-load", () => {
+    e?.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString());
+  }), c ? (e.loadURL(c), e.webContents.openDevTools()) : e.loadURL(`${i}://caissa/index.html`), e.webContents.setWindowOpenHandler(({ url: t }) => (/^https?:/.test(t) && f.openExternal(t), { action: "deny" })), e.webContents.on("before-input-event", (t, o) => {
+    (o.key === "F12" || o.control && o.shift && o.key === "I") && e?.webContents.toggleDevTools();
+  });
+}
+s.on("window-all-closed", () => {
+  process.platform !== "darwin" && s.quit();
 });
-app.on("activate", () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
-    createWindow();
-  }
+s.on("activate", () => {
+  d.getAllWindows().length === 0 && h();
 });
-ipcMain.on("log", (event, arg) => {
-  console.log("[Renderer]", arg);
+w.on("log", (t, o) => {
+  console.log("[Renderer]", o);
 });
-app.whenReady().then(createWindow);
+s.whenReady().then(() => {
+  v(), h();
+});

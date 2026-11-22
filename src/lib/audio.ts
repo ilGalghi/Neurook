@@ -1,5 +1,15 @@
 type SoundName = 'move' | 'capture' | 'notify';
 
+const BASE = import.meta.env.BASE_URL;
+const SOUND_URLS: Record<SoundName, string> = {
+  move: `${BASE}sounds/move.mp3`,
+  capture: `${BASE}sounds/capture.mp3`,
+  notify: `${BASE}sounds/notify.mp3`,
+};
+
+/** Resolve after `ms` with `false` — used to never wait forever on AudioContext.resume(). */
+const timeout = (ms: number) => new Promise<false>(r => setTimeout(() => r(false), ms));
+
 export class AudioService {
   private ctx: AudioContext | null = null;
   private buffers: Map<SoundName, AudioBuffer> = new Map();
@@ -32,11 +42,7 @@ export class AudioService {
   private async preloadSounds(): Promise<void> {
     if (!this.ctx) return;
 
-    const soundFiles: Record<SoundName, string> = {
-      move: '/sounds/move.mp3',
-      capture: '/sounds/capture.mp3',
-      notify: '/sounds/notify.mp3',
-    };
+    const soundFiles = SOUND_URLS;
 
     const entries = Object.entries(soundFiles) as [SoundName, string][];
 
@@ -66,89 +72,73 @@ export class AudioService {
    * Resume the AudioContext on first user interaction.
    * Browsers require this before any audio can play.
    */
+  /**
+   * Keep the AudioContext running. Browsers / Android WebView start it
+   * 'suspended' and suspend it again when the app goes to background, so the
+   * listeners stay installed for the whole session (they are cheap no-ops while
+   * the context is running).
+   */
   private setupUnlock(): void {
-    if (!this.ctx) return;
-
-    // Already running — no unlock needed
-    if (this.ctx.state === 'running') {
-      console.log('[Audio] AudioContext already running, no unlock needed');
-      return;
-    }
+    if (!this.ctx || this.unlockBound) return;
 
     const unlock = () => {
-      if (!this.ctx || this.ctx.state === 'running') {
-        this.removeUnlockListeners();
-        return;
+      if (this.ctx && this.ctx.state !== 'running') {
+        this.ctx.resume().catch(() => { /* will retry on next gesture */ });
       }
-
-      this.ctx.resume().then(() => {
-        console.log('[Audio] AudioContext unlocked (resumed)');
-        this.removeUnlockListeners();
-      }).catch(e => {
-        console.warn('[Audio] Failed to resume AudioContext:', e);
-      });
     };
-
     this.unlockBound = unlock;
 
-    // Listen on multiple events to maximize the chance of unlocking
-    const events = ['touchstart', 'touchend', 'mousedown', 'click', 'keydown'];
-    for (const event of events) {
+    for (const event of ['pointerdown', 'touchend', 'keydown']) {
       window.addEventListener(event, unlock, { capture: true, passive: true });
     }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') unlock();
+    });
   }
 
-  private removeUnlockListeners(): void {
-    if (!this.unlockBound) return;
-
-    const events = ['touchstart', 'touchend', 'mousedown', 'click', 'keydown'];
-    for (const event of events) {
-      window.removeEventListener(event, this.unlockBound, { capture: true } as EventListenerOptions);
-    }
-    this.unlockBound = null;
+  /** Fallback when Web Audio is unavailable/suspended: plain HTMLAudioElement. */
+  private playWithElement(sound: SoundName): void {
+    try {
+      const el = new Audio(SOUND_URLS[sound]);
+      el.volume = 1;
+      el.play().catch(() => { /* autoplay blocked: nothing else we can do */ });
+    } catch { /* ignore */ }
   }
 
   async play(sound: SoundName): Promise<void> {
     if (this.muted) return;
 
-    // Wait for initialization if still loading
+    // Wait (briefly) for the initial load
     if (this.loadPromise) {
-      try {
-        await this.loadPromise;
-      } catch {
-        // Initialization failed, but we can still try
-      }
+      await Promise.race([this.loadPromise.catch(() => {}), timeout(1500)]);
     }
 
-    if (!this.ctx) {
-      console.warn('[Audio] No AudioContext available');
+    const buffer = this.buffers.get(sound);
+    if (!this.ctx || !buffer) {
+      this.playWithElement(sound);
       return;
     }
 
-    // Try to resume if suspended (e.g., unlock hasn't happened yet)
-    if (this.ctx.state === 'suspended') {
-      try {
-        await this.ctx.resume();
-      } catch {
-        console.warn('[Audio] Could not resume AudioContext');
+    // A suspended/interrupted context (autoplay policy, app resumed from background)
+    // may never resume without a user gesture: never wait on it forever, otherwise
+    // sounds pile up or are silently lost.
+    if (this.ctx.state !== 'running') {
+      const resumed = await Promise.race([this.ctx.resume().then(() => true).catch(() => false), timeout(200)]);
+      if (!resumed || (this.ctx.state as string) !== 'running') {
+        this.playWithElement(sound);
         return;
       }
     }
 
-    const buffer = this.buffers.get(sound);
-    if (!buffer) {
-      console.warn('[Audio] Sound buffer not found:', sound);
-      return;
-    }
-
     try {
-      // Create a new source node each time (they are single-use)
+      // Source nodes are single-use
       const source = this.ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(this.ctx.destination);
       source.start(0);
     } catch (e) {
       console.warn('[Audio] Error playing sound:', sound, e);
+      this.playWithElement(sound);
     }
   }
 

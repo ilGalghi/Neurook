@@ -9,11 +9,15 @@ import { OnboardingScreen } from '@/components/Onboarding/OnboardingScreen'
 import { HelpDialog } from '@/components/HelpDialog'
 import { NewGameDialog } from '@/components/Home/NewGameDialog'
 import { useTranslation } from 'react-i18next'
-import { useState, useEffect, useMemo, type ReactNode } from 'react'
+import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { usePlayerStats } from '@/hooks/usePlayerStats'
 import { useGameSessions } from '@/hooks/useGameSessions'
 import { storageService } from '@/lib/storage'
-import { OPENINGS } from '@/lib/chess/openings'
+import type { OpeningLine } from '@/lib/chess/openingExplorer'
+import { aiErrorMessage } from '@/lib/ai/errors'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { PlayLobby } from '@/components/Play/PlayLobby'
+import { installAndroidBackButton } from '@/lib/backHandler'
 import { DEFAULT_HINT_STRENGTH } from '@/lib/chess/hintStrength'
 import type { ChatMessage } from '@/components/AI/ChatInterface'
 import { geminiService } from '@/lib/ai/gemini'
@@ -34,7 +38,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 
 type View = 'home' | 'chess' | 'profile' | 'settings';
-type GameTab = 'analysis' | 'tutor' | 'moves';
+type GameTab = 'analysis' | 'theory' | 'tutor' | 'moves';
 
 const initialChat = (): ChatMessage[] => [{ role: 'ai', content: AI_GREETING }];
 
@@ -91,9 +95,43 @@ function App() {
     };
   }, []);
 
+  // Android back button: dialogs first (see useBackHandler), then back to Home, then exit.
+  const viewRef = useRef(view);
+  useEffect(() => { viewRef.current = view; }, [view]);
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    installAndroidBackButton(async () => {
+      if (viewRef.current !== 'home') {
+        setView('home');
+      } else {
+        const { App: CapApp } = await import('@capacitor/app');
+        CapApp.minimizeApp().catch(() => CapApp.exitApp());
+      }
+    }).then(c => { cleanup = c; });
+    return () => cleanup?.();
+  }, []);
+
   // Chat State
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(initialChat);
   const [isAiThinking, setIsAiThinking] = useState(false);
+
+  // Each game has its own tutor conversation and status
+  useEffect(() => {
+    setChatMessages(initialChat());
+    setGameStatus({ isOver: false, winner: null, reason: null });
+    setCurrentOpening(null);
+    setShowGameReport(false);
+    // A finished game keeps its report available when reopened
+    const session = currentSessionId ? getSession(currentSessionId) : undefined;
+    if (session?.isComplete && session.reportData?.length) {
+      setGameReportData(session.reportData as MoveReportData[]);
+      setGameReportResult(session.result ?? 'draw');
+      setGameReportAccuracy(null);
+    } else {
+      setGameReportData(null);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentSessionId]);
 
   // Snackbar State
   const [toastMessage, setToastMessage] = useState('');
@@ -148,7 +186,7 @@ function App() {
   const [currentFen, setCurrentFen] = useState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
   const [currentEval, setCurrentEval] = useState<any>(null);
   const [moveHistory, setMoveHistory] = useState<string[]>([]);
-  const [detectedOpenings, setDetectedOpenings] = useState<Set<string>>(new Set());
+  const [currentOpening, setCurrentOpening] = useState<OpeningLine | null>(null);
   const [gameStatus, setGameStatus] = useState<{ isOver: boolean, winner: string | null, reason: string | null }>({
     isOver: false,
     winner: null,
@@ -169,27 +207,26 @@ function App() {
     return pgn.trim();
   };
 
-  // Opening Detection — check every new move sequence against the OPENINGS database
-  useEffect(() => {
-    if (moveHistory.length === 0) return;
-    const cleanPGN = formatPGN(moveHistory);
-    const openingName = OPENINGS[cleanPGN];
-    if (openingName && !detectedOpenings.has(cleanPGN)) {
-        // Determine who completed the opening move
-        const isWhite = moveHistory.length % 2 !== 0;
-        const playerColor = isWhite ? (t('white') || 'White') : (t('black') || 'Black');
+  // Opening detection: announce a named opening when a move completes its line
+  const handleOpeningChange = (opening: OpeningLine | null, exactMatch: boolean) => {
+    setCurrentOpening(opening);
+    if (!opening || !exactMatch) return;
+    const isWhite = opening.moves.length % 2 !== 0;
+    const side = isWhite ? (t('white') || 'White') : (t('black') || 'Black');
+    showSnackbar(`${side}: ${opening.name}`);
+    setChatMessages(prev => [...prev, { role: 'ai', content: `📖 **${side}**: ${opening.name} (${opening.eco})` }]);
+  };
 
-        showSnackbar(`${playerColor}: ${openingName}`);
-
-        // Add to chat
-        const infoMsg = `System: **${playerColor}** played **${openingName}**.`;
-        setChatMessages(prev => [...prev, { role: 'ai', content: infoMsg }]);
-
-        // Mark as detected to avoid spamming for same PGN
-        setDetectedOpenings(prev => new Set(prev).add(cleanPGN));
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moveHistory]);
+  const chatContext = () => ({
+    fen: currentFen,
+    pgn: moveHistory.length ? formatPGN(moveHistory) : '',
+    evalData: currentEval,
+    playerColor: currentSessionPlayerColor,
+    language: i18n.language,
+    history: chatMessages,
+    openingName: currentOpening?.name,
+    gameStatus: gameStatus.isOver ? gameStatus : undefined,
+  });
 
   // Handle Chat Message
   const handleSendMessage = async (input: string) => {
@@ -197,15 +234,10 @@ function App() {
       setIsAiThinking(true);
 
       try {
-          const response = await geminiService.chat(input, {
-            fen: currentFen,
-            pgn: formatPGN(moveHistory),
-            evalData: currentEval || {},
-            gameStatus: gameStatus.isOver ? gameStatus : undefined
-          });
+          const response = await geminiService.chat(input, chatContext());
           setChatMessages(prev => [...prev, { role: 'ai', content: response }]);
-      } catch (error: any) {
-          setChatMessages(prev => [...prev, { role: 'ai', content: `Error: ${error.message || 'Unknown error'}` }]);
+      } catch (error) {
+          setChatMessages(prev => [...prev, { role: 'ai', content: `⚠️ ${aiErrorMessage(error, t)}` }]);
       } finally {
           setIsAiThinking(false);
       }
@@ -234,6 +266,7 @@ function App() {
 
   // Get current session data for Chessboard
   const currentSession = currentSessionId ? getSession(currentSessionId) : null;
+  const currentSessionPlayerColor: 'w' | 'b' = currentSession?.playerColor ?? 'w';
 
   // Handle new game creation
   const handleNewGame = () => {
@@ -304,19 +337,13 @@ function App() {
         Final FEN: ${currentFen}
 
         Provide a concise summary analysis. Focus on 2-3 critical turning points.
-        IMPORTANT: Answer in ${isItalian ? 'ITALIAN' : 'ENGLISH'}.
         `;
 
-        const response = await geminiService.chat(prompt, {
-            fen: currentFen,
-            pgn: formatPGN(moveHistory),
-            evalData: currentEval || {},
-            gameStatus: gameStatus.isOver ? gameStatus : undefined
-        });
+        const response = await geminiService.chat(prompt, chatContext());
 
         setChatMessages(prev => [...prev, { role: 'ai', content: response }]);
-    } catch (error: any) {
-        setChatMessages(prev => [...prev, { role: 'ai', content: `Error analyzing game: ${error.message}` }]);
+    } catch (error) {
+        setChatMessages(prev => [...prev, { role: 'ai', content: `⚠️ ${aiErrorMessage(error, t)}` }]);
     } finally {
         setIsAiThinking(false);
     }
@@ -406,10 +433,11 @@ function App() {
   };
 
   /* ── Side panel of the game screen: analysis / AI tutor / move list ── */
-  const renderGamePanel = (analysisPanel: ReactNode) => {
-    const tabs: { value: GameTab; label: string; icon: 'analytics' | 'forum' | 'history' }[] = [
+  const renderGamePanel = ({ analysis: analysisPanel, theory: theoryPanel }: { analysis: ReactNode; theory: ReactNode }) => {
+    const tabs: { value: GameTab; label: string; icon: 'analytics' | 'menu_book' | 'forum' | 'history' }[] = [
       { value: 'analysis', label: t('analysis'), icon: 'analytics' },
-      { value: 'tutor', label: t('aiTutor'), icon: 'forum' },
+      { value: 'theory', label: t('theory'), icon: 'menu_book' },
+      { value: 'tutor', label: t('tutor'), icon: 'forum' },
       { value: 'moves', label: t('moves'), icon: 'history' },
     ];
     const movePairs: { num: number; white?: string; black?: string }[] = [];
@@ -421,9 +449,10 @@ function App() {
         id="ai-tutor-container"
         className="flex w-full shrink-0 flex-col overflow-hidden rounded-xl bg-surface-container-low lg:h-full lg:w-[400px] xl:w-[440px] [--field-bg:var(--md-sys-color-surface-container-low)]"
       >
-        <Tabs tabs={tabs} value={gameTab} onChange={setGameTab} />
+        <Tabs tabs={tabs} value={gameTab} onChange={setGameTab} stacked />
         <div className="min-h-[420px] flex-1 overflow-y-auto lg:min-h-0">
           <div className={gameTab === 'analysis' ? '' : 'hidden'}>{analysisPanel}</div>
+          <div className={gameTab === 'theory' ? '' : 'hidden'}>{theoryPanel}</div>
           <div className={cn('h-full', gameTab === 'tutor' ? '' : 'hidden')}>
             <ChatInterface
               messages={chatMessages}
@@ -478,7 +507,7 @@ function App() {
           onChange={handleNavigate}
           header={
             <>
-              <img src="/logo/web/icon-192.png" alt="Caissa Node" className="size-10 rounded-md" />
+              <img src={`${import.meta.env.BASE_URL}logo/web/icon-192.png`} alt="Caissa Node" className="size-10 rounded-md" />
               <Fab icon="add" lowered color="tertiary" aria-label={t('newGame')} title={t('newGame')} onClick={handleNewGame} data-newgame />
             </>
           }
@@ -489,11 +518,13 @@ function App() {
         {/* Views stay mounted (CSS-hidden) to preserve game state when switching */}
         <main className="relative min-h-0 flex-1">
           <div id="home-container" className={cn('absolute inset-0 overflow-y-auto', view !== 'home' && 'hidden')}>
-            <HomePage
-              onNavigate={(v) => setView(v)}
-              onNewGame={handleNewGame}
-              onResumeGame={handleResumeGame}
-            />
+            <ErrorBoundary resetKey={view}>
+              <HomePage
+                onNavigate={(v) => setView(v)}
+                onNewGame={handleNewGame}
+                onResumeGame={handleResumeGame}
+              />
+            </ErrorBoundary>
           </div>
 
           <div
@@ -502,8 +533,18 @@ function App() {
               'absolute inset-0 overflow-y-auto p-4 md:p-6 lg:overflow-hidden',
               view !== 'chess' && 'hidden',
               isWide && 'md:rounded-tl-xl md:bg-surface-container-lowest',
+              !currentSession && 'lg:overflow-y-auto',
             )}
           >
+          <ErrorBoundary resetKey={`${view}-${currentSessionId}`} onGoHome={() => setView('home')}>
+            {!currentSession ? (
+              <PlayLobby
+                difficulty={newGameDifficulty}
+                onDifficultyChange={setNewGameDifficulty}
+                onStart={handleColorSelect}
+                onResume={handleResumeGame}
+              />
+            ) : (
             <Chessboard
               key={currentSessionId || 'no-session'}
               isVisible={view === 'chess'}
@@ -603,14 +644,21 @@ function App() {
               }}
               onShowReport={() => setShowGameReport(true)}
               renderSidePanel={renderGamePanel}
+              onOpeningChange={handleOpeningChange}
+              onExitGame={() => setCurrentSession(null)}
             />
+            )}
+          </ErrorBoundary>
           </div>
 
           <div id="profile-container" className={cn('absolute inset-0 overflow-y-auto', view !== 'profile' && 'hidden')}>
-            <ProfilePage />
+            <ErrorBoundary resetKey={view} onGoHome={() => setView('home')}>
+              <ProfilePage />
+            </ErrorBoundary>
           </div>
 
           <div id="settings-container" className={cn('absolute inset-0 overflow-y-auto', view !== 'settings' && 'hidden')}>
+            <ErrorBoundary resetKey={view} onGoHome={() => setView('home')}>
             <SettingsPage
               showBestMove={showBestMove}
               setShowBestMove={setShowBestMove}
@@ -622,6 +670,7 @@ function App() {
               setAnnotationMode={setAnnotationMode}
               onOpenHelp={() => setShowHelp(true)}
             />
+            </ErrorBoundary>
           </div>
         </main>
 

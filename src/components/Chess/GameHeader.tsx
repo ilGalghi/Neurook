@@ -4,6 +4,7 @@ import { Icon, CircularProgress } from '@/components/m3';
 import { cn } from '@/lib/utils';
 import { DIFFICULTY_OPTIONS, difficultyLabel } from '@/lib/chess/eval';
 import { AvatarDisplay } from '@/components/Profile/AvatarPicker';
+import { ENGINE_NAME } from '@/hooks/useStockfish';
 
 interface GameHeaderProps {
     difficulty: number;
@@ -48,7 +49,7 @@ export const GameHeader = ({ difficulty, gameActive, onDifficultyChange, isEngin
             </div>
             <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 text-title-small text-on-surface">
-                    Stockfish 16
+                    {ENGINE_NAME}
                     {!isEngineReady && <span className="text-body-small text-on-surface-variant">{t('loading')}</span>}
                     {isEngineReady && engineToMove && gameActive && <CircularProgress size={14} className="text-tertiary" />}
                 </div>

@@ -52,3 +52,49 @@ export const difficultyLabel = (difficulty: number, t: (k: string, o?: Record<st
     if (difficulty === 24) return t('maxStrength');
     return t('levelElo', { level: difficulty === 0 ? 1 : difficulty, elo: difficultyToElo(difficulty) });
 };
+
+/* ───────────────────────── Engine strength configuration ───────────────────────── */
+
+/** Lowest rating Stockfish accepts for UCI_Elo; below it we use Skill Level. */
+export const SF_MIN_ELO = 1320;
+
+export interface EngineSearch {
+    /** UCI_Elo to use (null = no Elo limit; strength then comes from `skill`). */
+    limitElo: number | null;
+    /** Skill Level 0–20 (used when limitElo is null). */
+    skill: number;
+    depth: number;
+    /** Time cap in ms, keeps the engine responsive on phones. */
+    movetime: number;
+}
+
+const skillForElo = (elo: number) => Math.max(0, Math.min(4, Math.round(((elo - 800) / (SF_MIN_ELO - 800)) * 4)));
+
+/** Search used for the engine's own moves at a given difficulty (0–20, 24 = MAX). */
+export const botSearch = (difficulty: number): EngineSearch => {
+    if (difficulty === 24) return { limitElo: null, skill: 20, depth: 20, movetime: 2500 };
+    const elo = difficultyToElo(difficulty);
+    if (elo >= SF_MIN_ELO) return { limitElo: elo, skill: 20, depth: 14, movetime: 1500 };
+    return { limitElo: null, skill: skillForElo(elo), depth: 12, movetime: 1000 };
+};
+
+/**
+ * Search used on the player's turn (hint arrow / best move + evaluation baseline).
+ * Strength limits only change the *suggested move*; the evaluation still comes from
+ * a full-depth search, so annotations and accuracy stay consistent.
+ */
+export const hintSearch = (level: { elo: number | null; depth: number }, isAuto: boolean, difficulty: number): EngineSearch => {
+    if (isAuto) {
+        const bot = botSearch(difficulty);
+        return { ...bot, depth: Math.max(bot.depth, 12), movetime: Math.max(bot.movetime, 1500) };
+    }
+    const depth = Math.max(level.depth, 12);
+    if (level.elo === null) return { limitElo: null, skill: 20, depth, movetime: 3000 };
+    if (level.elo >= SF_MIN_ELO) return { limitElo: level.elo, skill: 20, depth, movetime: 2000 };
+    return { limitElo: null, skill: skillForElo(level.elo), depth, movetime: 2000 };
+};
+
+/** UCI option commands for a search configuration. */
+export const engineOptionCommands = (s: EngineSearch): string[] => s.limitElo
+    ? ['setoption name UCI_LimitStrength value true', `setoption name UCI_Elo value ${s.limitElo}`]
+    : ['setoption name UCI_LimitStrength value false', `setoption name Skill Level value ${s.skill}`];

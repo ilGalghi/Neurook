@@ -189,11 +189,13 @@ SelectField.displayName = 'SelectField';
 
 /* ──────────────────────────────────── Tabs ───────────────────────────────── */
 
-export function Tabs<T extends string>({ tabs, value, onChange, className }: {
+export function Tabs<T extends string>({ tabs, value, onChange, className, stacked }: {
     tabs: { value: T; label: string; icon?: IconName; badge?: boolean }[];
     value: T;
     onChange: (value: T) => void;
     className?: string;
+    /** Icon above the label (M3 primary tabs with icons), fits more tabs on phones. */
+    stacked?: boolean;
 }) {
     return (
         <div role="tablist" className={cn('flex w-full border-b border-outline-variant', className)}>
@@ -207,12 +209,13 @@ export function Tabs<T extends string>({ tabs, value, onChange, className }: {
                         aria-selected={active}
                         onClick={() => onChange(tab.value)}
                         className={cn(
-                            'state-layer relative flex h-12 flex-1 items-center justify-center gap-2 px-2 text-title-small transition-colors',
+                            'state-layer relative flex flex-1 items-center justify-center px-2 transition-colors',
+                            stacked ? 'h-16 min-w-0 flex-col gap-0.5 text-label-large' : 'h-12 gap-2 text-title-small',
                             active ? 'text-primary' : 'text-on-surface-variant',
                         )}
                     >
                         {tab.icon && <Icon name={tab.icon} size={20} filled={active} />}
-                        <span className="truncate">{tab.label}</span>
+                        <span className="max-w-full truncate">{tab.label}</span>
                         {tab.badge && <span className="size-1.5 rounded-full bg-error" />}
                         <span
                             className={cn(

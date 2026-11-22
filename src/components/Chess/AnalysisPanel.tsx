@@ -2,14 +2,30 @@ import React, { useState, useEffect } from 'react';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
 import { useTranslation } from 'react-i18next';
 import { geminiService } from '@/lib/ai/gemini';
+import { aiErrorMessage } from '@/lib/ai/errors';
 import { Button, Icon, LinearProgress, Markdown } from '@/components/m3';
 import { getPlayerEval } from '@/lib/chess/eval';
 import { cn } from '@/lib/utils';
 
+export interface LastMoveInfo {
+    san: string;
+    fenBefore: string;
+    fenAfter: string;
+    evalBefore?: number;
+    evalAfter?: number;
+    bestMoveSan?: string;
+    annotation?: string;
+    opponentResponse?: string;
+    engineLineAfter?: string;
+    pgn: string;
+}
+
 interface AnalysisPanelProps {
     evaluation: EngineEvaluation | null;
     fen: string;
-    lastMove: string | null;
+    lastMove: LastMoveInfo | null;
+    pgn: string;
+    openingName?: string;
     showBestMove?: boolean;
     playerColor?: 'w' | 'b';
     isReviewMode?: boolean;
@@ -22,61 +38,63 @@ const Stat = ({ label, value, className }: { label: string; value: React.ReactNo
     </div>
 );
 
-export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, lastMove, showBestMove = true, playerColor = 'w', isReviewMode = false }) => {
+export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, lastMove, pgn, openingName, showBestMove = true, playerColor = 'w', isReviewMode = false }) => {
     const { t, i18n } = useTranslation();
     const [analysis, setAnalysis] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [analyzingWhat, setAnalyzingWhat] = useState<'best' | 'last' | null>(null);
+    const [error, setError] = useState<string | null>(null);
 
+    // Clear the explanation only when the position changes (not on every engine update)
     useEffect(() => {
         setAnalysis(null);
         setAnalyzingWhat(null);
-    }, [evaluation?.bestMove, fen]);
+        setError(null);
+    }, [fen]);
 
     const { playerCp, playerMate, winPct } = getPlayerEval(evaluation, fen, playerColor);
 
-    const enrichedEval = evaluation ? {
-        ...evaluation,
-        playerColor,
-        playerPerspectiveCp: playerCp,
-        playerPerspectiveMate: playerMate,
-        winPct: winPct !== undefined ? winPct.toFixed(1) + '%' : undefined
-    } : null;
-
-    const handleAnalyzeBest = async () => {
-        if (!evaluation?.bestMove) return;
+    const run = async (what: 'best' | 'last', task: () => Promise<string>) => {
         setIsLoading(true);
-        setAnalyzingWhat('best');
+        setAnalyzingWhat(what);
+        setError(null);
         try {
-            const result = await geminiService.analyzeBestMove(fen, evaluation.bestMove, enrichedEval, i18n.language);
-            setAnalysis(result);
-        } catch (error) {
-            console.error("Analysis failed:", error);
+            setAnalysis(await task());
+        } catch (e) {
+            console.error("Analysis failed:", e);
+            setError(aiErrorMessage(e, t));
             setAnalyzingWhat(null);
         } finally {
             setIsLoading(false);
         }
     };
 
-    const handleAnalyzeLast = async () => {
+    const handleAnalyzeBest = () => {
+        if (!evaluation?.bestMove) return;
+        run('best', () => geminiService.analyzeBestMove({ fen, evaluation, playerColor, pgn, openingName }, i18n.language));
+    };
+
+    const handleAnalyzeLast = () => {
         if (!lastMove) return;
-        setIsLoading(true);
-        setAnalyzingWhat('last');
-        try {
-            const result = await geminiService.analyzeUserMove(fen, lastMove, enrichedEval, i18n.language);
-            setAnalysis(result);
-        } catch (error) {
-            console.error("Analysis failed:", error);
-            setAnalyzingWhat(null);
-        } finally {
-            setIsLoading(false);
-        }
+        run('last', () => geminiService.analyzeMove({
+            fenBefore: lastMove.fenBefore,
+            fenAfter: lastMove.fenAfter,
+            movePlayed: lastMove.san,
+            annotation: lastMove.annotation,
+            bestMoveSan: lastMove.bestMoveSan,
+            evalBefore: lastMove.evalBefore,
+            evalAfter: lastMove.evalAfter,
+            engineLineAfter: lastMove.engineLineAfter,
+            pgn: lastMove.pgn,
+            playerColor,
+            opponentResponse: lastMove.opponentResponse,
+        }, i18n.language));
     };
 
     const evalText = playerCp !== undefined
         ? (playerCp / 100 > 0 ? '+' : '') + (playerCp / 100).toFixed(2)
         : playerMate !== undefined
-            ? `${t('mate')} ${playerMate}`
+            ? (Math.abs(playerMate) === 9999 ? t('checkmate') : `${t('mate')} ${playerMate}`)
             : '—';
 
     const evalTone = playerCp === undefined && playerMate === undefined
@@ -121,7 +139,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
                     </div>
                     <p className="-mt-1 text-body-small text-on-surface-variant">{t('aiAnalysisInfo')}</p>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-col gap-2">
                         {showBestMove && evaluation?.bestMove && (
                             <Button
                                 variant="tonal"
@@ -130,7 +148,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
                                 onClick={handleAnalyzeBest}
                                 disabled={isLoading}
                                 loading={isLoading && analyzingWhat === 'best'}
-                                className="flex-1"
+                                className="w-full"
                             >
                                 {isLoading && analyzingWhat === 'best' ? t('analyzing') : t('analyzeBestMove')}
                             </Button>
@@ -143,12 +161,18 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
                                 onClick={handleAnalyzeLast}
                                 disabled={isLoading}
                                 loading={isLoading && analyzingWhat === 'last'}
-                                className="flex-1"
+                                className="w-full"
                             >
-                                {isLoading && analyzingWhat === 'last' ? t('analyzingLastMove') : t('analyzeLastMove')}
+                                {isLoading && analyzingWhat === 'last' ? t('analyzingLastMove') : `${t('analyzeLastMove')} (${lastMove.san})`}
                             </Button>
                         )}
                     </div>
+
+                    {error && (
+                        <p className="flex items-start gap-2 rounded-md bg-error-container px-3 py-2 text-body-small text-on-error-container">
+                            <Icon name="error" size={18} /> {error}
+                        </p>
+                    )}
 
                     {analysis && (
                         <div className="max-h-[260px] overflow-y-auto rounded-md bg-surface-container-lowest p-3 text-on-surface animate-fade-in">

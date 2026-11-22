@@ -4,7 +4,10 @@ import { audioService } from '@/lib/audio';
 import { hapticsService } from '@/lib/haptics';
 import { useState, useEffect } from 'react';
 import { HINT_STRENGTH_LEVELS, getHintStrengthLevel } from '@/lib/chess/hintStrength';
-import { geminiService } from '@/lib/ai/gemini';
+import { DEFAULT_ANALYSIS_MODEL, DEFAULT_CHAT_MODEL, geminiService } from '@/lib/ai/gemini';
+import { useGeminiModels } from '@/lib/ai/useGeminiModels';
+import { aiErrorMessage } from '@/lib/ai/errors';
+import { ENGINE_NAME } from '@/hooks/useStockfish';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { BOARD_THEMES, SEED_COLORS, generateTheme, getBoardColors } from '@/lib/theme/m3';
 import { hexFromArgb } from '@material/material-color-utilities';
@@ -24,18 +27,12 @@ import {
 } from '@/components/m3';
 import { cn } from '@/lib/utils';
 
-const GEMINI_MODELS = [
-    { value: 'gemini-3.1-pro-preview',      label: 'Gemini 3.1 Pro — SOTA reasoning ($2/$12)'         },
-    { value: 'gemini-3-flash-preview',      label: 'Gemini 3 Flash — Intelligent + fast ($0.50/$3)'    },
-    { value: 'gemini-2.5-flash',            label: 'Gemini 2.5 Flash — Balanced ($0.30/$2.50)'         },
-    { value: 'gemini-3.1-flash-lite-preview', label: 'Gemini 3.1 Flash Lite — Cost-efficient ($0.25/$1.50)' },
-    { value: 'gemini-flash-lite-latest',    label: 'Gemini Flash-Lite Latest — Always updated ($0.10/$0.40)' },
-];
 
 // Versione dell'app, iniettata da Vite a partire da package.json
 const APP_VERSION = __APP_VERSION__;
 const APP_NAME = "Caissa-Node";
 const REPO_URL = "https://github.com/ilGalghi/Caissa-Node";
+const PRIVACY_URL = `${REPO_URL}/blob/main/docs/privacy-policy.md`;
 
 interface SettingsPageProps {
     showBestMove: boolean;
@@ -84,15 +81,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
     const [showKey, setShowKey] = useState(false);
     const [editingKey, setEditingKey] = useState(false);
     const [keySaved, setKeySaved] = useState(false);
-    const [defaultModel, setDefaultModel] = useState('gemini-2.5-flash');
-    const [analysisModel, setAnalysisModel] = useState('gemini-3-flash-preview');
+    const [defaultModel, setDefaultModel] = useState(DEFAULT_CHAT_MODEL);
+    const [analysisModel, setAnalysisModel] = useState(DEFAULT_ANALYSIS_MODEL);
+    const { models: availableModels, loading: modelsLoading, error: modelsError, refresh: refreshModels } = useGeminiModels(apiKey);
+    // Keep the saved choice selectable even if it is not in the fetched list
+    const modelOptions = (current: string) => availableModels.some(m => m.value === current)
+        ? availableModels : [{ value: current, label: current }, ...availableModels];
 
     useEffect(() => {
         const saved = localStorage.getItem('GEMINI_API_KEY') || '';
         setApiKey(saved);
         setApiKeyInput(saved);
-        setDefaultModel(localStorage.getItem('GEMINI_DEFAULT_MODEL') || 'gemini-2.5-flash');
-        setAnalysisModel(localStorage.getItem('GEMINI_ANALYSIS_MODEL') || 'gemini-3-flash-preview');
+        setDefaultModel(localStorage.getItem('GEMINI_DEFAULT_MODEL') || DEFAULT_CHAT_MODEL);
+        setAnalysisModel(localStorage.getItem('GEMINI_ANALYSIS_MODEL') || DEFAULT_ANALYSIS_MODEL);
     }, []);
 
     const saveAiSettings = () => {
@@ -417,7 +418,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                                     geminiService.init(apiKey, val, analysisModel);
                                 }}
                             >
-                                {GEMINI_MODELS.map(m => (
+                                {modelOptions(defaultModel).map(m => (
                                     <option key={m.value} value={m.value}>{m.label}</option>
                                 ))}
                             </SelectField>
@@ -432,10 +433,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                                     geminiService.init(apiKey, defaultModel, val);
                                 }}
                             >
-                                {GEMINI_MODELS.map(m => (
+                                {modelOptions(analysisModel).map(m => (
                                     <option key={m.value} value={m.value}>{m.label}</option>
                                 ))}
                             </SelectField>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button variant="text" size="sm" icon="autorenew" loading={modelsLoading} onClick={() => refreshModels()}>
+                                    {t('modelsRefresh')}
+                                </Button>
+                                {modelsError
+                                    ? <span className="text-body-small text-error">{aiErrorMessage(modelsError, t)}</span>
+                                    : <span className="text-body-small text-on-surface-variant">{t('modelsLive')}</span>}
+                            </div>
                         </Block>
                     </>
                 )}
@@ -456,10 +465,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                     </>
                 )}
                 <ListItem
-                    leading={<img src="/logo/web/icon-192.png" alt="" className="size-6 rounded-xs" />}
+                    leading={<img src={`${import.meta.env.BASE_URL}logo/web/icon-192.png`} alt="" className="size-6 rounded-xs" />}
                     headline={APP_NAME}
                     supporting={t('aiChessTutor')}
                     trailing={<Badge className="font-mono">v{APP_VERSION}</Badge>}
+                />
+                <Divider />
+                <ListItem
+                    leadingIcon="smart_toy"
+                    headline={`${t('engineSection')}: ${ENGINE_NAME}`}
+                    supporting={t('engineDesc')}
+                    multiline
+                />
+                <Divider />
+                <ListItem
+                    onClick={() => window.open(PRIVACY_URL, '_blank', 'noopener,noreferrer')}
+                    leadingIcon="info"
+                    headline={t('privacyPolicy')}
+                    supporting={t('privacyPolicyDesc')}
+                    trailing={<Icon name="open_in_new" size={20} />}
                 />
                 <Divider />
                 <ListItem
@@ -477,7 +501,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                     Made with <Icon name="favorite" filled size={16} className="text-error" /> by Leonardo
                 </p>
                 <p className="mt-1 text-body-small text-on-surface-variant/70">
-                    © {new Date().getFullYear()} {APP_NAME}. All rights reserved.
+                    © {new Date().getFullYear()} {APP_NAME} · GPL-3.0
                 </p>
             </footer>
         </div>

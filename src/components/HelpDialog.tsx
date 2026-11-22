@@ -40,6 +40,7 @@ export const HelpDialog: React.FC<HelpDialogProps> = ({ isOpen, onClose }) => {
                 <HelpItem icon="sports_esports" title={t('helpPlayTitle')} description={t('helpPlayDesc')} />
                 <HelpItem icon="target" title={t('helpBestMoveTitle')} description={t('helpBestMoveDesc')} />
                 <HelpItem icon="psychology" title={t('helpAITitle')} description={t('helpAIDesc')} />
+                <HelpItem icon="menu_book" title={t('helpTheoryTitle')} description={t('helpTheoryDesc')} />
                 <HelpItem icon="forum" title={t('helpChatTitle')} description={t('helpChatDesc')} />
                 <HelpItem icon="history" title={t('helpHistoryTitle')} description={t('helpHistoryDesc')} />
                 <HelpItem icon="undo" title={t('helpUndoTitle')} description={t('helpUndoDesc')} />

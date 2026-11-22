@@ -1,5 +1,5 @@
-import { app, BrowserWindow } from 'electron'
-import { fileURLToPath } from 'node:url'
+import { app, BrowserWindow, ipcMain, net, protocol, shell } from 'electron'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import path from 'node:path'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -19,6 +19,26 @@ process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : path.join(__dirnam
 
 let win: BrowserWindow | null
 
+// Production builds are served from a privileged custom scheme instead of file://,
+// so fetch(), Web Workers and WebAssembly (Stockfish, sounds) work with web security on.
+const APP_SCHEME = 'app'
+protocol.registerSchemesAsPrivileged([
+    { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+])
+
+function registerAppProtocol() {
+    const root = path.resolve(process.env.DIST || '')
+    protocol.handle(APP_SCHEME, (request) => {
+        const { pathname } = new URL(request.url)
+        const filePath = path.resolve(root, '.' + decodeURIComponent(pathname === '/' ? '/index.html' : pathname))
+        // Never serve files outside dist/
+        if (!filePath.startsWith(root + path.sep)) {
+            return new Response('Not found', { status: 404 })
+        }
+        return net.fetch(pathToFileURL(filePath).toString())
+    })
+}
+
 // 🚧 Use ['ENV_NAME'] avoid vite:define plugin - Vite@2.x
 const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL']
 
@@ -30,10 +50,12 @@ function createWindow() {
         height: 800,
         icon: path.join(publicDir, 'logo/web/icon-512.png'),
         webPreferences: {
-            preload: path.join(__dirname, 'preload.js'),
-            nodeIntegration: true,
-            contextIsolation: false,
-            webSecurity: false
+            // CommonJS preload (see vite.config.ts) exposing a minimal IPC bridge
+            preload: path.join(__dirname, 'preload.cjs'),
+            // Secure defaults: the renderer has no Node.js access.
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
         },
     })
 
@@ -48,8 +70,14 @@ function createWindow() {
         win.webContents.openDevTools()
     } else {
         // win.loadFile('dist/index.html')
-        win.loadFile(path.join(process.env.DIST || '', 'index.html'))
+        win.loadURL(`${APP_SCHEME}://caissa/index.html`)
     }
+
+    // External links (API key guide, GitHub…) open in the system browser.
+    win.webContents.setWindowOpenHandler(({ url }) => {
+        if (/^https?:/.test(url)) shell.openExternal(url)
+        return { action: 'deny' }
+    })
 
     // Add keyboard shortcut for DevTools
     win.webContents.on('before-input-event', (event, input) => {
@@ -77,9 +105,11 @@ app.on('activate', () => {
 })
 
 // Log handler
-import { ipcMain } from 'electron'
-ipcMain.on('log', (event, arg) => {
+ipcMain.on('log', (_event, arg) => {
     console.log('[Renderer]', arg)
 })
 
-app.whenReady().then(createWindow)
+app.whenReady().then(() => {
+    registerAppProtocol()
+    createWindow()
+})

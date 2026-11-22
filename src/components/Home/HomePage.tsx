@@ -72,7 +72,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
         <div id="home-page" className="mx-auto flex w-full max-w-3xl animate-page-in flex-col gap-6 px-4 pb-8 sm:px-8">
             {/* Top app bar */}
             <header className="flex h-16 items-center gap-3 md:h-20">
-                <img src="/logo/web/icon-192.png" alt="" className="size-8 rounded-sm md:hidden" />
+                <img src={`${import.meta.env.BASE_URL}logo/web/icon-192.png`} alt="" className="size-8 rounded-sm md:hidden" />
                 <span className="flex-1 text-title-large text-on-surface md:hidden">Caissa Node</span>
                 <span className="hidden flex-1 md:block" />
                 <button

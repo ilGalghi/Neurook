@@ -1,18 +1,20 @@
 # ♟️ Caissa Node
 
-A modern chess application with AI-powered analysis and tutoring, built with Electron, React, and TypeScript.
+A modern chess app with an on-device Stockfish engine, opening/endgame theory and an optional AI tutor. Built with React + TypeScript; runs on Android (Capacitor), desktop (Electron) and the web.
 
 ![Caissa Node Screenshot](./docs/screenshot.png)
 
 ## ✨ Features
 
-- **Interactive Chessboard** - Drag and drop pieces with legal move highlighting
-- **Stockfish Engine Integration** - Real-time position evaluation and **best move suggestions for the player**
-- **Opponent Engine** - The Black pieces are played by **Stockfish** (running locally via WebAssembly)
-- **AI Chess Tutor** - Powered by **Google Gemini** for natural language chess coaching, explanation of moves, and analysis
-- **Adjustable Difficulty** - Play against the engine from ELO 800 to MAX strength
-- **Dark/Light Theme** - Toggle between themes for comfortable viewing
-- **Multi-language Support** - English and Italian translations
+- **Play vs Stockfish 18** – runs on-device (WebAssembly, offline), from beginner (≈800) to full strength; play White, Black or random
+- **Live analysis** – evaluation bar, win probability, best-move arrow and adjustable hint strength
+- **Move annotations** – `??` `?` `?!` `!?` `!` `!!` detected while you play, plus a post-game report with accuracy and evaluation graph
+- **Theory tab** – the current opening, book moves, the openings still possible **for you and for your opponent** (updated move by move, with transpositions) and the theoretical **endgames** still reachable with the material left, with tips (3,800+ lines from the lichess openings dataset, CC0)
+- **AI Tutor (Google Gemini, optional)** – chat about the position and ask for explanations of the best move, your last move or any move of the report; answers are grounded on Stockfish data and an explicit board description
+- **AI coach for your profile** – saved reports with date and history
+- **Profile & stats** – rating, history, accuracy, losses by phase, stats by color, rating goal, achievements
+- **Material 3 / Material You** – dynamic color palettes, light/dark/system theme, board themes, Italian & English
+- **Android-ready** – Capacitor build with hardware back button, haptics and offline engine; also runs as web app and Electron desktop app
 
 ## 🚀 Getting Started
 
@@ -25,7 +27,7 @@ A modern chess application with AI-powered analysis and tutoring, built with Ele
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/yourusername/Caissa-Node.git
+   git clone https://github.com/ilGalghi/Caissa-Node.git
    cd Caissa-Node
    ```
 
@@ -34,17 +36,7 @@ A modern chess application with AI-powered analysis and tutoring, built with Ele
    npm install
    ```
 
-3. Set up environment variables:
-   ```bash
-   cp .env.example .env
-   ```
-   
-   Edit `.env` and add your Gemini API key:
-   ```
-   VITE_GEMINI_API_KEY=your_actual_api_key_here
-   ```
-   
-   > **Note:** Get your API key from [Google AI Studio](https://aistudio.google.com/app/apikey)
+3. (Optional) AI features: start the app and paste your [Gemini API key](https://aistudio.google.com/app/apikey) in the onboarding or in **Settings → AI**. The key stays on the device.
 
 ### Running the App
 
@@ -64,8 +56,9 @@ npm run build
 - **Desktop:** Electron
 - **Chess Logic:** chess.js
 - **Chessboard UI:** react-chessboard
-- **Chess Engine:** Stockfish (WebAssembly)
-- **AI Tutor:** Google Gemini API
+- **Chess Engine:** Stockfish 18 Lite (WebAssembly, single-threaded)
+- **AI Tutor:** Google Gemini API (`@google/genai`)
+- **Mobile:** Capacitor (Android)
 - **Styling:** Tailwind CSS v4 + Material 3 / Material You (dynamic color, Material Symbols, Roboto Flex)
 - **i18n:** i18next
 
@@ -118,3 +111,7 @@ See `COPYING.txt` for the full license text.
 - [Stockfish](https://stockfishchess.org/) - The powerful open-source chess engine
 - [react-chessboard](https://github.com/Clariity/react-chessboard) - Beautiful React chessboard component
 - [chess.js](https://github.com/jhlywa/chess.js) - Chess logic library
+
+## 🔒 Privacy
+
+No accounts, no ads, no tracking. Games and stats stay on the device; AI requests go directly from the device to Google with your own key. See the [privacy policy](./docs/privacy-policy.md).
