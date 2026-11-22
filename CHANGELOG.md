@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-11-22
+
+### Fixed
+- **Stockfish a volte smetteva di rispondere** (profondità ferma, "Miglior mossa: …", il motore non muoveva più). Succedeva quando si muoveva mentre Stockfish stava ancora calcolando il suggerimento. La versione WASM single-thread di Stockfish **scarta un `go` che arriva mentre la ricerca precedente si sta ancora fermando**: arrivava il `bestmove` della ricerca annullata (che veniva scartato correttamente), ma quello della nuova ricerca non arrivava mai.
+  - Dopo uno `stop`, i comandi successivi (`setoption`, `position`, `go`) vengono **messi in coda e inviati solo quando la ricerca annullata ha risposto**, con un limite di sicurezza di 1,5 s.
+  - **Watchdog**: se una ricerca non risponde entro il tempo previsto più 4 s, viene rilanciata automaticamente (fino a 3 tentativi).
+  - Verificato con una partita automatica a mosse rapide, ripetuta più volte: il motore risponde sempre.
+
 ## [0.3.0] - 2026-11-22
 
 ### Added

@@ -29,6 +29,15 @@ export const useStockfish = () => {
     const searchingRef = useRef(false);
     /** Number of stopped searches whose output must still be ignored. */
     const ignoreRef = useRef(0);
+    /**
+     * Commands held back until the stopped search has answered: the single-threaded
+     * WASM build drops a `go` that arrives while the previous search is still unwinding.
+     */
+    const queueRef = useRef<string[]>([]);
+    const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    /** Watchdog: re-issues the current search if its bestmove never arrives. */
+    const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const lastSearchRef = useRef<{ position: string; go: string; timeout: number } | null>(null);
 
     useEffect(() => {
         const worker = new Worker(ENGINE_URL);
@@ -49,9 +58,12 @@ export const useStockfish = () => {
                 return;
             }
 
-            // Output of a search we already stopped → drop it.
+            // Output of a search we already stopped → drop it, then send what was queued.
             if (ignoreRef.current > 0) {
-                if (line.startsWith('bestmove')) ignoreRef.current--;
+                if (line.startsWith('bestmove')) {
+                    ignoreRef.current--;
+                    if (ignoreRef.current === 0) flushQueue();
+                }
                 return;
             }
 
@@ -82,6 +94,7 @@ export const useStockfish = () => {
 
             if (line.startsWith('bestmove')) {
                 searchingRef.current = false;
+                if (watchdogRef.current) { clearTimeout(watchdogRef.current); watchdogRef.current = null; }
                 const move = line.split(' ')[1];
                 // "(none)" = no legal moves (mate / stalemate)
                 if (move && move !== '(none)') {
@@ -96,11 +109,34 @@ export const useStockfish = () => {
         return () => {
             worker.terminate();
             workerRef.current = null;
+            if (watchdogRef.current) clearTimeout(watchdogRef.current);
+            if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
         };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    function flushQueue() {
+        if (flushTimerRef.current) { clearTimeout(flushTimerRef.current); flushTimerRef.current = null; }
+        const queued = queueRef.current;
+        queueRef.current = [];
+        queued.forEach(cmd => workerRef.current?.postMessage(cmd));
+    }
+
     const sendCommand = useCallback((cmd: string) => {
+        if (ignoreRef.current > 0 && cmd !== 'stop') {
+            queueRef.current.push(cmd);
+            // Safety net: never wait more than 1.5 s for the stopped search to answer.
+            if (!flushTimerRef.current) {
+                flushTimerRef.current = setTimeout(() => {
+                    flushTimerRef.current = null;
+                    ignoreRef.current = 0;
+                    flushQueue();
+                }, 1500);
+            }
+            return;
+        }
         workerRef.current?.postMessage(cmd);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const stop = useCallback(() => {
@@ -114,7 +150,9 @@ export const useStockfish = () => {
     const setPosition = useCallback((fen: string) => {
         // UCI requires the engine to be idle before changing position.
         stop();
-        sendCommand(`position fen ${fen}`);
+        const cmd = `position fen ${fen}`;
+        lastSearchRef.current = { position: cmd, go: '', timeout: 0 };
+        sendCommand(cmd);
     }, [sendCommand, stop]);
 
     const go = useCallback((options: { depth?: number, movetime?: number } = { depth: 20 }) => {
@@ -126,6 +164,26 @@ export const useStockfish = () => {
         if (options.movetime) cmd += ` movetime ${options.movetime}`;
         searchingRef.current = true;
         sendCommand(cmd);
+
+        // Watchdog: if no bestmove arrives in time, the command was lost — search again.
+        const timeout = (options.movetime ?? 8000) + 4000;
+        if (lastSearchRef.current) lastSearchRef.current = { ...lastSearchRef.current, go: cmd, timeout };
+        if (watchdogRef.current) clearTimeout(watchdogRef.current);
+        const arm = (retries: number) => {
+            watchdogRef.current = setTimeout(() => {
+                const last = lastSearchRef.current;
+                if (!searchingRef.current || !last) return;
+                console.warn('Stockfish: no answer, restarting the search');
+                ignoreRef.current = 0;
+                queueRef.current = [];
+                workerRef.current?.postMessage('stop');
+                ignoreRef.current = 1; // the stop may still produce a stale bestmove
+                sendCommand(last.position);
+                sendCommand(last.go);
+                if (retries > 0) arm(retries - 1);
+            }, timeout);
+        };
+        arm(2);
     }, [sendCommand, stop]);
 
     const setSkillLevel = useCallback((level: number) => {
