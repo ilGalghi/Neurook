@@ -97,7 +97,7 @@ export const ListItem = ({ headline, supporting, overline, leading, leadingIcon,
                 {overline && <p className="text-label-small text-on-surface-variant">{overline}</p>}
                 <div className="text-body-large text-on-surface">{headline}</div>
                 {supporting && (
-                    <div className={cn('text-body-medium text-on-surface-variant', !multiline && 'truncate')}>{supporting}</div>
+                    <div className={cn('text-body-medium text-on-surface-variant', !multiline && 'line-clamp-2')}>{supporting}</div>
                 )}
             </div>
             {trailing && <div className="flex shrink-0 items-center text-on-surface-variant">{trailing}</div>}

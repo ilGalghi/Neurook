@@ -350,11 +350,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                 <Block>
                     <div className="flex items-center gap-4">
                         <Icon name="key" className="text-on-surface-variant" />
-                        <div className="flex-1">
+                        <div className="min-w-0 flex-1">
                             <p className="text-body-large text-on-surface">{t('apiKeyLabel')}</p>
                             {apiKey && !editingKey && (
                                 <p className="flex items-center gap-2 font-mono text-body-medium text-on-surface-variant">
-                                    {apiKey.substring(0, 6)}{'•'.repeat(Math.min(Math.max(apiKey.length - 6, 0), 20))}
+                                    <span className="truncate">{apiKey.substring(0, 6)}{'•'.repeat(Math.min(Math.max(apiKey.length - 6, 0), 12))}</span>
                                     {keySaved && <Icon name="check_circle" size={18} filled className="text-success" />}
                                 </p>
                             )}
@@ -363,7 +363,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                             )}
                         </div>
                         {apiKey && !editingKey && (
-                            <Button variant="text" size="sm" onClick={() => setEditingKey(true)}>{t('changeApiKey')}</Button>
+                            <Button variant="text" size="sm" className="shrink-0" onClick={() => setEditingKey(true)}>{t('changeApiKey')}</Button>
                         )}
                     </div>
 

@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.4] - 2026-11-22
+
+Seconda prova su telefono: spazio sopra la scacchiera usato meglio e righe tagliate nelle Impostazioni.
+
+### Changed
+- **Barra superiore della partita su telefono e tablet**: in alto ci sono ora la freccia per tornare a "Le mie partite", il nome dell'apertura in corso (o "Posizione iniziale") e il numero di mossa, oppure l'esito a partita finita. La freccia è stata tolta dalla barra degli strumenti sotto la scacchiera, dove resta solo su desktop.
+- **Valutazione orizzontale in alto**: su telefono e tablet la barra di valutazione verticale accanto alla scacchiera è sostituita da una scheda in alto con valutazione numerica, probabilità di vittoria e barra orizzontale. La scacchiera usa così tutta la larghezza e lo spazio vuoto sopra di lei si riduce; resta comunque in basso, a portata di pollice.
+
+### Fixed
+- **Impostazioni, testi tagliati**: le descrizioni delle voci vanno a capo su due righe invece di essere troncate con "…" (es. "Feedback aptico per tutte le interazioni").
+- **Impostazioni, chiave API**: il pulsante "Cambia API key" non esce più dallo schermo; la chiave mascherata si accorcia al suo posto.
+
+### Repository
+- Aggiunto `CLAUDE.md` con comandi, convenzioni e regole di commit/release del progetto.
+
 ## [0.3.3] - 2026-11-22
 
 Prima prova su telefono reale: correzioni per Android.

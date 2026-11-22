@@ -945,7 +945,13 @@ export const Chessboard = ({
             displayedEvaluation = null;
         }
     }
-    const { winPct } = getPlayerEval(displayedEvaluation, displayFen, playerColor);
+    const { winPct, playerCp, playerMate } = getPlayerEval(displayedEvaluation, displayFen, playerColor);
+    const evalText = playerCp !== undefined
+        ? (playerCp > 0 ? '+' : '') + (playerCp / 100).toFixed(2)
+        : playerMate !== undefined
+            ? (Math.abs(playerMate) === 9999 ? t('checkmate') : `${t('mate')} ${playerMate}`)
+            : '—';
+    const evalSign = playerMate ?? playerCp ?? 0;
     const gameActive = game.history().length > 0 && !gameOverReason;
 
     // Data for "analyze my last move": position before/after, engine evals and alternative.
@@ -1007,7 +1013,44 @@ export const Chessboard = ({
             {/* On phones the board block fills the first screen and sits low (like Lichess),
                 within thumb reach; the analysis tabs follow below. */}
             <div className="flex min-w-0 flex-1 flex-col items-center max-md:min-h-[calc(100cqh-2rem)] md:max-lg:min-h-[calc(100cqh-3rem)] lg:min-h-0 lg:justify-center">
-                <div className="flex-[3] lg:hidden" aria-hidden />
+                {/* Phones/tablets: top bar (back, opening, move) and horizontal evaluation,
+                    so the space above the board is used and the board gets the full width. */}
+                <div className="flex w-full max-w-[640px] flex-col gap-3 lg:hidden">
+                    <div className="-ml-2 flex items-center gap-1">
+                        {onExitGame && <IconButton icon="arrow_back" label={t('myGames')} onClick={onExitGame} />}
+                        <div className={cn('min-w-0 flex-1', !onExitGame && 'pl-2')}>
+                            <div className="truncate text-title-medium text-on-surface">{openingName || t('startPosition')}</div>
+                            <div className="truncate text-body-small text-on-surface-variant">
+                                {gameOverReason ? gameOverTitle : `${t('move')} ${displayFen.split(' ')[5] ?? 1}`}
+                                {reviewIndex !== null && ` · ${t('reviewMode', 'Revisione')}`}
+                            </div>
+                        </div>
+                    </div>
+                    <div className="flex flex-col gap-2 rounded-lg bg-surface-container px-4 py-3">
+                        <div className="flex items-baseline justify-between gap-3">
+                            <span className={cn(
+                                'font-mono text-title-large tabular-nums',
+                                !displayedEvaluation ? 'text-on-surface-variant' : evalSign > 0 ? 'text-primary' : evalSign < 0 ? 'text-error' : 'text-on-surface',
+                            )}>
+                                {evalText}
+                            </span>
+                            <span className="truncate text-label-medium text-on-surface-variant">
+                                {t('winProbability')} <span className="font-mono tabular-nums text-on-surface">{winPct !== undefined ? `${winPct.toFixed(1)}%` : '—'}</span>
+                            </span>
+                        </div>
+                        <div className="relative h-2 overflow-hidden rounded-full bg-surface-container-highest" aria-hidden>
+                            <div
+                                className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-700 ease-[var(--ease-emphasized)]"
+                                style={{
+                                    width: `${Math.min(100, Math.max(0, winPct !== undefined ? winPct : 50))}%`,
+                                    opacity: displayedEvaluation ? 1 : 0.3,
+                                }}
+                            />
+                            <div className="absolute inset-y-0 left-1/2 w-px bg-outline/50" />
+                        </div>
+                    </div>
+                </div>
+                <div className="min-h-4 flex-[3] lg:hidden" aria-hidden />
                 <div
                     className="flex w-full max-w-[640px] flex-col gap-2 lg:max-w-[min(720px,calc(100dvh-220px-var(--extra-rows)))]"
                     style={{ '--extra-rows': `${(reviewIndex !== null ? 56 : 0) + (gameOverReason && onShowReport ? 48 : 0)}px` } as React.CSSProperties}
@@ -1024,7 +1067,7 @@ export const Chessboard = ({
                     <div className="flex w-full items-stretch gap-2">
                         {/* Evaluation bar (player's perspective, player at the bottom) */}
                         <div
-                            className="relative w-2.5 shrink-0 overflow-hidden rounded-full bg-surface-container-highest"
+                            className="relative hidden w-2.5 shrink-0 overflow-hidden rounded-full bg-surface-container-highest lg:block"
                             title={winPct !== undefined ? `${winPct.toFixed(1)}%` : undefined}
                             aria-hidden
                         >
@@ -1111,7 +1154,7 @@ export const Chessboard = ({
 
                     {/* Board toolbar */}
                     <div className="flex w-full items-center gap-1 rounded-full bg-surface-container-high p-1.5">
-                        {onExitGame && <IconButton icon="arrow_back" label={t('myGames')} onClick={onExitGame} />}
+                        {onExitGame && <IconButton icon="arrow_back" label={t('myGames')} onClick={onExitGame} className="max-lg:hidden" />}
                         <IconButton icon="restart_alt" label={t('newGame')} onClick={resetGame} />
                         <IconButton
                             icon="undo"
