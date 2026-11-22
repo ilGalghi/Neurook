@@ -8,358 +8,358 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.4.3] - 2026-11-22
 
 ### Fixed
-- **Grafico della probabilità di vittoria che saliva e scendeva a zig-zag**: la valutazione di una posizione veniva salvata solo quando Stockfish terminava la ricerca. Se si muoveva prima (succede spesso su telefono, dove la ricerca è più lenta), quella posizione restava senza valutazione e nel riepilogo valeva 0, cioè 50%: il grafico tornava al 50% a ogni mossa del giocatore. Ora si salvano anche i risultati parziali di ogni profondità, legati alla posizione esatta (FEN), quindi resta la valutazione più profonda raggiunta.
-- **Posizioni senza valutazione** (es. mosse di una partita ripresa da prima dell'analisi): non contano più come 50%; il grafico prosegue col valore precedente e precisione, perdita media e momenti chiave per il coach le ignorano. La precisione di Stockfish non risulta più 0% quando mancano dati.
+- **Win-probability graph zig-zagging up and down**: a position's evaluation was only stored when Stockfish finished its search. Moving before that (common on phones, where searches are slower) left the position without an evaluation, which the report treated as 0, i.e. 50%: the graph jumped back to 50% on every player move. Partial results at each depth are now stored too, tied to the exact position (FEN), so the deepest evaluation reached is kept.
+- **Positions without an evaluation** (e.g. moves of a game resumed from before the analysis existed) no longer count as 50%: the graph carries the previous value forward, and accuracy, average loss and the coach's key moments skip them. Stockfish's accuracy no longer shows 0% when data is missing.
 
 ### Repository
-- Messaggi di commit in inglese da questa versione, in vista della repository pubblica.
+- Commit messages and changelog in English from this version on, ahead of making the repository public.
 
 ## [0.4.2] - 2026-11-22
 
 ### Changed
-- **Viola come colore dell'app**: la palette predefinita è ora il viola dell'icona (`#4A2A9E`), prima voce nella scelta dei colori in Impostazioni. Vale su web, desktop e Android fino alla versione 11; su Android 12+ resta predefinita la palette "Sistema (sfondo)", che usa il viola solo se il colore dello sfondo non è disponibile. Chi aveva scelto il vecchio viola (`#6750A4`) passa automaticamente al nuovo; chi aveva il verde lo mantiene. La scacchiera "Classica" resta verde.
+- **Violet as the app color**: the default palette is now the icon's violet (`#4A2A9E`), first in the color picker in Settings. This applies on the web, desktop and Android up to version 11; on Android 12+ the default stays "System (wallpaper)", which falls back to violet only when the wallpaper color is unavailable. Users who had picked the old violet (`#6750A4`) move to the new one automatically; users on green keep it. The "Classic" board stays green.
 
 ## [0.4.1] - 2026-11-22
 
 ### Changed
-- **Nuova icona**: torre (simbolo Material `chess_rook`) color crema su sfondo viola `#4A2A9E`, nello stile IconKitchen / Material 3 già usato per LapisCalc ma con un colore diverso per non confondere le due app. Il viola si distingue dalle altre app di scacchi (verdi, bianco/nero o legno) e richiama l'AI. Aggiornate icona Android adattiva e monocromatica (icone a tema), splash, favicon, icone web/desktop e icona da 512 px per il Play Store.
+- **New icon**: a rook (Material Symbol `chess_rook`) in cream on violet `#4A2A9E`, in the same IconKitchen / Material 3 style as LapisCalc but with a different color so the two apps aren't confused. Violet stands out from other chess apps (green, black/white or wood) and hints at AI. Updated the adaptive and monochrome (themed) Android icon, splash, favicon, web/desktop icons and the 512 px Play Store icon.
 
 ### Repository
-- `scripts/make-icons.py` genera tutte le icone da un unico simbolo Material, con un piccolo rasterizzatore SVG in Pillow (nessuna nuova dipendenza); `scripts/android-icons.py` legge il colore di sfondo dalle icone generate.
-- Rimossa `assets/exported-icons/` (vecchio export di IconKitchen); l'icona del Play Store è ora `assets/play-store-512.png`.
+- `scripts/make-icons.py` generates every icon from a single Material Symbol, with a small SVG rasterizer built on Pillow (no new dependencies); `scripts/android-icons.py` reads the background color from the generated icons.
+- Removed `assets/exported-icons/` (old IconKitchen export); the Play Store icon is now `assets/play-store-512.png`.
 
 ## [0.4.0] - 2026-11-22
 
-L'app cambia nome: **Caissa Node / CaissaChess diventa Neurook** (*neuro*, la rete neurale, + *rook*, la torre: scacchi + intelligenza artificiale). Nome verificato su TMview, Play Store e Google prima della scelta.
+The app has a new name: **Caissa Node / CaissaChess becomes Neurook** (*neuro*, as in neural network, + *rook*: chess + artificial intelligence). The name was checked on TMview, the Play Store and Google before choosing it.
 
 ### Changed
-- **Nome dell'app "Neurook"** ovunque: titolo della finestra, Home, onboarding, Impostazioni, testi IT/EN, prompt del tutor AI, intestazione dei PGN esportati (`[Event "Neurook"]`, file `neurook-….pgn`), README e documentazione.
-- **ID dell'app Android `com.ilgalghi.neurook`** (prima `com.ilgalghi.caissa`), cambiato ora perché dopo la prima pubblicazione sul Play Store non si può più modificare. Sul telefono viene installata come app nuova: la vecchia "CaissaChess" va disinstallata a mano e i suoi dati non vengono trasferiti.
-- **Plugin nativo rinominato** in `neurook-native` (`NeurookNative`, package Java `com.ilgalghi.neurook.nativeplugin`).
+- **App name "Neurook"** everywhere: window title, Home, onboarding, Settings, IT/EN texts, AI tutor prompts, exported PGN header (`[Event "Neurook"]`, `neurook-….pgn` files), README and docs.
+- **Android app ID `com.ilgalghi.neurook`** (was `com.ilgalghi.caissa`), changed now because it can no longer be changed after the first Play Store release. On the phone it installs as a new app: the old "CaissaChess" has to be uninstalled manually and its data is not carried over.
+- **Native plugin renamed** to `neurook-native` (`NeurookNative`, Java package `com.ilgalghi.neurook.nativeplugin`).
 
-### Note
-- Restano volutamente i vecchi identificativi interni che conservano i dati: le chiavi `caissa_*` della `localStorage` (partite e profilo) e l'origine `app://caissa` della versione desktop, così su web e desktop non si perde nulla.
-- Repository GitHub rinominato in `ilGalghi/Neurook` (i vecchi link reindirizzano automaticamente).
+### Notes
+- The old internal identifiers that hold user data are kept on purpose: the `caissa_*` `localStorage` keys (games and profile) and the desktop app's `app://caissa` origin, so nothing is lost on web and desktop.
+- GitHub repository renamed to `ilGalghi/Neurook` (old links redirect automatically).
 
 ## [0.3.4] - 2026-11-22
 
-Seconda prova su telefono: spazio sopra la scacchiera usato meglio e righe tagliate nelle Impostazioni.
+Second round of testing on a phone: better use of the space above the board and truncated rows in Settings.
 
 ### Changed
-- **Barra superiore della partita su telefono e tablet**: in alto ci sono ora la freccia per tornare a "Le mie partite", il nome dell'apertura in corso (o "Posizione iniziale") e il numero di mossa, oppure l'esito a partita finita. La freccia è stata tolta dalla barra degli strumenti sotto la scacchiera, dove resta solo su desktop.
-- **Valutazione orizzontale in alto**: su telefono e tablet la barra di valutazione verticale accanto alla scacchiera è sostituita da una scheda in alto con valutazione numerica, probabilità di vittoria e barra orizzontale. La scacchiera usa così tutta la larghezza e lo spazio vuoto sopra di lei si riduce; resta comunque in basso, a portata di pollice.
+- **Top bar of the game screen on phones and tablets**: it now holds the back arrow to "My games", the name of the current opening (or "Starting position") and the move number, or the result once the game is over. The arrow was removed from the toolbar below the board, where it remains only on desktop.
+- **Horizontal evaluation at the top**: on phones and tablets the vertical evaluation bar next to the board is replaced by a card at the top with the numeric evaluation, win probability and a horizontal bar. The board now uses the full width and the empty space above it shrinks; it still sits low, within thumb reach.
 
 ### Fixed
-- **Impostazioni, testi tagliati**: le descrizioni delle voci vanno a capo su due righe invece di essere troncate con "…" (es. "Feedback aptico per tutte le interazioni").
-- **Impostazioni, chiave API**: il pulsante "Cambia API key" non esce più dallo schermo; la chiave mascherata si accorcia al suo posto.
+- **Settings, truncated texts**: item descriptions wrap onto two lines instead of being cut with "…" (e.g. "Haptic feedback for all interactions").
+- **Settings, API key**: the "Change API key" button no longer runs off the screen; the masked key shrinks instead.
 
 ### Repository
-- Aggiunto `CLAUDE.md` con comandi, convenzioni e regole di commit/release del progetto.
+- Added `CLAUDE.md` with the project's commands, conventions and commit/release rules.
 
 ## [0.3.3] - 2026-11-22
 
-Prima prova su telefono reale: correzioni per Android.
+First test on a real phone: Android fixes.
 
 ### Added
-- **Colori Material You di sistema**: su Android 12+ la palette predefinita è "Sistema (sfondo)" e usa il colore dello sfondo del telefono, come le app di sistema. Viene riletto quando si torna all'app, quindi segue i cambi di sfondo. Le palette fisse restano selezionabili nelle Impostazioni.
-- **Plugin nativo `caissa-native`** (`native/caissa-native/`): piccolo plugin Capacitor in Java per l'aptica di sistema e i colori dello sfondo.
+- **System Material You colors**: on Android 12+ the default palette is "System (wallpaper)", which uses the phone's wallpaper color like the system apps. It is read again when you return to the app, so it follows wallpaper changes. Fixed palettes remain available in Settings.
+- **Native plugin `caissa-native`** (`native/caissa-native/`): a small Capacitor plugin in Java for system haptics and wallpaper colors.
 
 ### Changed
-- **Feedback aptico vero**: `@capacitor/haptics` su Android faceva vibrare il motore con forme d'onda fisse (fino a 100 ms), percepite come vibrazioni forti. Ora si usa il feedback aptico di sistema (`performHapticFeedback`), corto e calibrato dal produttore:
-  - tick leggero quando si muove un pezzo;
-  - click più deciso per le catture;
-  - "drag start" quando si solleva un pezzo;
-  - "reject" per scacco e fine partita, "confirm" per la vittoria;
-  - tocco leggero sui pulsanti, limitato a uno ogni 80 ms.
-  Rispetta l'impostazione di sistema "Feedback al tocco". `@capacitor/haptics` è stato rimosso.
-- **Scacchiera più in basso su telefono**: il blocco della scacchiera (avversario, scacchiera, giocatore, comandi) occupa la prima schermata ed è spostato verso il basso, a portata di pollice come su Lichess. Le schede Analisi/Teoria/Tutor/Mosse si raggiungono scorrendo. Su desktop non cambia nulla.
-- **Icona dell'app**: le icone generate da `@capacitor/assets` aggiungevano un margine extra (cavallo piccolo). Il nuovo `scripts/android-icons.py` genera icone adattive a tutta superficie, il livello monocromatico per le icone a tema di Android 13+ e le icone legacy.
+- **Real haptic feedback**: on Android `@capacitor/haptics` spun the vibration motor with fixed waveforms (up to 100 ms), felt as strong buzzes. The app now uses system haptic feedback (`performHapticFeedback`), short and tuned by the manufacturer:
+  - a light tick when a piece moves;
+  - a firmer click for captures;
+  - "drag start" when a piece is picked up;
+  - "reject" for check and game over, "confirm" for a win;
+  - a light tap on buttons, at most one every 80 ms.
+  It respects the system "Touch feedback" setting. `@capacitor/haptics` was removed.
+- **Board lower on phones**: the board block (opponent, board, player, controls) fills the first screen and is pushed down, within thumb reach like on Lichess. The Analysis/Theory/Tutor/Moves tabs are reached by scrolling. Nothing changes on desktop.
+- **App icon**: icons generated by `@capacitor/assets` added an extra margin (tiny knight). The new `scripts/android-icons.py` generates full-bleed adaptive icons, the monochrome layer for Android 13+ themed icons, and legacy icons.
 
 ### Repository
-- **Repository riorganizzata**:
-  - la documentazione è in `docs/`:
-    - `ARCHITECTURE.md` unisce e aggiorna i vecchi `CONTEXT.md` e `GEMINI.md`;
-    - `ANDROID.md` sostituisce `TO_CAPACITOR.md`, che descriveva una migrazione ormai completata;
-    - `TODO.md` unisce `TODO.md` e `proposte.md`, senza le voci già realizzate;
-    - lo screenshot è in `docs/images/`;
-  - in root restano solo codice, configurazione, README, CHANGELOG e licenza.
-- `dist-electron/` non è più versionata (output di build, ora in `.gitignore` e ignorata da ESLint).
-- Le icone Android/iOS esportate (`public/logo/android`, `public/logo/ios`), non usate dall'app ma copiate in ogni build, sono state spostate in `assets/exported-icons/`.
-- README riscritto: funzioni attuali, script, indice della documentazione, licenze dei dati. Nuovi script `npm run android:sync` e `npm run android:open`.
+- **Repository reorganized**:
+  - documentation lives in `docs/`:
+    - `ARCHITECTURE.md` merges and updates the old `CONTEXT.md` and `GEMINI.md`;
+    - `ANDROID.md` replaces `TO_CAPACITOR.md`, which described a migration that was already complete;
+    - `TODO.md` merges `TODO.md` and `proposte.md`, without the items already done;
+    - the screenshot is in `docs/images/`;
+  - the root only holds code, configuration, README, CHANGELOG and license.
+- `dist-electron/` is no longer versioned (build output, now in `.gitignore` and ignored by ESLint).
+- The exported Android/iOS icons (`public/logo/android`, `public/logo/ios`), unused by the app but copied into every build, were moved to `assets/exported-icons/`.
+- README rewritten: current features, scripts, documentation index, data licenses. New `npm run android:sync` and `npm run android:open` scripts.
 
 ## [0.3.2] - 2026-11-22
 
 ### Added
-- **Copia PGN ovunque**: pulsante "Copia PGN" (negli appunti, con conferma) accanto a "Scarica PGN" nella lista **Partite in corso** di Gioca (prima non c'era alcun export), nelle card della Home, nella scheda Mosse e nel Riepilogo partita. Su Android resta solo "Copia", perché i download di file sono scomodi nella WebView.
+- **Copy PGN everywhere**: a "Copy PGN" button (to the clipboard, with confirmation) next to "Download PGN" in the **Games in progress** list in Play (which had no export before), on the Home cards, in the Moves tab and in the Game report. On Android only "Copy" is shown, because file downloads are awkward in the WebView.
 
 ### Changed
-- Miniature delle partite in corso nella schermata Gioca orientate dal lato del giocatore.
+- Thumbnails of games in progress on the Play screen are oriented from the player's side.
 
 ## [0.3.1] - 2026-11-22
 
 ### Fixed
-- **Stockfish a volte smetteva di rispondere** (profondità ferma, "Miglior mossa: …", il motore non muoveva più). Succedeva quando si muoveva mentre Stockfish stava ancora calcolando il suggerimento. La versione WASM single-thread di Stockfish **scarta un `go` che arriva mentre la ricerca precedente si sta ancora fermando**: arrivava il `bestmove` della ricerca annullata (che veniva scartato correttamente), ma quello della nuova ricerca non arrivava mai.
-  - Dopo uno `stop`, i comandi successivi (`setoption`, `position`, `go`) vengono **messi in coda e inviati solo quando la ricerca annullata ha risposto**, con un limite di sicurezza di 1,5 s.
-  - **Watchdog**: se una ricerca non risponde entro il tempo previsto più 4 s, viene rilanciata automaticamente (fino a 3 tentativi).
-  - Verificato con una partita automatica a mosse rapide, ripetuta più volte: il motore risponde sempre.
+- **Stockfish sometimes stopped responding** (depth stuck, "Best move: …", the engine no longer moved). It happened when moving while Stockfish was still computing the hint. The single-threaded WASM build of Stockfish **drops a `go` received while the previous search is still stopping**: the cancelled search's `bestmove` arrived (and was correctly discarded), but the new search's never did.
+  - After a `stop`, the following commands (`setoption`, `position`, `go`) are **queued and sent only once the cancelled search has answered**, with a 1.5 s safety limit.
+  - **Watchdog**: if a search doesn't answer within its expected time plus 4 s, it is restarted automatically (up to 3 attempts).
+  - Verified with an automated game with rapid moves, repeated several times: the engine always answers.
 
 ## [0.3.0] - 2026-11-22
 
 ### Added
-- **Home ridisegnata**:
-  - saluto in base all'ora del giorno;
-  - card "**Continua la partita**" in evidenza, con l'ultima partita in corso (mini-scacchiera orientata dal tuo lato, livello, colore, mosse giocate) e i pulsanti Riprendi / Nuova partita;
-  - card **rating** con andamento delle ultime partite (sparkline e variazione ±) e record personale;
-  - card **Forma recente**: ultimi 10 risultati V/S/P, serie attuale, precisione media e vittorie;
-  - barra di avanzamento dell'**obiettivo rating**;
-  - **Apertura del giorno** (cambia ogni giorno): mini-scacchiera animata, spiegazione e pulsante "Provala col Bianco/Nero", che avvia subito una partita con quel colore;
-  - **Finale del giorno**, animato e con la tecnica da usare;
-  - carosello con le altre partite in corso e accesso rapido a profilo, cronologia e impostazioni.
-- **Riepilogo partita**:
-  - **statistiche**: precisione tua e di Stockfish, perdita media in centipedoni, quante tue mosse coincidono con quelle del motore, conteggio di blunder/errori/imprecisioni, **errore più grave** (toccandolo si apre la mossa), apertura giocata, numero di mosse e livello;
-  - **grafico della probabilità di vittoria** (0–100%, tua prospettiva) al posto del grafico in centipedoni tagliato a ±8; punti rossi/arancioni sui tuoi `??`/`?`, linea verticale sulla mossa selezionata, tocco sul grafico per aprire la mossa;
-  - l'**ispettore della mossa** si apre **sotto la riga della mossa** selezionata (prima era in alto e non si vedeva) e scorre in vista. Ogni mossa viene **rianalizzata da Stockfish a piena forza**: valutazione prima → dopo, probabilità di vittoria persa, mossa migliore con freccia e linea principale, oppure "prima scelta di Stockfish";
-  - **chat con il coach sulla partita**: domande libere sull'intera partita con PGN, statistiche, momenti chiave valutati da Stockfish e la mossa eventualmente selezionata; domande suggerite.
-- **Scheda Analisi**:
-  - mossa migliore in notazione normale (Bb5, non f1b5), anche nella barra sotto la scacchiera;
-  - **linea principale di Stockfish**;
-  - card **Dati della posizione** calcolata senza motore: materiale (+/−), pezzi catturati da te e dall'avversario, fase di gioco, mosse legali tue e dell'avversario, **pezzi in presa** (attaccati e non difesi, o attaccati da un pezzo di valore minore), scacchi disponibili e apertura.
-- **Teoria**:
-  - toccando una mossa di teoria la card animata mostra **tutta la linea** che ne segue (la continuazione più frequente nel database, fino a 8 semimosse), con nome e spiegazione; si chiude con la X o cambiando posizione;
-  - **badge "SF"** sulle mosse di teoria, sulle aperture e sull'attacco/difesa suggerita quando coincidono con la mossa consigliata da Stockfish, così si vede quale apertura sceglie anche il motore.
-- **Conferme di esportazione**: "PGN della partita copiato negli appunti / salvato nei download / condiviso", da Home, scheda Mosse e Riepilogo.
-- **Chat**: aperture annunciate con ⚪/⚫ per Bianco e Nero.
-- **Guida** riscritta per le funzioni attuali, con le nuove voci Profilo e Personalizzazione.
+- **Redesigned Home**:
+  - greeting based on the time of day;
+  - a highlighted "**Continue your game**" card with the latest game in progress (mini board oriented from your side, level, color, moves played) and Resume / New game buttons;
+  - a **rating** card with the trend of the latest games (sparkline and ± change) and personal best;
+  - a **Recent form** card: last 10 W/L/D results, current streak, average accuracy and wins;
+  - a progress bar towards the **rating goal**;
+  - **Opening of the day** (changes daily): animated mini board, explanation and a "Try it as White/Black" button that immediately starts a game with that color;
+  - **Endgame of the day**, animated and with the technique to use;
+  - a carousel with the other games in progress and quick access to profile, history and settings.
+- **Game report**:
+  - **statistics**: your and Stockfish's accuracy, average centipawn loss, how many of your moves match the engine's, count of blunders/mistakes/inaccuracies, **worst mistake** (tap to open the move), opening played, number of moves and level;
+  - **win-probability graph** (0–100%, your perspective) replacing the centipawn graph clipped at ±8; red/orange dots on your `??`/`?`, a vertical line on the selected move, tap the graph to open a move;
+  - the **move inspector** opens **below the selected move's row** (it used to be at the top, out of sight) and scrolls into view. Each move is **re-analyzed by full-strength Stockfish**: evaluation before → after, win probability lost, best move with arrow and main line, or "Stockfish's first choice";
+  - **chat with the coach about the game**: free questions about the whole game with PGN, statistics, key moments evaluated by Stockfish and the selected move, if any; suggested questions.
+- **Analysis tab**:
+  - best move in standard notation (Bb5, not f1b5), also in the bar below the board;
+  - **Stockfish's main line**;
+  - a **Position facts** card computed without the engine: material (+/−), pieces captured by you and the opponent, game phase, legal moves for you and the opponent, **hanging pieces** (attacked and undefended, or attacked by a lower-value piece), available checks and opening.
+- **Theory**:
+  - tapping a theory move makes the animated card show **the whole line** that follows (the most frequent continuation in the database, up to 8 plies), with name and explanation; it closes with the X or when the position changes;
+  - an **"SF" badge** on theory moves, openings and the suggested attack/defense when they match Stockfish's recommended move, so you can see which opening the engine picks too.
+- **Export confirmations**: "Game PGN copied to clipboard / saved to downloads / shared", from Home, the Moves tab and the Game report.
+- **Chat**: openings announced with ⚪/⚫ for White and Black.
+- **Help** rewritten for the current features, with new Profile and Customization sections.
 
 ### Changed
-- **Annotazioni basate sulla probabilità di vittoria** (come Lichess) invece che sui centipedoni: imprecisione se si perde ≥ 5%, errore ≥ 10%, blunder ≥ 15%. Perdere materiale in una posizione già persa non è più un blunder: ad esempio 24.Kg1 a −11,9 → −15,8 non viene più segnato `??`.
-- **Spiegazioni AI coerenti con le annotazioni**: nel riepilogo l'AI riceve la valutazione appena ricalcolata da Stockfish e il **verdetto calcolato** dall'app (con l'istruzione di non contraddirlo); "Analizza ultima mossa" fa lo stesso. Prima l'AI usava una fonte diversa e poteva dire "ottima mossa" su una mossa segnata `??`. Se la mossa del motore non è nota, l'AI non afferma più che la mossa giocata fosse la prima scelta.
+- **Annotations based on win probability** (like Lichess) instead of centipawns: inaccuracy when losing ≥ 5%, mistake ≥ 10%, blunder ≥ 15%. Losing material in an already lost position is no longer a blunder: for example 24.Kg1 at −11.9 → −15.8 is no longer marked `??`.
+- **AI explanations consistent with annotations**: in the report the AI receives the evaluation just recomputed by Stockfish and the **verdict computed** by the app (with the instruction not to contradict it); "Analyze last move" does the same. Before, the AI used a different source and could say "great move" about a move marked `??`. If the engine's move is unknown, the AI no longer claims the move played was its first choice.
 
 ### Fixed
-- **Export PGN su desktop**: `isAndroid()` risultava vero ovunque, perché il core di Capacitor è sempre caricato, quindi su desktop il PGN veniva copiato invece di essere scaricato. Ora il controllo usa la piattaforma reale.
-- Etichetta "Posizione iniziale" tagliata nelle mini-scacchiere animate.
+- **PGN export on desktop**: `isAndroid()` was true everywhere, because the Capacitor core is always loaded, so on desktop the PGN was copied instead of downloaded. The check now uses the actual platform.
+- "Starting position" label clipped in the animated mini boards.
 
 ## [0.2.1] - 2026-11-22
 
 ### Added
-- **Mini scacchiere animate nella Teoria** — ogni apertura (toccando la riga) e ogni finale mostra una piccola scacchiera che riproduce la linea mossa per mossa, come una GIF: casella di partenza/arrivo evidenziate, mossa corrente, play/pausa e ricomincia; si mette in pausa da sola quando non è visibile. Le aperture hanno una **spiegazione dell'idea** (IT/EN) per tutte le 58 linee principali.
-- **Finali con dimostrazione** — Donna/Torre/due Alfieri/Alfiere e Cavallo contro Re, Re e pedone, Donna contro Torre, Donna contro pedone in settima e la **posizione di Lucena** (con il "ponte") hanno una linea dimostrativa generata da Stockfish 18 contro se stesso (profondità 18); gli altri finali mostrano una posizione d'esempio.
-- **Attacco suggerito / Difesa suggerita** — in cima alla Teoria una card con l'apertura consigliata per il tuo colore e il tuo rating (es. Italiana o Sistema Londra sotto 1400, Spagnola e Catalana più in alto; Caro-Kann, Gambetto di Donna rifiutato, Nimzo-Indiana… con il Nero), scelta tra quelle ancora possibili, con animazione, spiegazione e pulsante "Prossimo passo" che mostra la mossa sulla scacchiera.
-- **Schemi ancora possibili** — quando la partita esce dalle linee esatte (es. 1.e3 o 1.d3) le aperture restano elencate se i pezzi del lato che le gioca sono ancora compatibili con lo schema finale (pezzi già sulle case giuste, pedoni ancora in avanzamento sulla stessa colonna, al massimo due spinte di pedone "extra"), con le mosse che mancano. Se non resta nulla compare un promemoria dei principi di apertura.
-- **AI: verifica col motore delle mosse citate** — se nella chat chiedi di una mossa ("e se gioco Nxa2?", anche con lettere italiane come Cxa2), l'app la analizza con una seconda istanza di Stockfish e passa all'AI valutazione e continuazione migliore, così la risposta individua la confutazione vera invece di indovinarla.
-- **Idee per le prossime versioni** aggiunte al `TODO.md` (con e senza AI, Play Store); segnate come fatte le voci già realizzate.
+- **Animated mini boards in Theory**: every opening (tap its row) and every endgame shows a small board that replays the line move by move, like a GIF: from/to squares highlighted, current move, play/pause and restart; it pauses by itself when not visible. Openings come with an **explanation of the idea** (IT/EN) for all 58 main lines.
+- **Endgames with a demonstration**: Queen/Rook/two Bishops/Bishop and Knight vs King, King and pawn, Queen vs Rook, Queen vs pawn on the seventh and the **Lucena position** (with the "bridge") have a demo line generated by Stockfish 18 playing itself (depth 18); the other endgames show an example position.
+- **Suggested attack / Suggested defense**: a card at the top of Theory with the recommended opening for your color and rating (e.g. Italian or London System below 1400, Ruy Lopez and Catalan higher up; Caro-Kann, Queen's Gambit Declined, Nimzo-Indian… as Black), chosen among those still possible, with animation, explanation and a "Next step" button that shows the move on the board.
+- **Setups still possible**: when the game leaves the exact lines (e.g. 1.e3 or 1.d3), openings stay listed if the pieces of the side playing them are still compatible with the final setup (pieces already on the right squares, pawns still advancing on the same file, at most two "extra" pawn pushes), with the missing moves. If nothing is left, a reminder of opening principles appears.
+- **AI: engine check of the moves mentioned**: if you ask the chat about a move ("what if I play Nxa2?", also with Italian piece letters like Cxa2), the app analyzes it with a second Stockfish instance and passes the evaluation and best continuation to the AI, so the answer finds the real refutation instead of guessing it.
+- **Ideas for upcoming versions** added to `TODO.md` (with and without AI, Play Store); items already done were checked off.
 
 ### Changed
-- **Modelli Gemini** — il nuovo SDK usava l'endpoint `v1`, dove gli alias `gemini-*-latest` e i modelli recenti non esistono (errore "modello non disponibile"): ora usa `v1beta`. Default: **Gemini Flash-Lite (latest)** per la chat (veloce, quota gratuita ampia) e **Gemini Flash (latest)** per le analisi, con catena di fallback `flash-latest → 2.5-flash → flash-lite-latest → 2.5-flash-lite` in caso di sovraccarico (503), quota o modello assente. L'elenco nelle Impostazioni mostra **solo modelli testuali** (esclusi immagini/Nano Banana, TTS, audio, Live, trascrizione, embedding, agenti, robotica).
-- **Contesto AI più preciso** — per ogni mossa descritta l'app calcola chi dà scacco (anche di scoperta) e quali pezzi nemici attacca il pezzo mosso; la valutazione è spiegata a parole ("l'avversario sta meglio di circa 1,5 pedoni") per evitare inversioni di segno.
+- **Gemini models**: the new SDK used the `v1` endpoint, where the `gemini-*-latest` aliases and recent models don't exist ("model not available" error): it now uses `v1beta`. Defaults: **Gemini Flash-Lite (latest)** for chat (fast, generous free quota) and **Gemini Flash (latest)** for analysis, with a `flash-latest → 2.5-flash → flash-lite-latest → 2.5-flash-lite` fallback chain on overload (503), quota or missing model. The list in Settings shows **text models only** (image/Nano Banana, TTS, audio, Live, transcription, embedding, agent and robotics models are excluded).
+- **More precise AI context**: for every move described, the app computes who gives check (discovered checks included) and which enemy pieces the moved piece attacks; the evaluation is explained in words ("the opponent is better by about 1.5 pawns") to avoid sign flips.
 
 ### Fixed
-- **Teoria: 0 aperture disponibili** dopo una prima mossa poco comune (es. 1.d3 o 1.e3): ora restano gli schemi compatibili per entrambi i lati.
-- **Risultato salvato sbagliato giocando col Nero** — a fine partita la sessione salvava "vittoria"/"sconfitta" come se il giocatore fosse sempre il Bianco (le statistiche erano corrette, ma lobby, riepilogo ed export no).
-- **Export PGN** — intestazioni duplicate esportando una partita dalla Home (le partite salvate contengono già gli header) ed etichetta ELO diversa da quella mostrata nell'app (es. 1200 invece di 1225).
+- **Theory: 0 openings available** after an unusual first move (e.g. 1.d3 or 1.e3): compatible setups for both sides now remain.
+- **Wrong result saved when playing Black**: at the end of a game the session saved "win"/"loss" as if the player were always White (statistics were correct, but lobby, report and export weren't).
+- **PGN export**: duplicated headers when exporting a game from Home (saved games already contain the headers) and an ELO label different from the one shown in the app (e.g. 1200 instead of 1225).
 
 ## [0.2.0] - 2026-11-22
 
-Release dedicata ai "motori" dell'app (scacchi, AI, audio, piattaforme) e alla preparazione per il Play Store, più la nuova sezione **Teoria**.
+A release focused on the app's "engines" (chess, AI, audio, platforms) and on getting ready for the Play Store, plus the new **Theory** section.
 
 ### Added
-- **Scheda Teoria (aperture e finali dinamici)** — nuova scheda nel pannello di gioco, accanto ad Analisi, Tutor e Mosse.
-  - *Apertura in corso*: nome ECO della linea più profonda riconosciuta (es. "Italian Game: Two Knights Defense") e avviso "fuori teoria" quando la partita esce dal libro.
-  - *Mosse di teoria* per chi deve muovere, con il nome dell'apertura a cui portano; toccandone una compare una freccia blu di anteprima sulla scacchiera.
-  - *Aperture ancora possibili*, divise in **Tue** e **Avversario**: all'inizio con il Bianco vedi tutte le principali (≈60 aperture e difese curate: Spagnola, Italiana, Siciliana e varianti Najdorf/Dragone, Francese, Caro-Kann, Gambetto di Donna, Indiane, Olandese, Londra, ecc.); ogni mossa elimina quelle non più raggiungibili. Per ogni linea: mosse già giocate barrate, prossima mossa evidenziata, barra di avanzamento, spunta quando è stata giocata. Le **trasposizioni** (stessa posizione con ordine di mosse diverso) sono riconosciute confrontando le posizioni, non solo le sequenze.
-  - *Finali*: classificazione del finale in corso per materiale (Donna/Torre contro Re, due Alfieri, Alfiere e Cavallo, Re e pedone, Donna contro Torre, Donna contro pedone in settima, finali di pedoni/Torri/Donne/Cavalli, Alfieri di colore contrario o uguale, Alfiere contro Cavallo, Torre contro pezzo minore, materiale insufficiente) con un consiglio tecnico per ognuno (opposizione, regola del quadrato, Lucena/Philidor, ecc.), e l'elenco dei finali **ancora raggiungibili** con il materiale rimasto, divisi in "puoi vincere con…", "l'avversario può vincere con…" e "altri finali". La lista si riduce man mano che i pezzi vengono catturati.
-  - Database: 3.865 linee dal dataset [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0, pubblico dominio), caricato on-demand in un chunk separato; rigenerabile con `scripts/generate-openings.py`.
-- **Lobby "Gioca"** — la scheda Gioca ora mostra la partita aperta oppure, se non ce n'è una, una schermata per iniziarne una nuova (livello + Bianco / Nero / **Casuale**) o riprendere quelle in corso. Prima "Gioca" senza partita mostrava una scacchiera non salvata. Nella barra comandi della scacchiera c'è il pulsante "Le mie partite" per tornare alla lobby.
-- **Analisi AI del profilo persistente** — i report del coach AI vengono salvati sul dispositivo (ultimi 5) con **data e ora di generazione** e numero di partite analizzate; restano visibili dopo il riavvio, durante la rigenerazione e in caso di errore. Avviso quando ci sono nuove partite da allora e chip per rileggere i report precedenti.
-- **Tasto Indietro di Android** (`@capacitor/app`) — chiude prima dialog e schermate a tutto schermo, poi torna alla Home, poi mette l'app in background.
-- **Error boundary per schermata** — un errore di rendering mostra una schermata di recupero (Riprova / Home) invece di lasciare l'app nera.
-- **Privacy policy** (`docs/privacy-policy.md`, IT/EN) e link nelle Impostazioni, necessari per la scheda del Play Store; sezione **Motore** nelle Impostazioni (Stockfish 18, offline, GPLv3).
-- Domande AI, elenco modelli e messaggi di errore AI tradotti (chiave non valida, quota, sovraccarico, modello non disponibile, rete assente, risposta bloccata).
+- **Theory tab (dynamic openings and endgames)**: a new tab in the game panel, next to Analysis, Tutor and Moves.
+  - *Current opening*: ECO name of the deepest recognized line (e.g. "Italian Game: Two Knights Defense") and an "out of book" notice when the game leaves theory.
+  - *Theory moves* for the side to move, with the name of the opening they lead to; tapping one shows a blue preview arrow on the board.
+  - *Openings still possible*, split into **Yours** and **Opponent's**: at the start, as White, you see all the main ones (≈60 curated openings and defenses: Ruy Lopez, Italian, Sicilian with Najdorf/Dragon, French, Caro-Kann, Queen's Gambit, Indian defenses, Dutch, London, etc.); each move removes those no longer reachable. For each line: moves already played struck through, next move highlighted, a progress bar, a check mark once completed. **Transpositions** (same position reached with a different move order) are recognized by comparing positions, not just sequences.
+  - *Endgames*: classification of the current endgame by material (Queen/Rook vs King, two Bishops, Bishop and Knight, King and pawn, Queen vs Rook, Queen vs pawn on the seventh, pawn/Rook/Queen/Knight endgames, opposite- or same-colored Bishops, Bishop vs Knight, Rook vs minor piece, insufficient material) with a technical tip for each (opposition, rule of the square, Lucena/Philidor, etc.), and the list of endgames **still reachable** with the remaining material, split into "you can win with…", "the opponent can win with…" and "other endgames". The list shrinks as pieces are captured.
+  - Database: 3,865 lines from the [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) dataset (CC0, public domain), loaded on demand in a separate chunk; it can be regenerated with `scripts/generate-openings.py`.
+- **"Play" lobby**: the Play tab now shows the open game or, if there isn't one, a screen to start a new one (level + White / Black / **Random**) or resume those in progress. Before, "Play" without a game showed an unsaved board. The board toolbar has a "My games" button to go back to the lobby.
+- **Persistent AI profile analysis**: the AI coach's reports are saved on the device (last 5) with **generation date and time** and the number of games analyzed; they stay visible after a restart, while regenerating and on errors. A notice appears when there are new games since then, plus chips to reread previous reports.
+- **Android Back button** (`@capacitor/app`): first closes dialogs and full-screen views, then goes back to Home, then sends the app to the background.
+- **Per-screen error boundary**: a rendering error shows a recovery screen (Retry / Home) instead of leaving the app black.
+- **Privacy policy** (`docs/privacy-policy.md`, IT/EN) and a link in Settings, required for the Play Store listing; an **Engine** section in Settings (Stockfish 18, offline, GPLv3).
+- Translated AI questions, model list and AI error messages (invalid key, quota, overload, model unavailable, no network, blocked response).
 
 ### Changed
-- **Motore: Stockfish 10-dev (2019) → Stockfish 18 Lite** (WASM single-thread, ≈7 MB, funziona senza header CORS e nella WebView Android). L'header della partita diceva "Stockfish 16" ma il binario incluso era del 2019.
-- **Livelli di difficoltà reali** — il vecchio motore non supportava `UCI_Elo` / `UCI_LimitStrength`, quindi i livelli "ELO" erano solo Skill Level. Ora: `UCI_Elo` per i livelli ≥ 1320, Skill Level sotto (livelli principianti), forza piena per MAX; ogni ricerca ha anche un limite di tempo per restare reattiva sui telefoni.
-- **Suggerimenti e valutazione separati** — la "forza del suggerimento" cambia solo la mossa consigliata; la valutazione usata per annotazioni, precisione e riepilogo viene sempre da una ricerca ad almeno 12 semimosse, quindi è coerente tra livelli diversi.
-- **Integrazione AI riscritta** (`src/lib/ai/gemini.ts`):
-  - migrazione dall'SDK deprecato `@google/generative-ai` al nuovo **`@google/genai`**;
-  - ogni richiesta è "ancorata" ai fatti: descrizione esplicita dei pezzi, materiale, scacco, mosse legali, valutazione Stockfish dal punto di vista del giocatore, mossa migliore e **linea principale convertite in SAN** (prima la mossa migliore era passata in UCI tipo `e2e4`, senza scacchiera), nome dell'apertura;
-  - regole di sistema contro le allucinazioni (non inventare pezzi o mosse, usare la linea del motore per le varianti, dire quando non si è sicuri);
-  - "Analizza ultima mossa" usa la posizione **prima e dopo la tua mossa** con le relative valutazioni e l'alternativa del motore (prima usava la posizione dopo la risposta dell'avversario);
-  - il riepilogo passa le valutazioni prima/dopo e la perdita in pedoni per ogni mossa;
-  - la chat ricorda gli **ultimi messaggi** della conversazione e risponde nella lingua dell'app (prima la lingua veniva indovinata dagli accenti e poteva forzare l'inglese);
-  - **elenco modelli dinamico** letto dall'account Gemini dell'utente, default sugli alias stabili `gemini-flash-latest` (gli ID fissi precedenti diventano obsoleti nel tempo); fallback automatico su un altro modello in caso di sovraccarico, quota o modello non disponibile.
-- La chat del tutor e lo stato della partita si azzerano quando si cambia partita; riaprendo una partita conclusa il riepilogo torna disponibile.
-- Le partite concluse salvate sono limitate alle ultime 50 (le partite in corso non vengono mai eliminate).
-- Asset con percorsi relativi (`base: './'`), necessari per la build Electron.
-- Footer: "All rights reserved" sostituito con GPL-3.0, coerente con la licenza del progetto.
+- **Engine: Stockfish 10-dev (2019) → Stockfish 18 Lite** (single-threaded WASM, ≈7 MB, works without CORS headers and in the Android WebView). The game header said "Stockfish 16" but the bundled binary was from 2019.
+- **Real difficulty levels**: the old engine didn't support `UCI_Elo` / `UCI_LimitStrength`, so the "ELO" levels were just Skill Level. Now: `UCI_Elo` for levels ≥ 1320, Skill Level below (beginner levels), full strength for MAX; every search also has a time limit to stay responsive on phones.
+- **Hints and evaluation separated**: "hint strength" only changes the suggested move; the evaluation used for annotations, accuracy and the report always comes from a search of at least 12 plies, so it is consistent across levels.
+- **AI integration rewritten** (`src/lib/ai/gemini.ts`):
+  - migrated from the deprecated `@google/generative-ai` SDK to the new **`@google/genai`**;
+  - every request is "anchored" to facts: explicit description of the pieces, material, check, legal moves, Stockfish's evaluation from the player's point of view, best move and **main line converted to SAN** (before, the best move was passed in UCI like `e2e4`, without the board), opening name;
+  - system rules against hallucinations (don't invent pieces or moves, use the engine line for variations, say when unsure);
+  - "Analyze last move" uses the position **before and after your move** with their evaluations and the engine's alternative (before, it used the position after the opponent's reply);
+  - the report passes the before/after evaluations and the pawn loss for every move;
+  - the chat remembers the **latest messages** of the conversation and answers in the app's language (before, the language was guessed from accents and could force English);
+  - a **dynamic model list** read from the user's Gemini account, defaulting to the stable `gemini-flash-latest` aliases (the previous fixed IDs become obsolete over time); automatic fallback to another model on overload, quota or unavailable model.
+- The tutor chat and game state reset when switching games; reopening a finished game makes the report available again.
+- Saved finished games are limited to the latest 50 (games in progress are never deleted).
+- Assets with relative paths (`base: './'`), required by the Electron build.
+- Footer: "All rights reserved" replaced with GPL-3.0, consistent with the project's license.
 
 ### Fixed
-- **Schermo nero cambiando schermata** — `react-chessboard` lancia `Square width not found` quando anima un pezzo e non trova la casella visibile. Tutte le scacchiere usavano lo stesso id, quindi la scacchiera del Riepilogo cercava le caselle in quella principale (nascosta): l'eccezione smontava l'intera app. Ora ogni scacchiera ha un id univoco, le animazioni sono disattivate a schermata nascosta e c'è un error boundary per schermata.
-- **Suoni che a volte non si sentivano** — l'`AudioContext` veniva sbloccato una sola volta: dopo che l'app andava in background restava sospeso e `play()` aspettava un `resume()` che senza un tocco non arriva mai (suoni persi o riprodotti in ritardo tutti insieme). Ora lo sblocco resta attivo per tutta la sessione, `resume()` ha un timeout e, se il contesto non riparte, il suono viene riprodotto con un elemento `<audio>`.
-- **Valutazioni e annotazioni "sporche"** — cambiando posizione durante una ricerca arrivava il `bestmove` della ricerca precedente, che veniva salvato come valutazione della nuova posizione; inoltre con Skill Level attivo il motore emette righe `multipv 2…4` che sovrascrivevano la valutazione principale. Ora le ricerche sono serializzate (`stop` + scarto dell'output obsoleto) e si usano solo le righe `multipv 1` non di tipo bound.
-- **Preload Electron mai caricato** — `main.ts` cercava `preload.js` mentre la build produceva codice CommonJS in un file `.mjs`, quindi `window.ipcRenderer` non esisteva. Ora il preload viene emesso come `preload.cjs`, con `contextIsolation`, `sandbox` attivi e `nodeIntegration` disattivato.
-- **Build Electron di produzione** — veniva caricata da `file://` con percorsi assoluti (`/stockfish/…`, `/sounds/…`), quindi motore e suoni non funzionavano. Ora la build è servita da un protocollo privilegiato `app://` con `webSecurity` attiva; i link esterni si aprono nel browser di sistema.
-- Dopo lo scacco matto la valutazione mostrava il segno sbagliato o "Matto 9999": ora mostra "Scacco Matto!".
-- Riprendendo una partita salvata non viene più annunciata di nuovo l'apertura già giocata.
-- Nella lobby il numero di mosse contava anche le intestazioni PGN.
+- **Black screen when switching screens**: `react-chessboard` throws `Square width not found` when it animates a piece and can't find the visible square. All boards used the same id, so the report's board looked for squares in the main (hidden) one: the exception unmounted the whole app. Each board now has a unique id, animations are disabled on hidden screens and there is a per-screen error boundary.
+- **Sounds sometimes not playing**: the `AudioContext` was unlocked only once: after the app went to the background it stayed suspended and `play()` waited for a `resume()` that never comes without a tap (sounds lost or played late all at once). Unlocking now stays active for the whole session, `resume()` has a timeout and, if the context doesn't restart, the sound is played with an `<audio>` element.
+- **"Dirty" evaluations and annotations**: when the position changed during a search, the previous search's `bestmove` arrived and was saved as the new position's evaluation; also, with Skill Level active the engine emits `multipv 2…4` lines that overwrote the main evaluation. Searches are now serialized (`stop` + discarding stale output) and only non-bound `multipv 1` lines are used.
+- **Electron preload never loaded**: `main.ts` looked for `preload.js` while the build produced CommonJS code in an `.mjs` file, so `window.ipcRenderer` didn't exist. The preload is now emitted as `preload.cjs`, with `contextIsolation` and `sandbox` on and `nodeIntegration` off.
+- **Electron production build**: it was loaded from `file://` with absolute paths (`/stockfish/…`, `/sounds/…`), so engine and sounds didn't work. The build is now served from a privileged `app://` protocol with `webSecurity` on; external links open in the system browser.
+- After checkmate the evaluation showed the wrong sign or "Mate 9999": it now shows "Checkmate!".
+- Resuming a saved game no longer announces the already played opening again.
+- In the lobby the move count also included the PGN headers.
 
 ### Removed
-- Vecchi file del motore (`stockfish.js`, `stockfish.wasm`, `stockfish.wasm.js`, Stockfish 10-dev) e dipendenza npm `stockfish.js` inutilizzata.
-- `@google/generative-ai` (sostituito da `@google/genai`), vecchio dizionario aperture `src/lib/chess/openings.ts` (43 voci), `public/vite.svg`, `.env.example` (la chiave Gemini si inserisce nell'app dalla 0.0.17).
+- Old engine files (`stockfish.js`, `stockfish.wasm`, `stockfish.wasm.js`, Stockfish 10-dev) and the unused `stockfish.js` npm dependency.
+- `@google/generative-ai` (replaced by `@google/genai`), the old openings dictionary `src/lib/chess/openings.ts` (43 entries), `public/vite.svg`, `.env.example` (the Gemini key is entered in the app since 0.0.17).
 
 ## [0.1.0] - 2026-11-22
 
 ### Changed
-- **Redesign completo Material 3 / Material You** — tutta l'interfaccia è stata ridisegnata seguendo le linee guida M3, senza rimuovere funzioni. La UI precedente è recuperabile dal tag `v0.0.18-legacy-ui`.
-  - **Design system** in `src/components/m3`: bottoni (filled / tonal / outlined / text), icon button, FAB, card, list item, chip, switch M3, segmented button, text field e select outlined con label flottante, tab, dialog, dialog full-screen adattivo, snackbar, navigation bar (mobile) e navigation rail (tablet/desktop), progress indicator. State layer + ripple su tutti gli elementi interattivi.
-  - **Colore dinamico** generato a runtime da un colore seme con `@material/material-color-utilities` (schema Tonal Spot, ruoli surface-container inclusi, colori extra success/warning armonizzati). Tema chiaro/scuro/sistema con meta `theme-color` sincronizzato.
-  - **Tipografia** Roboto Flex + Roboto Mono (bundle offline), scala tipografica M3; **icone** Material Symbols Rounded come SVG (solo quelle usate finiscono nel bundle).
-  - **Schermata di gioco**: barre giocatore/avversario attorno alla scacchiera, barra di valutazione verticale, toolbar dei comandi, banner revisione, pannello a tab (Analisi · Tutor AI · Mosse) con lista mosse a griglia; dialog M3 per fine partita, promozione e conferma nuova partita.
-  - **Home**, **Profilo**, **Impostazioni**, **Onboarding**, **Riepilogo partita**, **Guida** e **Avatar** ridisegnati con card, liste e grafici a tinta unica coerenti col tema.
+- **Complete Material 3 / Material You redesign**: the whole interface was redesigned following the M3 guidelines, without removing features. The previous UI can be recovered from the `v0.0.18-legacy-ui` tag.
+  - **Design system** in `src/components/m3`: buttons (filled / tonal / outlined / text), icon button, FAB, card, list item, chip, M3 switch, segmented button, outlined text field and select with floating label, tabs, dialog, adaptive full-screen dialog, snackbar, navigation bar (mobile) and navigation rail (tablet/desktop), progress indicators. State layer + ripple on every interactive element.
+  - **Dynamic color** generated at runtime from a seed color with `@material/material-color-utilities` (Tonal Spot scheme, surface-container roles included, harmonized success/warning extra colors). Light/dark/system theme with a synced `theme-color` meta.
+  - **Typography** Roboto Flex + Roboto Mono (bundled offline), M3 type scale; **icons** Material Symbols Rounded as SVG (only the ones used end up in the bundle).
+  - **Game screen**: player/opponent strips around the board, vertical evaluation bar, command toolbar, review banner, tabbed panel (Analysis · AI Tutor · Moves) with a grid move list; M3 dialogs for game over, promotion and new-game confirmation.
+  - **Home**, **Profile**, **Settings**, **Onboarding**, **Game report**, **Help** and **Avatar** redesigned with cards, lists and single-tint charts consistent with the theme.
 
 ### Added
-- **Colore tema (Material You)** — 6 palette selezionabili nelle impostazioni; tutta l'app si ricolora.
-- **Tema scacchiera** — Classica, Legno, Oceano o Material You (segue la palette).
-- **Suggerimenti chat AI** — chip con domande suggerite quando la chat è vuota.
-- Link funzionante al repository GitHub nelle impostazioni.
+- **Theme color (Material You)**: 6 palettes to choose from in Settings; the whole app recolors.
+- **Board theme**: Classic, Wood, Ocean or Material You (follows the palette).
+- **AI chat suggestions**: chips with suggested questions when the chat is empty.
+- Working link to the GitHub repository in Settings.
 
 ### Fixed
-- Stringhe hardcoded in inglese tradotte (chat tutor, tempi relativi delle partite, dialog avatar, livelli di difficoltà).
-- Il rilevamento delle aperture non aggiorna più lo stato durante il render (spostato in un effect).
+- Hardcoded English strings translated (tutor chat, relative game times, avatar dialog, difficulty levels).
+- Opening detection no longer updates state during render (moved into an effect).
 
 ### Security / Dependencies
-- **0 vulnerabilità** su `npm audit` (prima 22, di cui 1 critica e 6 alte).
-- **Electron 39 → 45** (il binario ora si scarica al primo avvio, nessun postinstall da approvare).
-- **Traduzioni incluse nel bundle** (`src/locales`) al posto di `i18next-http-backend`: nessuna richiesta di rete, funzionano offline e sono pronte al primo render.
-- Rimosse dipendenze inutilizzate: `electron-builder`, `@capacitor/assets` (si usa on-demand con `npx @capacitor/assets generate`), `concurrently`, `autoprefixer` (superfluo con Tailwind v4), `i18next-http-backend`.
-- `allowScripts` in `package.json`: approvato solo `esbuild`.
+- **0 vulnerabilities** in `npm audit` (22 before, 1 critical and 6 high).
+- **Electron 39 → 45** (the binary is now downloaded on first launch, no postinstall to approve).
+- **Translations bundled** (`src/locales`) instead of `i18next-http-backend`: no network requests, they work offline and are ready on first render.
+- Removed unused dependencies: `electron-builder`, `@capacitor/assets` (used on demand with `npx @capacitor/assets generate`), `concurrently`, `autoprefixer` (unneeded with Tailwind v4), `i18next-http-backend`.
+- `allowScripts` in `package.json`: only `esbuild` approved.
 
 ## [0.0.18] - 2026-04-25
 
 ### Added
-- **Grafico perdite per fase** — card nel profilo con barchart orizzontale (apertura / medio gioco / finale / tattico). Griglia "ultime 10 sconfitte" con indicatori trend rispetto alla media storica.
-- **Statistiche per colore** — card nel profilo con win rate e accuratezza media separata per Bianco e Nero, calcolate sulla cronologia partite.
-- **Obiettivo rating** — card nel profilo per impostare un traguardo ELO. Mostra barra di progressione, punti rimanenti e stato "raggiunto". Modificabile e rimovibile.
+- **Losses by phase chart**: a profile card with a horizontal bar chart (opening / middlegame / endgame / tactical). A "last 10 losses" grid with trend indicators compared to the historical average.
+- **Stats by color**: a profile card with win rate and average accuracy split by White and Black, computed from the game history.
+- **Rating goal**: a profile card to set an ELO target. Shows a progress bar, remaining points and "reached" state. Can be edited and removed.
 
 ## [0.0.17] - 2026-04-20
 
 ### Added
-- **API Key utente** — la chiave Gemini non viene più letta da `.env` ma inserita dall'utente. Salvata in localStorage, mai condivisa. Rimosso `VITE_GEMINI_API_KEY` da `Chessboard` e `ChatInterface`.
-- **Selezione modello AI** — campo per scegliere modello principale e di analisi tra 5 opzioni (da Gemini 3.1 Pro a Flash-Lite). Default: `gemini-2.5-flash` (chat) + `gemini-3-flash-preview` (analisi).
-- **Step API Key in onboarding** — terzo step con input chiave (mostra/nascondi), selezione modelli, link "Come ottenere una API key?" → `ilgalghi.github.io`. Saltabile.
-- **Sezione AI nelle impostazioni** — modifica chiave, selezione modelli, stesso link guida.
-- **Haptics differenziate** — `selectionStart` al pickup pezzo, `Light` per mossa, `Medium` per cattura, `Warning`/`Success` per fine partita.
-- **Permesso VIBRATE Android** — aggiunto `android.permission.VIBRATE` in `AndroidManifest.xml`.
+- **User API key**: the Gemini key is no longer read from `.env` but entered by the user. Saved in localStorage, never shared. Removed `VITE_GEMINI_API_KEY` from `Chessboard` and `ChatInterface`.
+- **AI model selection**: a field to choose the main and analysis model among 5 options (from Gemini 3.1 Pro to Flash-Lite). Default: `gemini-2.5-flash` (chat) + `gemini-3-flash-preview` (analysis).
+- **API key step in onboarding**: a third step with key input (show/hide), model selection and a "How to get an API key?" link → `ilgalghi.github.io`. Can be skipped.
+- **AI section in Settings**: edit the key, select models, same guide link.
+- **Differentiated haptics**: `selectionStart` on piece pickup, `Light` for a move, `Medium` for a capture, `Warning`/`Success` for game over.
+- **Android VIBRATE permission**: added `android.permission.VIBRATE` to `AndroidManifest.xml`.
 
 ### Fixed
-- **Crash "Square width not found"** — Stockfish faceva mossa mentre la view era nascosta (`display:none`), causando render del board a larghezza zero. Engine ora si ferma al cambio view e i movimenti vengono bloccati via `isVisibleRef`.
-- **Mossa engine lenta al ritorno** — se Stockfish aveva già calcolato la mossa prima che l'utente cambiasse schermata, ora viene rigiocata immediatamente al ritorno senza ricalcolare.
-- **Traduzioni mancanti** — aggiunte ~50 chiavi mancanti in EN e IT: hint strength, export PGN, review mode, phase labels, AI settings e altre stringhe precedentemente hardcoded in italiano.
-- **Hint strength in italiano anche con lingua EN** — `HINT_STRENGTH_LEVELS` usava stringhe hardcoded in italiano. Convertito a chiavi i18n (`labelKey`, `descKey`, `recommendedForKey`).
+- **"Square width not found" crash**: Stockfish moved while the view was hidden (`display:none`), rendering the board at zero width. The engine now stops when the view changes and moves are blocked via `isVisibleRef`.
+- **Slow engine move on return**: if Stockfish had already computed its move before the user switched screens, it is now replayed immediately on return without recomputing.
+- **Missing translations**: added ~50 missing keys in EN and IT: hint strength, PGN export, review mode, phase labels, AI settings and other strings previously hardcoded in Italian.
+- **Hint strength in Italian even with EN language**: `HINT_STRENGTH_LEVELS` used hardcoded Italian strings. Converted to i18n keys (`labelKey`, `descKey`, `recommendedForKey`).
 
 ### Changed
-- **PGN su Android → Copia** — su Capacitor (Android) il pulsante export PGN copia negli appunti invece di scaricare il file. Icona cambia da Download a Copy.
-- **Modelli Gemini aggiornati** — lista modelli selezionabili aggiornata ai 5 più recenti (Gemini 3.1 Pro, 3 Flash, 2.5 Flash, 3.1 Flash Lite, Flash-Lite Latest).
+- **PGN on Android → Copy**: on Capacitor (Android) the PGN export button copies to the clipboard instead of downloading the file. The icon changes from Download to Copy.
+- **Updated Gemini models**: the selectable model list updated to the 5 most recent ones (Gemini 3.1 Pro, 3 Flash, 2.5 Flash, 3.1 Flash Lite, Flash-Lite Latest).
 
 ## [0.0.16] - 2026-04-20
 
 ### Changed
-- **Modello AI Analisi** — le funzioni di analisi (`analyzeMove` e `explainBlunder`) nel Riepilogo Partita utilizzano ora il modello superiore `gemini-2.5-flash` per garantire maggiore accuratezza scacchistica, mantenendo `flash-lite` per la chat veloce.
-- **Fallback AI Automatico** — implementato un sistema di fallback automatico a `gemini-2.5-flash-lite` in caso di errore 503 (sovraccarico temporaneo API) del modello principale, prevenendo crash visibili all'utente.
+- **AI analysis model**: the analysis functions (`analyzeMove` and `explainBlunder`) in the Game report now use the stronger `gemini-2.5-flash` model for better chess accuracy, keeping `flash-lite` for the quick chat.
+- **Automatic AI fallback**: an automatic fallback to `gemini-2.5-flash-lite` on a 503 error (temporary API overload) of the main model, preventing crashes visible to the user.
 
 ### Fixed
-- **Allucinazioni AI Analisi Mosse** — risolto il problema per cui il tutor AI inventava le spiegazioni delle mosse (confondendo pezzi o non vedendo gli scacchi matti) nel Riepilogo Partita.
-  - Aggiunto un traduttore di mosse interno (`describeMove`) che converte la notazione algebrica (es. `Nxd4+`) in un'azione fisica descrittiva in inglese ("Black Knight moved from c6 to d4..."), eliminando il problema del ragionamento geometrico per il modello.
-  - Il prompt riceve ora il contesto completo: l'intera cronologia PGN, le coordinate dei pezzi "prima" e "dopo" la mossa, e l'effettiva mossa successiva di punizione giocata dall'avversario.
-  - Aggiunto un analizzatore di minacce (`describeFen`) che indica esplicitamente all'AI quali pezzi nemici minacciano la casella target, impedendo scambi di identità tra pezzi dello stesso tipo.
+- **AI hallucinations in move analysis**: fixed the AI tutor making up move explanations (confusing pieces or missing checkmates) in the Game report.
+  - Added an internal move translator (`describeMove`) that turns algebraic notation (e.g. `Nxd4+`) into a descriptive physical action in English ("Black Knight moved from c6 to d4..."), removing the geometric-reasoning problem for the model.
+  - The prompt now receives the full context: the whole PGN history, the piece coordinates "before" and "after" the move, and the actual punishing reply played by the opponent.
+  - Added a threat analyzer (`describeFen`) that explicitly tells the AI which enemy pieces threaten the target square, preventing mix-ups between pieces of the same type.
 
 ## [0.0.15] - 2026-04-20
 
 ### Added
-- **Lingua automatica dal dispositivo** — i18n rileva ora automaticamente la lingua del browser/OS al primo avvio (`load: 'languageOnly'` + `supportedLngs`). Rimosso `debug: true` dalla config i18n.
-- **Onboarding livello esperienza** — il setup iniziale ora include un secondo step con 4 card selezionabili (Principiante/Casual/Intermedio/Avanzato). La scelta imposta ELO iniziale del profilo (800/1200/1600/2000) e difficoltà di default di Stockfish. Aggiunto "Sii onesto" per incoraggiare una selezione accurata.
-- **Export PGN** — pulsante `⬇` in tre posti: nel Riepilogo partita, nella sidebar cronologia in-game, e sulle card partite in corso in Home. Usa Web Share API su mobile (share sheet nativo), download file su desktop, clipboard come fallback. PGN generato con headers completi (`[Event]`, `[White]`, `[Black]`, `[Result]`).
-- **Riepilogo dalla cronologia profilo** — `MoveReportData[]` viene ora salvato nella sessione al termine di ogni partita. Ogni riga della cronologia nel Profilo mostra il pulsante "Riepilogo" che riapre il report completo (grafico eval, mosse annotate, mini board, AI).
+- **Automatic language from the device**: i18n now detects the browser/OS language on first launch (`load: 'languageOnly'` + `supportedLngs`). Removed `debug: true` from the i18n config.
+- **Experience level in onboarding**: the initial setup now includes a second step with 4 selectable cards (Beginner/Casual/Intermediate/Advanced). The choice sets the profile's starting ELO (800/1200/1600/2000) and Stockfish's default difficulty. Added "Be honest" to encourage an accurate choice.
+- **PGN export**: a `⬇` button in three places: the Game report, the in-game history sidebar, and the in-progress game cards on Home. Uses the Web Share API on mobile (native share sheet), file download on desktop, clipboard as a fallback. The PGN is generated with full headers (`[Event]`, `[White]`, `[Black]`, `[Result]`).
+- **Report from the profile history**: `MoveReportData[]` is now saved in the session at the end of every game. Each row of the history in Profile shows a "Report" button that reopens the full report (eval graph, annotated moves, mini board, AI).
 
 ### Fixed
-- **ELO profilo non corrispondeva al livello scelto in onboarding** — selezionando "Principiante" il profilo partiva comunque da 1200. Ora `setInitialRating` sovrascrive `currentRating`, `bestRating` e `ratingHistory` con il valore corretto al completamento dell'onboarding.
-- **Select lingua nelle impostazioni** — il selettore mostrava "English" anche con browser in italiano perché confrontava `i18n.language === 'it'` invece di `startsWith('it')`. Corretto per gestire codici come `it-IT`.
+- **Profile ELO didn't match the level chosen in onboarding**: choosing "Beginner" still started the profile at 1200. `setInitialRating` now overwrites `currentRating`, `bestRating` and `ratingHistory` with the correct value when onboarding completes.
+- **Language select in Settings**: the selector showed "English" even with an Italian browser because it compared `i18n.language === 'it'` instead of `startsWith('it')`. Fixed to handle codes like `it-IT`.
 
 ## [0.0.14] - 2026-04-20
 
 ### Added
-- **Ispeziona Mosse nel Riepilogo** — Cliccando su qualsiasi mossa nella lista del riepilogo si apre un mini-pannello con la scacchiera che mostra la posizione dopo quella mossa, con frecce verde (mossa giocata) e arancione (mossa ottimale del motore).
-- **Analisi AI su tutte le mosse** — Il pulsante AI (✦) è ora disponibile su ogni mossa, non solo su errori e blunder. Mosse buone, brillanti o dubbie possono essere spiegate da Gemini con contesto strategico/tattico appropriato.
+- **Inspect moves in the report**: clicking any move in the report list opens a mini panel with the board showing the position after that move, with green (move played) and orange (engine's best move) arrows.
+- **AI analysis on every move**: the AI button (✦) is now available on every move, not only on mistakes and blunders. Good, brilliant or dubious moves can be explained by Gemini with the appropriate strategic/tactical context.
 
 ### Fixed
-- **Schermata nera al click su "Riepilogo"** — Risolto un crash critico causato da una `useMemo` dichiarata dopo un early return nel componente `GameReport`, in violazione delle Hook Rules di React. L'app smontava l'intero albero React rendendo la schermata completamente nera.
-- **Pulsanti fine partita troppo ravvicinati** — I pulsanti "Nuova Partita", "Analizza Partita" e "Riepilogo" ora usano un layout `flex-col` con gap uniforme invece di margin-top individuali, migliorando la leggibilità e la spaziatura.
+- **Black screen when clicking "Report"**: fixed a critical crash caused by a `useMemo` declared after an early return in the `GameReport` component, violating React's Rules of Hooks. The app unmounted the whole React tree, leaving the screen completely black.
+- **Game-over buttons too close together**: the "New game", "Analyze game" and "Report" buttons now use a `flex-col` layout with a uniform gap instead of individual top margins, improving readability and spacing.
 
 ## [0.0.13] - 2026-04-03
 
 ### Added
-- **Analisi Profilo AI** — Aggiunta una funzionalità nel profilo che permette a Gemini di analizzare lo storico delle tue partite (risultati, precisione, blunder, fasi di perdita) per generare un report di coaching personalizzato con punti di forza, debolezze e un piano di allenamento specifico.
-- **Premove (Mossa Anticipata)** — Implementato il sistema di premove in stile chess.com: ora puoi prenotare la tua mossa mentre il motore sta pensando. La mossa viene evidenziata in blu e贼eseguita istantaneamente dopo la risposta dell'avversario se ancora legale.
-- **Selezione Difficoltà Pre-Partita** — Aggiunto un selettore di livello direttamente nel dialogo "Nuova Partita". Questo permette di impostare la forza di Stockfish prima di iniziare, risolvendo il problema del livello predefinito (1200) quando si gioca con il Nero.
+- **AI profile analysis**: a profile feature that lets Gemini analyze your game history (results, accuracy, blunders, phases where you lose) to generate a personalized coaching report with strengths, weaknesses and a specific training plan.
+- **Premove**: a chess.com-style premove system: you can now queue your move while the engine is thinking. The move is highlighted in blue and executed instantly after the opponent's reply if still legal.
+- **Difficulty selection before the game**: a level selector directly in the "New game" dialog. This lets you set Stockfish's strength before starting, fixing the default level (1200) issue when playing Black.
 
 ### Changed
-- **Overhaul Sistema Audio** — Riscritto l'intero `AudioService` migrando dalle API HTML5 Audio alle **Web Audio API** (`AudioContext`). Questo risolve i problemi di audio intermittente, i ritardi di caricamento e garantisce una riproduzione affidabile su tutti i browser e dispositivi mobili.
-- **Raffinamento Coaching AI** — Ottimizzato il prompt di Gemini per l'analisi del profilo: rimosse le allucinazioni sulle unità di misura (es. "metri" invece di punti rating) e vietato il suggerimento di piattaforme esterne (Chess.com/Lichess), favorendo invece l'uso delle funzionalità integrate nell'app.
+- **Audio system overhaul**: rewrote the whole `AudioService`, migrating from HTML5 Audio to the **Web Audio API** (`AudioContext`). This fixes intermittent audio and loading delays and ensures reliable playback on all browsers and mobile devices.
+- **AI coaching refinement**: optimized the Gemini prompt for profile analysis: removed hallucinated units (e.g. "meters" instead of rating points) and forbade suggesting external platforms (Chess.com/Lichess), favoring the app's built-in features instead.
 
 ### Fixed
-- **Audio su Mobile** — Implementato un sistema di sblocco dell'AudioContext al primo tocco dell'utente, garantendo che i suoni funzionino correttamente anche su sistemi con politiche restrittive sull'auto-play.
-- **Markdown nel Riepilogo** — Corretto il rendering Markdown nelle spiegazioni AI del riepilogo partita; ora grassetti, elenchi e intestazioni vengono visualizzati correttamente invece del testo grezzo.
-- **Consistenza Dimensioni Testo** — Uniformate le dimensioni dei caratteri nei report AI (Profilo e Riepilogo) per evitare che elenchi e paragrafi abbiano dimensioni differenti.
+- **Audio on mobile**: an AudioContext unlock on the user's first tap, making sounds work correctly even on systems with restrictive autoplay policies.
+- **Markdown in the report**: fixed Markdown rendering in the report's AI explanations; bold text, lists and headings are now rendered properly instead of raw text.
+- **Consistent text sizes**: unified font sizes in the AI reports (Profile and Report) so lists and paragraphs no longer have different sizes.
 
 ## [0.0.12] - 2026-04-03
 
 ### Added
-- **Precisione partita (Accuracy %)** — Implementato un calcolatore di precisione basato sulla perdita di Probabilità di Vittoria (Win%) ad ogni mossa, ispirato all'algoritmo di Lichess. Calcola automaticamente la media complessiva delle tue giocate e la aggiunge alle statistiche del profilo.
-- **Probabilità di Vittoria (Win%) live** — Aggiunta la metrica "Win %" in tempo reale nel pannello di Valutazione. Inoltre, la barra grafica laterale è stata riscritta per scalare su base logaritmica (Win%), riflettendo accuratamente le probabilità fisiche invece di un banale conteggio di pedoni.
-- **Riapertura Riepilogo** — Aggiunto un pulsante visibile a fine gioco per riaprire comodamente il grafico e il Riepilogo Partita in qualsiasi momento, anche dopo aver chiuso il popup.
-- **Riprendi da mossa storica** — Aggiunto il pulsante "Riprendi da qui" durante la revisione della partita: permette di cancellare le mosse successive e ricominciare a giocare contro il computer da qualsiasi posizione passata.
-- **Dati storici in Revisione** — Durante lo scorrimento della cronologia (frecce `<` `>`), il pannello di valutazione mostra ora i dati (CP, Win%, Miglior Mossa) salvati in tempo reale durante quelle specifiche mosse passate.
-- **Miglioramento AI Coach (Gemini)** — Gemini riceve ora il contesto completo della partita: colore del giocatore (per smettere di assumere che sia sempre il Bianco), Probabilità di Vittoria e punteggi normalizzati per fornire analisi molto più accurate e pertinenti.
-- **Prospettiva UI dinamica** — L'intera interfaccia (CP, Win%, barra valutazione) si adatta ora automaticamente al colore del giocatore: i valori positivi e la barra verso l'alto indicano sempre che l'utente sta vincendo, indipendentemente dal fatto che giochi con il Bianco o con il Nero.
-- **Grafico dinamico nel Riepilogo** — Il grafico dell'andamento nel Riepilogo Partita viene ora invertito automaticamente se si gioca con il Nero, mantenendo la visualizzazione intuitiva: vittoria verso l'alto, sconfitta verso il basso.
-- **Serie Senza Blunder** — Aggiunto un tracker per farti sapere quante partite di fila sei riuscito a giocare senza mai inanellare un errore gravissimo (`??`), con record personale storico (`maxBlunderlessStreak`).
-- **Punti Deboli Ricorrenti** — Il sistema ora categorizza le tue sconfitte (Apertura, Medio Gioco, Finale o Errori Tattici in massa) per mostrarti qual è il tuo punto debole principale in base a come perdi.
-- **Statistiche Avanzate UI** — Nuova card nel Profilo che raccoglie in modo elegante tutte queste metriche avanzate (Precisione Media, Serie Senza Blunder, Debolezza).
-- **Spiegazione Accuracy** — Aggiunto un paragrafo dedicato nel menu Aiuto per illustrare trasparemente ai giocatori come il modello decurta l'Accuracy solo in base alla reale probabilità di vittoria.
+- **Game accuracy (Accuracy %)**: an accuracy calculator based on the loss of win probability (Win%) at each move, inspired by Lichess's algorithm. It automatically computes the overall average of your moves and adds it to the profile statistics.
+- **Live win probability (Win%)**: a real-time "Win %" metric in the Evaluation panel. The side bar was also rewritten to scale logarithmically (Win%), accurately reflecting real chances instead of a plain pawn count.
+- **Reopen report**: a visible button at the end of the game to reopen the graph and the Game report at any time, even after closing the popup.
+- **Resume from a past move**: a "Resume from here" button while reviewing the game: it deletes the following moves and lets you play on against the computer from any past position.
+- **Historical data in review**: while scrolling through the history (`<` `>` arrows), the evaluation panel now shows the data (CP, Win%, Best move) saved in real time during those past moves.
+- **Improved AI coach (Gemini)**: Gemini now receives the full game context: the player's color (so it stops assuming White), win probability and normalized scores, for much more accurate and relevant analysis.
+- **Dynamic UI perspective**: the whole interface (CP, Win%, evaluation bar) now adapts to the player's color: positive values and the bar going up always mean the user is winning, whether playing White or Black.
+- **Dynamic graph in the report**: the Game report trend graph is now flipped automatically when playing Black, keeping the view intuitive: winning up, losing down.
+- **Blunder-free streak**: a tracker showing how many games in a row you played without a single blunder (`??`), with an all-time personal best (`maxBlunderlessStreak`).
+- **Recurring weak spots**: the system now categorizes your losses (Opening, Middlegame, Endgame or mass Tactical errors) to show your main weakness based on how you lose.
+- **Advanced stats UI**: a new Profile card that neatly collects these advanced metrics (Average accuracy, Blunder-free streak, Weakness).
+- **Accuracy explanation**: a dedicated paragraph in the Help menu that transparently explains how the model reduces Accuracy based only on the real win probability.
 
 ### Fixed
-- **Oscillazione CP/Mate** — La valutazione numerica non cambia più segno ad ogni turno in modo confusionario; ora i dati in `AnalysisPanel` sono costantemente relativi alla tua posizione.
-- **Fix Precisione Paradossale** — Corretto l'algoritmo che premiava con il 100% di precisione gli errori commessi in posizioni già disperate. Ora il sistema riconosce correttamente la polarità del giocatore anche in caso di scacco matto imminente.
+- **CP/Mate flipping**: the numeric evaluation no longer changes sign every turn in a confusing way; the data in `AnalysisPanel` is now always relative to your side.
+- **Paradoxical accuracy fix**: fixed the algorithm that gave 100% accuracy for mistakes made in already hopeless positions. The system now correctly recognizes the player's polarity even with an imminent checkmate.
 
 ## [0.0.11] - 2026-04-01
 
 ### Added
-- **Gioca come Nero** — selezione del colore (Bianco/Nero) all'inizio di ogni nuova partita; se si sceglie Nero, Stockfish apre con il Bianco e la scacchiera si ruota automaticamente
-- **Riepilogo Partita** — modal post-partita con: risultato, contatori annotazioni, grafico dell'eval durante la partita, lista mosse annotate con simboli ?!/!/!! inline
-- **AI spiega gli errori** — pulsante ✨ accanto a ogni `??` e `?` nel riepilogo che chiede a Gemini perché la mossa era sbagliata e cosa si doveva giocare invece
-- **Mossa alternativa in revisione** — durante la navigazione della cronologia, freccia arancione = mossa ottimale del motore, freccia verde = mossa effettivamente giocata (se diversa)
-- **Best move in SAN** — nel riepilogo, la mossa ottimale è mostrata in notazione algebrica standard (es. "Nxd2") invece di coordinate UCI grezze
-- **Spiegazione annotazioni nell'aiuto** — nuova sezione in HelpDialog che spiega il sistema `!!`/`??` e perché seguire i suggerimenti non genera `!!`
+- **Play as Black**: choose the color (White/Black) at the start of every new game; if you pick Black, Stockfish opens as White and the board rotates automatically.
+- **Game report**: a post-game modal with: result, annotation counters, eval graph over the game, list of annotated moves with inline ?!/!/!! symbols.
+- **AI explains mistakes**: a ✨ button next to every `??` and `?` in the report that asks Gemini why the move was wrong and what should have been played instead.
+- **Alternative move in review**: while navigating the history, orange arrow = engine's best move, green arrow = move actually played (if different).
+- **Best move in SAN**: in the report, the best move is shown in standard algebraic notation (e.g. "Nxd2") instead of raw UCI coordinates.
+- **Annotation explanation in Help**: a new HelpDialog section explaining the `!!`/`??` system and why following the suggestions doesn't produce `!!`.
 
 ### Fixed
-- **Grafico eval oscillante a fine partita** — le posizioni con matto forzato usano ora ±799cp fissi invece dei valori raw di Stockfish che oscillavano ad ogni cambio di profondità
-- **Contraddizione "mossa ottimale = mossa giocata"** — se il motore suggeriva la stessa mossa giocata, il campo "Mossa ottimale" viene omesso nel riepilogo e dalla spiegazione Gemini
-- **Undo corretto giocando come Nero** — l'annullamento rimuoveva la coppia sbagliata di mosse; ora identifica correttamente la mossa del motore in base al colore dell'engine
-- **Annotazioni polarità** — il sistema di annotazioni funziona correttamente indipendentemente dal colore scelto dal giocatore
+- **Eval graph oscillating at the end of the game**: positions with a forced mate now use a fixed ±799cp instead of Stockfish's raw values, which oscillated at every depth change.
+- **"Best move = move played" contradiction**: if the engine suggested the same move that was played, the "Best move" field is omitted from the report and from the Gemini explanation.
+- **Correct undo when playing Black**: undo removed the wrong pair of moves; it now identifies the engine's move correctly based on the engine's color.
+- **Annotation polarity**: the annotation system works correctly regardless of the player's color.
 
 ## [0.0.10] - 2026-03-31
 
 ### Added
-- **Navigazione cronologia** — pulsanti ◀ ▶ per scorrere la partita sulla scacchiera con indicatore "Revisione — Mossa X/Y"
-- **Pulsante Hint (💡)** — suggerimento su richiesta quando "Mostra Mossa Migliore" è disattivato
-- **Potenza mossa suggerita** — impostazione per la forza dell'engine su hint e freccia (Auto / Principiante / Intermedio / Avanzato / Esperto / Massima)
-- **Annotazioni mosse** — rilevamento `??` `?` `?!` `!?` `!` `!!` con toast colorato e messaggio in chat; attivabile/disattivabile con tre modalità (Solo gravi, Standard, Tutte)
-- **Varianti Toast** — colori differenziati per tipo di notifica
+- **History navigation**: ◀ ▶ buttons to step through the game on the board, with a "Review — Move X/Y" indicator.
+- **Hint button (💡)**: an on-demand hint when "Show best move" is off.
+- **Hint strength**: a setting for the engine strength used for hints and the arrow (Auto / Beginner / Intermediate / Advanced / Expert / Maximum).
+- **Move annotations**: detection of `??` `?` `?!` `!?` `!` `!!` with a colored toast and a chat message; can be turned on/off, with three modes (Serious only, Standard, All).
+- **Toast variants**: different colors per notification type.
 
 ### Fixed
-- Toast non scompariva automaticamente (bug: `onClose` inline resettava il timer ad ogni render)
-- Annotazioni calcolate su eval mid-analysis; ora usa il valore settled dopo `bestmove`
-- Soglie annotazioni calibrate per eliminare falsi positivi in apertura (±100/150/250cp)
+- Toast didn't disappear automatically (bug: an inline `onClose` reset the timer on every render).
+- Annotations were computed on a mid-analysis eval; they now use the settled value after `bestmove`.
+- Annotation thresholds calibrated to remove false positives in the opening (±100/150/250cp).
 
 ## [0.0.9] - 2026-01-22
 ### Added
@@ -413,6 +413,7 @@ Release dedicata ai "motori" dell'app (scacchi, AI, audio, piattaforme) e alla p
 ### Changed
 - **Default View**: App now opens to the homepage instead of directly to the chessboard.
 - **Navigation Flow**: Players can access the chessboard via the "Play" button from the homepage.
+
 ## [0.0.5] - 2026-01-12
 
 ### Added
