@@ -44,7 +44,7 @@ src/
 │   └── audio.ts, haptics.ts, native.ts, storage.ts, exportPgn.ts, notify.ts, backHandler.ts
 └── locales/                # it / en
 native/neurook-native/       # Plugin Capacitor Android (Java)
-scripts/                    # generate-openings.py, add-icon.py, android-icons.py, open-android.mjs
+scripts/                    # generate-openings.py, add-icon.py, make-icons.py, android-icons.py, open-android.mjs
 docs/                       # Documentazione
 ```
 

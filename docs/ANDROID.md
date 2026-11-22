@@ -13,11 +13,11 @@ Neurook è una web app React impacchettata per Android con [Capacitor](https://c
 npm install
 npm run build                 # produce dist/ (e dist-electron/, ignorata da Capacitor)
 npx cap add android           # crea la cartella android/ (solo la prima volta)
-npx @capacitor/assets generate --android --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#111411'   # splash
+npx @capacitor/assets generate --android --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#141218'   # splash
 python3 scripts/android-icons.py   # icone del launcher (dopo @capacitor/assets, che le sovrascrive)
 ```
 
-Le immagini sorgente sono in `assets/`. `@capacitor/assets` non è tra le dipendenze (si usa con `npx`) e serve solo per lo splash: le sue icone adattive aggiungono un margine extra che rimpicciolisce il cavallo. `scripts/android-icons.py` (richiede Pillow) genera invece icone adattive a tutta superficie, il livello **monocromatico** per le icone a tema di Android 13+ e le icone legacy.
+Le immagini sorgente sono in `assets/` e si rigenerano con `python3 scripts/make-icons.py`: icona in stile IconKitchen, simbolo Material `chess_rook` crema (`#ECE7D6`) su viola (`#4A2A9E`). Lo script produce i livelli dell'icona adattiva, logo, icona da 512 px per il Play Store (`assets/play-store-512.png`), splash e icone web/desktop (`public/logo/web/`); colori e simbolo sono costanti in cima al file. `@capacitor/assets` non è tra le dipendenze (si usa con `npx`) e serve solo per lo splash: le sue icone adattive aggiungono un margine extra che rimpicciolisce il simbolo. `scripts/android-icons.py` (richiede Pillow) genera invece icone adattive a tutta superficie, il livello **monocromatico** per le icone a tema di Android 13+ e le icone legacy.
 
 ## Ciclo di sviluppo
 

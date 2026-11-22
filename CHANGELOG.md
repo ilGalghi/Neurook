@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-11-22
+
+### Changed
+- **Nuova icona**: torre (simbolo Material `chess_rook`) color crema su sfondo viola `#4A2A9E`, nello stile IconKitchen / Material 3 già usato per LapisCalc ma con un colore diverso per non confondere le due app. Il viola si distingue dalle altre app di scacchi (verdi, bianco/nero o legno) e richiama l'AI. Aggiornate icona Android adattiva e monocromatica (icone a tema), splash, favicon, icone web/desktop e icona da 512 px per il Play Store.
+
+### Repository
+- `scripts/make-icons.py` genera tutte le icone da un unico simbolo Material, con un piccolo rasterizzatore SVG in Pillow (nessuna nuova dipendenza); `scripts/android-icons.py` legge il colore di sfondo dalle icone generate.
+- Rimossa `assets/exported-icons/` (vecchio export di IconKitchen); l'icona del Play Store è ora `assets/play-store-512.png`.
+
 ## [0.4.0] - 2026-11-22
 
 L'app cambia nome: **Caissa Node / CaissaChess diventa Neurook** (*neuro*, la rete neurale, + *rook*, la torre: scacchi + intelligenza artificiale). Nome verificato su TMview, Play Store e Google prima della scelta.
