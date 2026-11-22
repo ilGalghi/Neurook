@@ -16,7 +16,7 @@ L'app cambia nome: **Caissa Node / CaissaChess diventa Neurook** (*neuro*, la re
 
 ### Note
 - Restano volutamente i vecchi identificativi interni che conservano i dati: le chiavi `caissa_*` della `localStorage` (partite e profilo) e l'origine `app://caissa` della versione desktop, così su web e desktop non si perde nulla.
-- I link al repository GitHub puntano ancora a `ilGalghi/Caissa-Node`: dopo un'eventuale rinomina del repo GitHub reindirizza automaticamente.
+- Repository GitHub rinominato in `ilGalghi/Neurook` (i vecchi link reindirizzano automaticamente).
 
 ## [0.3.4] - 2026-11-22
 

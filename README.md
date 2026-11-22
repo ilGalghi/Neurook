@@ -21,8 +21,8 @@ A modern chess app with an on-device Stockfish engine, opening/endgame theory an
 Requirements: [Node.js](https://nodejs.org/) 20+.
 
 ```bash
-git clone https://github.com/ilGalghi/Caissa-Node.git
-cd Caissa-Node
+git clone https://github.com/ilGalghi/Neurook.git
+cd Neurook
 npm install
 npm run dev        # Vite dev server + Electron window
 ```

@@ -37,7 +37,7 @@ Nessuna pubblicità, nessun sistema di analytics o tracciamento. Permessi Androi
 L'app non è rivolta specificamente ai minori di 13 anni e non raccoglie consapevolmente i loro dati. L'uso delle funzioni AI è soggetto ai limiti di età dei servizi Google.
 
 ### Contatti
-Per domande: apri una issue su [github.com/ilGalghi/Caissa-Node](https://github.com/ilGalghi/Caissa-Node/issues).
+Per domande: apri una issue su [github.com/ilGalghi/Neurook](https://github.com/ilGalghi/Neurook/issues).
 
 ---
 
@@ -72,4 +72,4 @@ No ads, no analytics or tracking. Android permissions: Internet access (AI featu
 The app is not specifically directed at children under 13 and does not knowingly collect their data. AI features are subject to Google's age requirements.
 
 ### Contact
-Questions: open an issue at [github.com/ilGalghi/Caissa-Node](https://github.com/ilGalghi/Caissa-Node/issues).
+Questions: open an issue at [github.com/ilGalghi/Neurook](https://github.com/ilGalghi/Neurook/issues).

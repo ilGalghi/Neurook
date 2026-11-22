@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils';
 // Versione dell'app, iniettata da Vite a partire da package.json
 const APP_VERSION = __APP_VERSION__;
 const APP_NAME = "Neurook";
-const REPO_URL = "https://github.com/ilGalghi/Caissa-Node";
+const REPO_URL = "https://github.com/ilGalghi/Neurook";
 const PRIVACY_URL = `${REPO_URL}/blob/main/docs/privacy-policy.md`;
 
 interface SettingsPageProps {
