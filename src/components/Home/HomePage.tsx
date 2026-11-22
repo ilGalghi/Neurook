@@ -99,7 +99,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
     };
 
     return (
-        <div id="home-page" className="mx-auto flex w-full max-w-3xl animate-page-in flex-col gap-6 px-4 pb-10 sm:px-8">
+        <div id="home-page" className="mx-auto flex w-full max-w-3xl animate-page-in flex-col gap-6 px-4 pb-10 sm:px-8 lg:max-w-6xl">
             {/* Top app bar */}
             <header className="flex h-16 items-center gap-3 md:h-20">
                 <img src={`${import.meta.env.BASE_URL}logo/web/icon-192.png`} alt="" className="size-8 rounded-sm md:hidden" />
@@ -116,6 +116,11 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
                 <h1 className="text-headline-large text-on-surface md:text-display-small">{playerName}</h1>
             </section>
 
+            {/* Phones/tablets: one column (order-* sets the reading order).
+                Desktop (lg): two columns, games and daily content on the left, stats and shortcuts on the right. */}
+            <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+            <div className="contents lg:order-none lg:flex lg:flex-col lg:gap-6">
+            <div className="order-1 lg:order-none">
             {/* Hero: continue the last game, or start a new one */}
             {lastGame ? (
                 <Card variant="filled" className="overflow-hidden rounded-xl bg-primary-container text-on-primary-container">
@@ -171,9 +176,83 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
                     </div>
                 </ClickableCard>
             )}
+            </div>
 
+            {/* Opening of the day */}
+            {openingOfDay && (
+                <section className="order-4 flex flex-col gap-3 lg:order-none">
+                    <SectionTitle>{t('homeOpeningOfDay')}</SectionTitle>
+                    <Card variant="filled" className="flex flex-col gap-4 rounded-xl bg-tertiary-container p-4 text-on-tertiary-container sm:flex-row sm:items-start">
+                        <LinePlayer moves={openingOfDay.moves} orientation={openingOfDay.owner} className="w-full max-w-[220px] shrink-0 self-center sm:self-start" />
+                        <div className="flex min-w-0 flex-1 flex-col gap-2">
+                            <div>
+                                <p className="text-label-medium opacity-80">{openingOfDay.eco} · {openingOfDay.owner === 'w' ? t('homeForWhite') : t('homeForBlack')}</p>
+                                <p className="text-title-large">{openingOfDay.name}</p>
+                            </div>
+                            <p className="text-body-medium opacity-90">{OPENING_IDEAS[openingOfDay.name]?.[lang]}</p>
+                            <Button icon="play_arrow" className="self-start bg-tertiary text-on-tertiary" onClick={() => onStartGame(openingOfDay.owner)}>
+                                {t('homeTryOpening', { color: openingOfDay.owner === 'w' ? t('white') : t('black') })}
+                            </Button>
+                        </div>
+                    </Card>
+                </section>
+            )}
+
+            {/* Endgame of the day */}
+            {endgameOfDay && (
+                <section className="order-5 flex flex-col gap-3 lg:order-none">
+                    <SectionTitle>{t('homeEndgameOfDay')}</SectionTitle>
+                    <Card variant="filled" className="flex flex-col gap-4 rounded-xl bg-surface-container p-4 sm:flex-row sm:items-start">
+                        <LinePlayer fen={ENDGAME_DEMOS[endgameOfDay].fen} moves={ENDGAME_DEMOS[endgameOfDay].moves} speed={900} className="w-full max-w-[220px] shrink-0 self-center sm:self-start" />
+                        <div className="flex min-w-0 flex-1 flex-col gap-2">
+                            <p className="text-title-large text-on-surface">{t(`eg_${endgameOfDay}`)}</p>
+                            <p className="text-body-medium text-on-surface-variant">{t(`eg_${endgameOfDay}_tip`)}</p>
+                        </div>
+                    </Card>
+                </section>
+            )}
+
+            {/* Other ongoing games */}
+            {otherGames.length > 0 && (
+                <section className="order-6 flex flex-col gap-3 lg:order-none">
+                    <SectionTitle action={<Button variant="text" size="sm" trailingIcon="chevron_right" onClick={() => onNavigate('chess')}>{t('seeAll')}</Button>}>
+                        {t('ongoingGames')}
+                    </SectionTitle>
+                    <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0">
+                        {otherGames.map((session) => (
+                            <Card key={session.id} variant="filled" className="flex w-44 shrink-0 snap-start flex-col overflow-hidden rounded-xl bg-surface-container-high">
+                                <button
+                                    type="button"
+                                    data-resume
+                                    onClick={() => onResumeGame(session.id)}
+                                    className="state-layer block p-2 pb-0 text-left"
+                                    aria-label={t('resume')}
+                                >
+                                    <div className="aspect-square w-full overflow-hidden rounded-lg">
+                                        <MiniBoard fen={session.fen} orientation={session.playerColor} />
+                                    </div>
+                                    <div className="px-2 pb-1 pt-3">
+                                        <p className="truncate text-title-small text-on-surface">{difficultyLabel(session.difficulty, t)}</p>
+                                        <p className="flex items-center gap-1.5 text-body-small text-on-surface-variant">
+                                            <span className={'inline-block size-2 rounded-full border border-outline ' + (session.playerColor === 'w' ? 'bg-white' : 'bg-neutral-900')} />
+                                            {formatRelativeTime(session.updatedAt, t)}
+                                        </p>
+                                    </div>
+                                </button>
+                                <div className="flex items-center justify-end gap-0.5 px-1 pb-1">
+                                    <PgnActions small getPgn={() => sessionPgn(session)} />
+                                    <IconButton icon="delete" size="sm" iconSize={18} onClick={(e) => { e.stopPropagation(); deleteSession(session.id); }} label={t('deleteGame')} />
+                                </div>
+                            </Card>
+                        ))}
+                    </div>
+                </section>
+            )}
+            </div>
+
+            <div className="contents lg:order-none lg:flex lg:flex-col lg:gap-6">
             {/* Rating & form */}
-            <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <section className="order-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:order-none lg:grid-cols-1">
                 <ClickableCard onClick={() => onNavigate('profile')} className="flex flex-col gap-2 rounded-xl bg-surface-container p-4">
                     <div className="flex items-center justify-between">
                         <span className="text-label-large text-on-surface-variant">{t('currentRating')}</span>
@@ -237,7 +316,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
 
             {/* Rating goal */}
             {goal && (
-                <ClickableCard onClick={() => onNavigate('profile')} className="flex items-center gap-4 rounded-xl bg-surface-container p-4">
+                <ClickableCard onClick={() => onNavigate('profile')} className="order-3 flex items-center gap-4 rounded-xl bg-surface-container p-4 lg:order-none">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container">
                         <Icon name="flag" filled size={20} />
                     </div>
@@ -251,79 +330,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
                 </ClickableCard>
             )}
 
-            {/* Opening of the day */}
-            {openingOfDay && (
-                <section className="flex flex-col gap-3">
-                    <SectionTitle>{t('homeOpeningOfDay')}</SectionTitle>
-                    <Card variant="filled" className="flex flex-col gap-4 rounded-xl bg-tertiary-container p-4 text-on-tertiary-container sm:flex-row sm:items-start">
-                        <LinePlayer moves={openingOfDay.moves} orientation={openingOfDay.owner} className="w-full max-w-[220px] shrink-0 self-center sm:self-start" />
-                        <div className="flex min-w-0 flex-1 flex-col gap-2">
-                            <div>
-                                <p className="text-label-medium opacity-80">{openingOfDay.eco} · {openingOfDay.owner === 'w' ? t('homeForWhite') : t('homeForBlack')}</p>
-                                <p className="text-title-large">{openingOfDay.name}</p>
-                            </div>
-                            <p className="text-body-medium opacity-90">{OPENING_IDEAS[openingOfDay.name]?.[lang]}</p>
-                            <Button icon="play_arrow" className="self-start bg-tertiary text-on-tertiary" onClick={() => onStartGame(openingOfDay.owner)}>
-                                {t('homeTryOpening', { color: openingOfDay.owner === 'w' ? t('white') : t('black') })}
-                            </Button>
-                        </div>
-                    </Card>
-                </section>
-            )}
-
-            {/* Endgame of the day */}
-            {endgameOfDay && (
-                <section className="flex flex-col gap-3">
-                    <SectionTitle>{t('homeEndgameOfDay')}</SectionTitle>
-                    <Card variant="filled" className="flex flex-col gap-4 rounded-xl bg-surface-container p-4 sm:flex-row sm:items-start">
-                        <LinePlayer fen={ENDGAME_DEMOS[endgameOfDay].fen} moves={ENDGAME_DEMOS[endgameOfDay].moves} speed={900} className="w-full max-w-[220px] shrink-0 self-center sm:self-start" />
-                        <div className="flex min-w-0 flex-1 flex-col gap-2">
-                            <p className="text-title-large text-on-surface">{t(`eg_${endgameOfDay}`)}</p>
-                            <p className="text-body-medium text-on-surface-variant">{t(`eg_${endgameOfDay}_tip`)}</p>
-                        </div>
-                    </Card>
-                </section>
-            )}
-
-            {/* Other ongoing games */}
-            {otherGames.length > 0 && (
-                <section className="flex flex-col gap-3">
-                    <SectionTitle action={<Button variant="text" size="sm" trailingIcon="chevron_right" onClick={() => onNavigate('chess')}>{t('seeAll')}</Button>}>
-                        {t('ongoingGames')}
-                    </SectionTitle>
-                    <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:-mx-8 sm:px-8">
-                        {otherGames.map((session) => (
-                            <Card key={session.id} variant="filled" className="flex w-44 shrink-0 snap-start flex-col overflow-hidden rounded-xl bg-surface-container-high">
-                                <button
-                                    type="button"
-                                    data-resume
-                                    onClick={() => onResumeGame(session.id)}
-                                    className="state-layer block p-2 pb-0 text-left"
-                                    aria-label={t('resume')}
-                                >
-                                    <div className="aspect-square w-full overflow-hidden rounded-lg">
-                                        <MiniBoard fen={session.fen} orientation={session.playerColor} />
-                                    </div>
-                                    <div className="px-2 pb-1 pt-3">
-                                        <p className="truncate text-title-small text-on-surface">{difficultyLabel(session.difficulty, t)}</p>
-                                        <p className="flex items-center gap-1.5 text-body-small text-on-surface-variant">
-                                            <span className={'inline-block size-2 rounded-full border border-outline ' + (session.playerColor === 'w' ? 'bg-white' : 'bg-neutral-900')} />
-                                            {formatRelativeTime(session.updatedAt, t)}
-                                        </p>
-                                    </div>
-                                </button>
-                                <div className="flex items-center justify-end gap-0.5 px-1 pb-1">
-                                    <PgnActions small getPgn={() => sessionPgn(session)} />
-                                    <IconButton icon="delete" size="sm" iconSize={18} onClick={(e) => { e.stopPropagation(); deleteSession(session.id); }} label={t('deleteGame')} />
-                                </div>
-                            </Card>
-                        ))}
-                    </div>
-                </section>
-            )}
-
             {/* Quick access */}
-            <section className="flex flex-col gap-3">
+            <section className="order-7 flex flex-col gap-3 lg:order-none">
                 <SectionTitle>{t('quickActions')}</SectionTitle>
                 <Card variant="filled" className="overflow-hidden rounded-xl bg-surface-container">
                     <ListItem
@@ -353,6 +361,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
                     />
                 </Card>
             </section>
+            </div>
+            </div>
         </div>
     );
 };
