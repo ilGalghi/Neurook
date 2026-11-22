@@ -1,3 +1,5 @@
+import i18n from '@/i18n';
+import { notify } from '@/lib/notify';
 import { difficultyToElo } from '@/lib/chess/eval';
 
 export interface PgnMeta {
@@ -37,8 +39,19 @@ export function buildPgn(moves: string, meta: PgnMeta = {}): string {
     );
 }
 
+/** True only in the native Android app (Capacitor core is also loaded on web/Electron). */
 export const isAndroid = (): boolean =>
-    typeof (window as any).Capacitor !== 'undefined';
+    (window as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.() === 'android';
+
+/** Exports a PGN (copy / share / download) and shows a localized confirmation. */
+export async function exportPgnWithFeedback(pgn: string, filename?: string): Promise<void> {
+    try {
+        const outcome = await sharePgn(pgn, filename);
+        notify(i18n.t(outcome === 'copied' ? 'pgnCopiedFull' : outcome === 'shared' ? 'pgnSharedFull' : 'pgnDownloadedFull'), 'success');
+    } catch (e) {
+        if ((e as { name?: string })?.name !== 'AbortError') notify(i18n.t('pgnExportError'), 'error');
+    }
+}
 
 export async function sharePgn(pgn: string, filename = 'partita.pgn'): Promise<'shared' | 'downloaded' | 'copied'> {
     // On Android (Capacitor), copy to clipboard directly — file downloads don't work well

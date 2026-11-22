@@ -439,6 +439,10 @@ Instructions:
         /** Evaluation (pawns, player's perspective) before and after the move, when known. */
         evalBefore?: number;
         evalAfter?: number;
+        /** True only when the engine confirmed the move as its first choice. */
+        engineAgreed?: boolean;
+        /** Change of the mover's win probability caused by the move (percentage points, negative = worse). */
+        winChangePct?: number;
         /** Evaluation lost by the move, in pawns (when before/after are not available). */
         lostPawns?: number;
         engineLineAfter?: string;
@@ -451,6 +455,10 @@ Instructions:
         const target = this.extractMoveTarget(opts.fenBefore, opts.movePlayed);
         const delta = opts.evalBefore !== undefined && opts.evalAfter !== undefined ? opts.evalAfter - opts.evalBefore : undefined;
         const severe = opts.annotation === '??' || opts.annotation === '?';
+        const verdictName: Record<string, string> = { '??': 'BLUNDER', '?': 'MISTAKE', '?!': 'INACCURACY', '!?': 'interesting move', '!': 'good move', '!!': 'excellent move' };
+        const verdict = opts.winChangePct !== undefined
+            ? `Verdict computed by the app from the change in winning chances (${opts.winChangePct >= 0 ? '+' : ''}${opts.winChangePct.toFixed(0)}%): ${opts.annotation ? verdictName[opts.annotation] : 'NOT a significant error'}${!opts.annotation && opts.evalBefore !== undefined && Math.abs(opts.evalBefore) >= 4 ? ' (the game was already decided, so losing more pawns barely changes the result)' : ''}. Do not contradict this verdict.`
+            : '';
 
         const prompt = `
 Task: analyze one move ${byPlayer ? 'played by the user' : 'played by the opponent (Stockfish)'}.
@@ -466,14 +474,15 @@ Move played: **${opts.movePlayed}** — ${describeMove(opts.fenBefore, opts.move
 Position AFTER the move:
 ${describeFen(opts.fenAfter)}
 FEN: ${opts.fenAfter}
-${opts.evalBefore !== undefined ? `\nEngine evaluation before: ${opts.evalBefore >= 0 ? '+' : ''}${opts.evalBefore.toFixed(2)} (player's perspective)` : ''}${opts.evalAfter !== undefined ? `\nEngine evaluation after: ${opts.evalAfter >= 0 ? '+' : ''}${opts.evalAfter.toFixed(2)}` : ''}${delta !== undefined ? `\nChange: ${delta >= 0 ? '+' : ''}${delta.toFixed(2)} pawns for the player` : ''}${delta === undefined && opts.lostPawns ? `\nEvaluation lost by this move: about ${opts.lostPawns.toFixed(1)} pawns` : ''}
-${opts.bestMoveSan && opts.bestMoveSan !== opts.movePlayed ? `Engine's preferred move instead: **${opts.bestMoveSan}** — ${describeMove(opts.fenBefore, opts.bestMoveSan)}` : 'The move played matches the engine\'s choice (or no better alternative was found).'}
+${opts.evalBefore !== undefined ? `\nEngine evaluation before: ${opts.evalBefore >= 0 ? '+' : ''}${opts.evalBefore.toFixed(2)} (player's perspective) — ${evalInWords(opts.evalBefore)}` : ''}${opts.evalAfter !== undefined ? `\nEngine evaluation after: ${opts.evalAfter >= 0 ? '+' : ''}${opts.evalAfter.toFixed(2)} — ${evalInWords(opts.evalAfter)}` : ''}${delta !== undefined ? `\nChange: ${delta >= 0 ? '+' : ''}${delta.toFixed(2)} pawns for the player` : ''}${delta === undefined && opts.lostPawns ? `\nEvaluation lost by this move: about ${opts.lostPawns.toFixed(1)} pawns` : ''}
+${opts.bestMoveSan && opts.bestMoveSan !== opts.movePlayed ? `Engine's preferred move instead: **${opts.bestMoveSan}** — ${describeMove(opts.fenBefore, opts.bestMoveSan)}` : opts.engineAgreed ? 'The move played is the engine\'s first choice.' : ''}
 ${opts.engineLineAfter ? `Engine main line after the move: ${opts.engineLineAfter}` : ''}
+${verdict}
 ${opts.opponentResponse ? `Next move in the game: **${opts.opponentResponse}** — ${describeMove(opts.fenAfter, opts.opponentResponse)}` : ''}
 
 Instructions:
 1. Say what **${opts.movePlayed}** does, referring to the exact pieces and squares above.
-2. ${severe ? 'Explain concretely why it is a mistake: what it allows (use the next move / engine line) and what it loses.' : 'Judge it using the evaluation change: good, inaccurate, or a mistake, and why.'}
+2. ${severe ? 'Explain concretely why it is a mistake: what it allows (use the next move / engine line) and what it loses.' : verdict ? 'Explain the verdict above in plain words.' : 'Judge it using the evaluation change: good, inaccurate, or a mistake, and why.'}
 ${opts.bestMoveSan && opts.bestMoveSan !== opts.movePlayed ? `3. Explain briefly why **${opts.bestMoveSan}** was better.` : ''}
 Keep it to 3–5 sentences.`;
         return this.generate(prompt, { kind: 'analysis', system: this.systemPrompt(language, opts.playerColor) });
@@ -560,6 +569,48 @@ User question: "${message}"
 
 Answer the question directly and helpfully using the data above. If the user asks about the whole game, summarize the key turning points from the PGN.`;
         return this.generate(prompt, { kind: 'chat', system: this.systemPrompt(context.language, context.playerColor), temperature: 0.6 });
+    }
+
+    /**
+     * Chat about a finished game (game report). Grounded on the PGN, the engine
+     * evaluation of every key moment and, if any, the move the user is inspecting.
+     */
+    async chatAboutGame(message: string, context: {
+        pgn: string;
+        playerColor: 'w' | 'b';
+        result: 'win' | 'loss' | 'draw';
+        language: string;
+        keyMoments: string[];
+        stats: string;
+        openingName?: string;
+        selected?: { label: string; fenBefore: string; fenAfter: string; san: string };
+        history?: ChatTurn[];
+    }) {
+        const conversation = (context.history || [])
+            .filter(m => m.content && !m.content.startsWith('__'))
+            .slice(-8)
+            .map(m => `${m.role === 'user' ? 'User' : 'Coach'}: ${m.content}`)
+            .join('\n');
+        const prompt = `
+Finished game. The user played ${context.playerColor === 'w' ? 'White' : 'Black'} against Stockfish and the result for the user is: ${context.result.toUpperCase()}.
+${context.openingName ? `Opening: ${context.openingName}\n` : ''}PGN: ${context.pgn}
+
+Game statistics: ${context.stats}
+
+Key moments according to Stockfish (evaluations in pawns from the user's perspective):
+${context.keyMoments.length ? context.keyMoments.join('\n') : '(no big swings)'}
+${context.selected ? `
+The user is currently looking at move ${context.selected.label}.
+Position before it:
+${describeFen(context.selected.fenBefore, this.extractMoveTarget(context.selected.fenBefore, context.selected.san))}
+Move: ${describeMove(context.selected.fenBefore, context.selected.san)}
+Position after it:
+${describeFen(context.selected.fenAfter)}
+` : ''}${conversation ? `\nRecent conversation:\n${conversation}\n` : ''}
+User question: "${message}"
+
+Answer using the data above; refer to concrete moves of the game. Be concise.`;
+        return this.generate(prompt, { kind: 'chat', system: this.systemPrompt(context.language, context.playerColor), temperature: 0.5 });
     }
 
     async analyzeProfile(stats: {

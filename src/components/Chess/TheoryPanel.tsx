@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ExplorerResult, MainOpeningState } from '@/lib/chess/openingExplorer';
-import { openingFamily } from '@/lib/chess/openingExplorer';
+import type { ExplorerResult, MainOpeningState, OpeningsDb } from '@/lib/chess/openingExplorer';
+import { mainLineFrom, openingFamily } from '@/lib/chess/openingExplorer';
 import { analyzeEndgames, type EndgameEntry } from '@/lib/chess/endgames';
 import { ENDGAME_DEMOS } from '@/lib/chess/endgameDemos';
 import { OPENING_IDEAS, suggestionsFor } from '@/lib/chess/openingIdeas';
@@ -16,6 +16,11 @@ interface TheoryPanelProps {
     plies: number;
     /** Player rating, used to pick the suggested opening. */
     rating: number;
+    /** Moves played so far (SAN). */
+    history: string[];
+    db: OpeningsDb | null;
+    /** Stockfish's current best move for the side to move (UCI), to highlight matching theory. */
+    engineBestUci?: string;
     /** Shows / clears a preview arrow on the board (UCI). */
     onPreview: (uci: string | null) => void;
     previewUci: string | null;
@@ -66,7 +71,8 @@ const OpeningDetails = ({ s, playerColor }: { s: MainOpeningState; playerColor: 
     );
 };
 
-const OpeningRow = ({ s, expanded, onToggle, myTurn, playerColor }: {
+const OpeningRow = ({ s, expanded, onToggle, myTurn, playerColor, engineMatch }: {
+    engineMatch?: boolean;
     s: MainOpeningState;
     expanded: boolean;
     onToggle: () => void;
@@ -91,6 +97,7 @@ const OpeningRow = ({ s, expanded, onToggle, myTurn, playerColor }: {
                 <span className="min-w-0 flex-1 truncate text-label-large">{s.opening.name}</span>
                 <span className="font-mono text-label-small opacity-70">{s.opening.eco}</span>
                 {reached && <Icon name="check_circle" filled size={18} />}
+                {engineMatch && <StockfishBadge />}
                 {s.status === 'possible' && s.nextSan && (
                     <span className={cn('rounded-sm px-1.5 font-mono text-label-medium', myTurn && s.nextBy === s.opening.owner ? 'bg-primary text-on-primary' : 'bg-surface-container-highest text-on-surface')}>
                         {s.nextSan}
@@ -156,30 +163,60 @@ const EndgameRow = ({ e, current, playerColor }: { e: EndgameEntry; current?: bo
     );
 };
 
-/** "Suggested attack / defence": first recommended opening still available to the player. */
-const SuggestionCard = ({ s, playerColor, onPreview }: { s: MainOpeningState; playerColor: 'w' | 'b'; onPreview: (uci: string | null) => void }) => {
+const StockfishBadge = () => {
     const { t } = useTranslation();
-    const idea = useIdea(s.opening.name);
-    const next = s.status === 'possible' ? s.nextSan : s.missing?.[0];
     return (
-        <div className="flex flex-col gap-3 rounded-lg bg-tertiary-container p-4 text-on-tertiary-container">
+        <span className="inline-flex h-5 items-center gap-0.5 rounded-xs bg-primary px-1.5 text-label-small text-on-primary" title={t('theoryEngineAgrees')}>
+            <Icon name="smart_toy" size={12} filled /> SF
+        </span>
+    );
+};
+
+/**
+ * Animated line card: the suggested attack/defence by default, or the line of a
+ * book move the user tapped (whole continuation, not only the first move).
+ */
+const LineCard = ({ title, icon, name, startFen, moves, idea, next, engineAgrees, onNext, playerColor, onClose }: {
+    title: string;
+    icon: 'swords' | 'shield' | 'menu_book';
+    name: string;
+    startFen?: string;
+    moves: string[];
+    idea?: string | null;
+    next?: { san: string; uci?: string };
+    engineAgrees?: boolean;
+    onNext?: () => void;
+    playerColor: 'w' | 'b';
+    onClose?: () => void;
+}) => {
+    const { t } = useTranslation();
+    return (
+        <div className="flex flex-col gap-3 rounded-lg bg-tertiary-container p-4 text-on-tertiary-container animate-fade-in">
             <div className="flex items-center gap-2">
-                <Icon name={playerColor === 'w' ? 'swords' : 'shield'} filled size={20} />
-                <span className="text-label-large">{playerColor === 'w' ? t('theorySuggestedAttack') : t('theorySuggestedDefense')}</span>
+                <Icon name={icon} filled size={20} />
+                <span className="flex-1 text-label-large">{title}</span>
+                {onClose && (
+                    <button type="button" onClick={onClose} aria-label={t('close')} className="state-layer flex size-8 items-center justify-center rounded-full">
+                        <Icon name="close" size={18} />
+                    </button>
+                )}
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                <LinePlayer key={s.opening.name} moves={s.opening.moves} orientation={playerColor} className="w-full max-w-[200px] shrink-0 self-center sm:self-start" />
+                <LinePlayer key={`${startFen}-${moves.join(' ')}`} fen={startFen} moves={moves} orientation={playerColor} className="w-full max-w-[200px] shrink-0 self-center sm:self-start" />
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <p className="text-title-medium">{s.opening.name}</p>
-                    <p className="text-body-medium opacity-90">{idea}</p>
+                    <p className="text-title-medium">{name}</p>
+                    {idea && <p className="text-body-medium opacity-90">{idea}</p>}
+                    {engineAgrees && (
+                        <p className="flex items-center gap-1.5 text-body-small"><StockfishBadge /> {t('theoryEngineAgrees')}</p>
+                    )}
                     {next && (
                         <button
                             type="button"
-                            onClick={() => s.nextUci && onPreview(s.nextUci)}
+                            onClick={onNext}
                             className="state-layer inline-flex w-fit items-center gap-2 rounded-full bg-tertiary px-3 py-1.5 text-label-large text-on-tertiary"
                         >
                             <Icon name="lightbulb" size={18} filled />
-                            {t('theoryNextStep')}: <span className="font-mono">{next}</span>
+                            {t('theoryNextStep')}: <span className="font-mono">{next.san}</span>
                         </button>
                     )}
                 </div>
@@ -193,10 +230,27 @@ const SuggestionCard = ({ s, playerColor, onPreview }: { s: MainOpeningState; pl
  * (updated move by move, exact lines + compatible setups), book continuations,
  * and the endgames still reachable with the material left, with animated demos.
  */
-export const TheoryPanel = ({ explorer, fen, playerColor, plies, rating, onPreview, previewUci }: TheoryPanelProps) => {
+export const TheoryPanel = ({ explorer, fen, playerColor, plies, rating, history, db, engineBestUci, onPreview, previewUci }: TheoryPanelProps) => {
     const { t } = useTranslation();
     const [whose, setWhose] = useState<'mine' | 'opp'>('mine');
     const [expanded, setExpanded] = useState<string | null>(null);
+    const [bookPick, setBookPick] = useState<string | null>(null);
+    const { i18n } = useTranslation();
+    const lang = i18n.language.startsWith('it') ? 'it' : 'en';
+    const ideaFor = (name?: string) => {
+        if (!name) return null;
+        const idea = OPENING_IDEAS[name] ?? OPENING_IDEAS[openingFamily(name)];
+        return idea ? idea[lang] : null;
+    };
+    // Reset the picked book move when the position changes
+    const [pickFen, setPickFen] = useState(fen);
+    if (pickFen !== fen) { setPickFen(fen); setBookPick(null); }
+    const bookLine = useMemo(() => {
+        if (!bookPick || !db) return null;
+        const res = mainLineFrom(db, [...history, bookPick]);
+        return { moves: res.moves.slice(history.length), name: res.name };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [bookPick, db, history.join(' ')]);
     const oppColor = playerColor === 'w' ? 'b' : 'w';
     const sideToMove = fen.split(' ')[1] as 'w' | 'b';
     const myTurn = sideToMove === playerColor;
@@ -245,6 +299,7 @@ export const TheoryPanel = ({ explorer, fen, playerColor, plies, rating, onPrevi
                     myTurn={myTurn}
                     playerColor={playerColor}
                     expanded={expanded === s.opening.name}
+                    engineMatch={!!engineBestUci && myTurn && s.status === 'possible' && s.nextBy === playerColor && s.nextUci?.slice(0, 4) === engineBestUci.slice(0, 4)}
                     onToggle={() => toggle(s)}
                 />
             ))}
@@ -274,26 +329,63 @@ export const TheoryPanel = ({ explorer, fen, playerColor, plies, rating, onPrevi
                             {myTurn ? t('theoryBookYou') : t('theoryBookOpponent')}
                         </p>
                         <div className="flex flex-wrap gap-2">
-                            {explorer.book.slice(0, 8).map(b => (
-                                <Chip
-                                    key={b.san}
-                                    kind="filter"
-                                    selected={previewUci === b.uci}
-                                    onClick={() => onPreview(previewUci === b.uci ? null : b.uci ?? null)}
-                                    title={b.name}
-                                    className="max-w-full"
-                                >
-                                    <span className="font-mono">{b.san}</span>
-                                    <span className="truncate text-body-small opacity-75">{openingFamily(b.name)}</span>
-                                </Chip>
-                            ))}
+                            {explorer.book.slice(0, 8).map(b => {
+                                const engine = !!engineBestUci && b.uci?.slice(0, 4) === engineBestUci.slice(0, 4);
+                                const picked = bookPick === b.san;
+                                return (
+                                    <Chip
+                                        key={b.san}
+                                        kind="filter"
+                                        selected={picked}
+                                        onClick={() => {
+                                            setBookPick(picked ? null : b.san);
+                                            onPreview(picked ? null : b.uci ?? null);
+                                        }}
+                                        title={b.name}
+                                        className={cn('max-w-full', engine && !picked && 'border-primary ring-1 ring-primary')}
+                                    >
+                                        <span className="font-mono">{b.san}</span>
+                                        <span className="truncate text-body-small opacity-75">{openingFamily(b.name)}</span>
+                                        {engine && <StockfishBadge />}
+                                    </Chip>
+                                );
+                            })}
                         </div>
+                        {engineBestUci && explorer.book.some(b => b.uci?.slice(0, 4) === engineBestUci.slice(0, 4)) && (
+                            <p className="flex items-center gap-1.5 text-body-small text-on-surface-variant"><StockfishBadge /> {t('theoryEngineInBook')}</p>
+                        )}
                     </div>
                 )}
             </section>
 
             {/* Suggested attack / defence */}
-            {explorer && suggestion && <SuggestionCard s={suggestion} playerColor={playerColor} onPreview={onPreview} />}
+            {bookLine && bookPick ? (
+                <LineCard
+                    title={t('theoryPreview')}
+                    icon="menu_book"
+                    name={bookLine.name ?? bookPick}
+                    startFen={fen}
+                    moves={bookLine.moves}
+                    idea={ideaFor(bookLine.name)}
+                    engineAgrees={!!engineBestUci && explorer?.book.find(b => b.san === bookPick)?.uci?.slice(0, 4) === engineBestUci.slice(0, 4)}
+                    playerColor={playerColor}
+                    onClose={() => { setBookPick(null); onPreview(null); }}
+                />
+            ) : explorer && suggestion && (
+                <LineCard
+                    title={playerColor === 'w' ? t('theorySuggestedAttack') : t('theorySuggestedDefense')}
+                    icon={playerColor === 'w' ? 'swords' : 'shield'}
+                    name={suggestion.opening.name}
+                    moves={suggestion.opening.moves}
+                    idea={ideaFor(suggestion.opening.name)}
+                    next={suggestion.status === 'possible' && suggestion.nextSan
+                        ? { san: suggestion.nextSan, uci: suggestion.nextUci }
+                        : suggestion.missing?.[0] ? { san: suggestion.missing[0] } : undefined}
+                    engineAgrees={!!engineBestUci && suggestion.status === 'possible' && suggestion.nextUci?.slice(0, 4) === engineBestUci.slice(0, 4)}
+                    onNext={() => suggestion.nextUci && onPreview(suggestion.nextUci)}
+                    playerColor={playerColor}
+                />
+            )}
 
             {/* Openings still available */}
             <section className="flex flex-col gap-3">

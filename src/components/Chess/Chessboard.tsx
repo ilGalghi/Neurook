@@ -12,7 +12,7 @@ import { GameHeader, PlayerStrip } from './GameHeader';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { usePlayerStats } from '@/hooks/usePlayerStats';
-import { botSearch, engineOptionCommands, getPlayerEval, hintSearch } from '@/lib/chess/eval';
+import { botSearch, classifyMove, engineOptionCommands, getPlayerEval, hintSearch } from '@/lib/chess/eval';
 import { formatLine, uciLineToSan } from '@/lib/ai/gemini';
 import { cn } from '@/lib/utils';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
@@ -40,6 +40,8 @@ export interface MoveReportData {
     annotationDelta?: number;
     bestMove?: string;
     bestMoveSan?: string;
+    /** True when the engine's best move was known and equal to the move played. */
+    engineAgreed?: boolean;
 }
 
 interface ChessboardProps {
@@ -376,13 +378,9 @@ export const Chessboard = ({
 
         const delta = cpAfterWhite - cpBefore;
 
-        let annotation: '??' | '?' | '?!' | '!?' | '!' | '!!' | null = null;
-        if (delta <= -250)       annotation = '??';
-        else if (delta <= -150)  annotation = '?';
-        else if (delta <= -100)  annotation = '?!';
-        else if (delta >= 250)   annotation = '!!';
-        else if (delta >= 150)   annotation = '!';
-        else if (delta >= 100)   annotation = '!?';
+        // Classified on the change of win probability (Lichess-style), not raw centipawns:
+        // losing 4 pawns in an already lost position is not a blunder.
+        let annotation = classifyMove(cpBefore, cpAfterWhite);
 
         // Apply mode filter
         if (annotation && annotationMode === 'serious' && annotation !== '??' && annotation !== '!!') {
@@ -714,6 +712,7 @@ export const Chessboard = ({
                 annotationDelta: annotData?.delta,
                 bestMove,
                 bestMoveSan,
+                engineAgreed: !!evalData?.bestMove && !bestMove,
             });
             tempGame.move(move.san);
         });
@@ -973,6 +972,7 @@ export const Chessboard = ({
             evalAfter: toPlayer(after),
             bestMoveSan,
             annotation: annotationHistoryRef.current[i]?.annotation,
+            engineAgreed: !!before?.bestMove && before.bestMove.slice(0, 4) === playedUci,
             opponentResponse: verbose[i + 1]?.san,
             engineLineAfter: after?.pv ? formatLine(fenAfter, uciLineToSan(fenAfter, after.pv, 6)) : undefined,
             pgn: sans.map((m, k) => (k % 2 === 0 ? `${k / 2 + 1}. ${m}` : m)).join(' '),
@@ -986,6 +986,7 @@ export const Chessboard = ({
             lastMove={lastMoveInfo}
             pgn={game.history().map((m, k) => (k % 2 === 0 ? `${k / 2 + 1}. ${m}` : m)).join(' ')}
             openingName={openingName}
+            plies={reviewIndex !== null ? reviewIndex : game.history().length}
             showBestMove={showBestMove}
             playerColor={playerColor}
             isReviewMode={reviewIndex !== null}
@@ -1149,7 +1150,7 @@ export const Chessboard = ({
                             >
                                 <Icon name="lightbulb" size={18} filled />
                                 <span className="hidden sm:inline">{t('bestMove')}:</span>
-                                <span className="font-mono">{reviewIndex !== null ? '…' : (evaluation?.bestMove || '…')}</span>
+                                <span className="font-mono">{reviewIndex !== null ? '…' : (uciLineToSan(fen, evaluation?.bestMove, 1)[0] || '…')}</span>
                             </div>
                         )}
                     </div>
@@ -1165,6 +1166,9 @@ export const Chessboard = ({
                         playerColor={playerColor}
                         plies={game.history().length}
                         rating={stats.currentRating}
+                        history={game.history()}
+                        db={openingsDb}
+                        engineBestUci={reviewIndex === null && game.turn() === playerColor ? evaluation?.bestMove : undefined}
                         previewUci={previewUci}
                         onPreview={setPreviewUci}
                     />

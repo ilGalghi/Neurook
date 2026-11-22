@@ -77,8 +77,8 @@ export const LinePlayer = ({ fen, moves, orientation = 'w', speed = 1100, classN
                         onClick={() => setPlaying(p => !p)}
                     />
                     <IconButton size="sm" iconSize={20} icon="replay" label={t('restart')} onClick={() => { setI(0); setPlaying(true); }} />
-                    <span className="ml-auto truncate font-mono text-label-medium text-on-surface-variant">
-                        {frame.label ?? t('startPosition')} · {i}/{frames.length - 1}
+                    <span title={t('startPosition')} className="ml-auto truncate font-mono text-label-medium text-on-surface-variant">
+                        {frame.label ? `${frame.label} · ` : ''}{i}/{frames.length - 1}
                     </span>
                 </div>
             )}

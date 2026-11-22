@@ -98,3 +98,27 @@ export const hintSearch = (level: { elo: number | null; depth: number }, isAuto:
 export const engineOptionCommands = (s: EngineSearch): string[] => s.limitElo
     ? ['setoption name UCI_LimitStrength value true', `setoption name UCI_Elo value ${s.limitElo}`]
     : ['setoption name UCI_LimitStrength value false', `setoption name Skill Level value ${s.skill}`];
+
+/* ───────────────────────────── Move classification ───────────────────────────── */
+
+export type MoveAnnotation = '??' | '?' | '?!' | '!?' | '!' | '!!';
+
+/** Win probability (0–100) for a score in centipawns, clamped like the accuracy formula. */
+export const winPctFromCp = (cp: number) => cpToWinPercent(Math.max(-1000, Math.min(1000, cp)));
+
+/**
+ * Annotation for a move from the mover's evaluation before and after it
+ * (centipawns, mover's perspective, mate encoded as ±9999).
+ * Uses win-probability change like Lichess: inaccuracy ≥ 5%, mistake ≥ 10%,
+ * blunder ≥ 15% lost; strong gains (rare, usually after an opponent error) get ! marks.
+ */
+export const classifyMove = (cpBefore: number, cpAfter: number): MoveAnnotation | null => {
+    const change = winPctFromCp(cpAfter) - winPctFromCp(cpBefore);
+    if (change <= -15) return '??';
+    if (change <= -10) return '?';
+    if (change <= -5) return '?!';
+    if (change >= 20) return '!!';
+    if (change >= 12) return '!';
+    if (change >= 7) return '!?';
+    return null;
+};

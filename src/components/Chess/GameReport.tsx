@@ -1,7 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStats } from '@/hooks/usePlayerStats';
-import { buildPgn, sharePgn, isAndroid } from '@/lib/exportPgn';
+import { buildPgn, exportPgnWithFeedback, isAndroid } from '@/lib/exportPgn';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
     ResponsiveContainer, ReferenceLine
@@ -10,9 +10,14 @@ import { Chess } from 'chess.js';
 import { Chessboard as ReactChessboardBase } from 'react-chessboard';
 const ReactChessboard = ReactChessboardBase as any;
 import type { MoveReportData } from '@/components/Chess/Chessboard';
-import { geminiService } from '@/lib/ai/gemini';
+import { formatLine, geminiService, uciLineToSan } from '@/lib/ai/gemini';
 import { aiErrorMessage } from '@/lib/ai/errors';
+import { quickEvaluate } from '@/lib/engine/analysisEngine';
+import { classifyMove, difficultyLabel, winPctFromCp, type MoveAnnotation } from '@/lib/chess/eval';
+import { computeGameStats } from '@/lib/chess/gameStats';
+import { exploreOpenings, loadOpenings, positionKey } from '@/lib/chess/openingExplorer';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { ChatInterface, type ChatMessage } from '@/components/AI/ChatInterface';
 import { Button, Card, CircularProgress, FullScreenDialog, Icon, IconButton, Markdown } from '@/components/m3';
 import { cn } from '@/lib/utils';
 
@@ -37,76 +42,51 @@ const ANNOTATION_BG: Record<string, string> = {
 const BEST_ARROW = 'rgba(255,170,0,0.8)';
 const PLAYED_ARROW = 'rgba(100,220,100,0.8)';
 
-interface MoveCellProps {
-    move: MoveReportData;
-    explanation: string | undefined;
-    isLoading: boolean;
-    isShown: boolean;
-    isSelected: boolean;
-    onExplain: (move: MoveReportData) => void;
-    onToggle: (idx: number) => void;
-    onSelect: (move: MoveReportData) => void;
-    t: (key: string, fallback?: string) => string;
+const fenAfterMove = (m: MoveReportData) => {
+    try {
+        const chess = new Chess(m.fenBefore);
+        const uci = m.playedMoveUci;
+        chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.length > 4 ? uci[4] : undefined });
+        return chess.fen();
+    } catch {
+        return m.fenBefore;
+    }
+};
+
+const moveLabel = (m: MoveReportData) => `${Math.floor(m.moveIndex / 2) + 1}${m.color === 'b' ? '...' : '.'} ${m.san}`;
+const pawns = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
+
+/** Fresh full-strength analysis of one move (shared by the inspector and the AI). */
+interface FreshEval {
+    /** Mover's evaluation before / after, in pawns. */
+    before: number;
+    after: number;
+    winLoss: number;
+    annotation: MoveAnnotation | null;
+    bestSan?: string;
+    bestLine?: string;
+    engineAgreed: boolean;
 }
 
-const MoveCell: React.FC<MoveCellProps> = ({ move, explanation, isLoading, isShown, isSelected, onExplain, onToggle, onSelect, t }) => {
-    return (
-        <div className="min-w-0 flex-1">
-            <div
-                className={cn(
-                    'flex h-10 items-center gap-1 rounded-full pl-3 pr-1 transition-colors',
-                    isSelected ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-highest',
-                )}
-            >
-                <button
-                    type="button"
-                    onClick={() => onSelect(move)}
-                    className="state-layer -ml-3 flex h-full min-w-0 flex-1 items-center gap-1 rounded-full pl-3 text-left font-mono"
-                >
-                    <span className={cn('truncate text-body-large', move.annotation ? ANNOTATION_COLOR[move.annotation] : 'text-on-surface')}>
-                        {move.san}
-                    </span>
-                    {move.annotation && (
-                        <span className={cn('text-label-large font-bold', ANNOTATION_COLOR[move.annotation])}>{move.annotation}</span>
-                    )}
-                </button>
-                <button
-                    type="button"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        if (explanation) {
-                            onToggle(move.moveIndex);
-                        } else {
-                            onExplain(move);
-                        }
-                    }}
-                    disabled={isLoading}
-                    className="state-layer flex size-8 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
-                    title={t('analyzeMove', 'Analizza con AI')}
-                    aria-label={t('analyzeMove', 'Analizza con AI')}
-                >
-                    {isLoading ? <CircularProgress size={16} /> : <Icon name="wand_stars" size={18} className={explanation ? 'text-tertiary' : ''} />}
-                </button>
-            </div>
-            {isShown && explanation && (
-                <div className={cn('mt-2 rounded-lg p-3 animate-fade-in', move.annotation ? ANNOTATION_BG[move.annotation] : 'bg-surface-container-highest text-on-surface')}>
-                    <div className="flex gap-1">
-                        <div className="min-w-0 flex-1">
-                            <Markdown compact>{explanation}</Markdown>
-                        </div>
-                        <button type="button" aria-label={t('close')} onClick={() => onToggle(move.moveIndex)} className="state-layer flex size-7 shrink-0 items-center justify-center rounded-full">
-                            <Icon name="keyboard_arrow_up" size={18} />
-                        </button>
-                    </div>
-                    {move.bestMoveSan && (
-                        <p className="mt-2 text-label-large">
-                            {t('bestWas', 'Mossa ottimale')}: <span className="font-mono">{move.bestMoveSan}</span>
-                        </p>
-                    )}
-                </div>
-            )}
-        </div>
-    );
+const analyzeMoveWithEngine = async (m: MoveReportData): Promise<FreshEval> => {
+    const fenAfter = fenAfterMove(m);
+    const b = await quickEvaluate(m.fenBefore, 16, 1500);
+    const a = await quickEvaluate(fenAfter, 16, 1500);
+    const toCp = (e: { cp?: number; mate?: number }) => (e.mate !== undefined ? (e.mate > 0 ? 1000 : -1000) : Math.max(-1000, Math.min(1000, e.cp ?? 0)));
+    const before = toCp(b);           // side to move before = mover
+    const after = -toCp(a);           // side to move after = opponent → flip to mover
+    const bestUci = b.pv.split(' ')[0];
+    const agreed = !!bestUci && bestUci.slice(0, 4) === m.playedMoveUci.slice(0, 4);
+    const bestLine = uciLineToSan(m.fenBefore, b.pv, 6);
+    return {
+        before: before / 100,
+        after: after / 100,
+        winLoss: Math.max(0, winPctFromCp(before) - winPctFromCp(after)),
+        annotation: classifyMove(before, after),
+        bestSan: agreed ? undefined : bestLine[0],
+        bestLine: bestLine.length ? formatLine(m.fenBefore, bestLine) : undefined,
+        engineAgreed: agreed,
+    };
 };
 
 interface GameReportProps {
@@ -119,184 +99,263 @@ interface GameReportProps {
     difficulty?: number;
 }
 
+const StatBox = ({ label, value, sub, tone }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: string }) => (
+    <div className="flex flex-col gap-0.5 rounded-lg bg-surface-container-highest px-3 py-2.5">
+        <span className="text-label-medium text-on-surface-variant">{label}</span>
+        <span className={cn('text-title-large tabular-nums', tone)}>{value}</span>
+        {sub && <span className="text-body-small text-on-surface-variant">{sub}</span>}
+    </div>
+);
+
 export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, result, playerColor, accuracy, difficulty }) => {
     const { t, i18n } = useTranslation();
-    const { stats } = usePlayerStats();
+    const { stats: playerStats } = usePlayerStats();
     const { colors, boardColors } = useTheme();
-    const [exportToast, setExportToast] = useState<string | null>(null);
+    const [selected, setSelected] = useState<number | null>(null);
+    const [fresh, setFresh] = useState<Record<number, FreshEval | 'loading'>>({});
     const [explanations, setExplanations] = useState<Record<number, string>>({});
-    const [loadingSet, setLoadingSet] = useState<Set<number>>(new Set());
-    const [shownSet, setShownSet] = useState<Set<number>>(new Set());
-    const [selectedMove, setSelectedMove] = useState<MoveReportData | null>(null);
+    const [explaining, setExplaining] = useState<number | null>(null);
+    const [openingName, setOpeningName] = useState<string | undefined>();
+    const [chat, setChat] = useState<ChatMessage[]>([]);
+    const [chatLoading, setChatLoading] = useState(false);
+    const inspectorRef = useRef<HTMLDivElement>(null);
 
-    React.useEffect(() => {
+    const stats = useMemo(() => computeGameStats(moves, playerColor), [moves, playerColor]);
+    const pgnMoves = useMemo(() => moves.map((m, i) => (m.color === 'w' ? `${Math.floor(i / 2) + 1}. ${m.san}` : m.san)).join(' '), [moves]);
+
+    // Opening reached in this game
+    useEffect(() => {
+        if (!isOpen || !moves.length) return;
+        let cancelled = false;
+        loadOpenings().then(db => {
+            const sans = moves.map(m => m.san);
+            const keys = new Set(moves.map(m => positionKey(m.fenBefore)));
+            const name = exploreOpenings(db, sans, fenAfterMove(moves[moves.length - 1]), keys).current?.name;
+            if (!cancelled) setOpeningName(name);
+        }).catch(() => undefined);
+        return () => { cancelled = true; };
+    }, [isOpen, moves]);
+
+    useEffect(() => {
         if (!isOpen) {
+            setSelected(null);
+            setFresh({});
             setExplanations({});
-            setLoadingSet(new Set());
-            setShownSet(new Set());
-            setSelectedMove(null);
+            setChat([]);
         }
     }, [isOpen]);
 
-    // Compute FEN after the selected move
-    const fenAfterSelected = useMemo(() => {
-        if (!selectedMove) return null;
-        try {
-            const chess = new Chess(selectedMove.fenBefore);
-            const uci = selectedMove.playedMoveUci;
-            chess.move({
-                from: uci.slice(0, 2) as any,
-                to: uci.slice(2, 4) as any,
-                promotion: uci.length > 4 ? uci[4] as any : undefined,
-            });
-            return chess.fen();
-        } catch {
-            return selectedMove.fenBefore;
-        }
-    }, [selectedMove]);
-
-    // Build mini-board arrows for selected move (must be before early return — hooks rules)
-    const miniBoardArrows = useMemo(() => {
-        if (!selectedMove) return [];
-        const arrs: any[] = [];
-        const uci = selectedMove.playedMoveUci;
-        arrs.push({ startSquare: uci.slice(0, 2), endSquare: uci.slice(2, 4), color: PLAYED_ARROW });
-        if (selectedMove.bestMove && selectedMove.bestMove.slice(0, 4) !== uci.slice(0, 4)) {
-            arrs.push({ startSquare: selectedMove.bestMove.slice(0, 2), endSquare: selectedMove.bestMove.slice(2, 4), color: BEST_ARROW });
-        }
-        return arrs;
-    }, [selectedMove]);
+    // Selecting a move: analyze it with the engine and scroll the inspector into view
+    const select = (idx: number | null) => {
+        setSelected(prev => (prev === idx ? null : idx));
+        if (idx === null || fresh[idx]) return;
+        setFresh(prev => ({ ...prev, [idx]: 'loading' }));
+        analyzeMoveWithEngine(moves[idx])
+            .then(res => setFresh(prev => ({ ...prev, [idx]: res })))
+            .catch(() => setFresh(prev => { const n = { ...prev }; delete n[idx]; return n; }));
+    };
+    useEffect(() => {
+        if (selected !== null) setTimeout(() => inspectorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 80);
+    }, [selected]);
 
     if (!isOpen || moves.length === 0) return null;
 
-    const handleExportPgn = async () => {
-        const movesStr = moves.map((m, i) => {
-            if (m.color === 'w') return `${Math.floor(i / 2) + 1}. ${m.san}`;
-            return m.san;
-        }).join(' ');
-        const pgn = buildPgn(movesStr, {
-            playerName: stats.playerName,
-            playerColor,
-            difficulty,
-            result,
-        });
-        try {
-            const outcome = await sharePgn(pgn, `caissa-${Date.now()}.pgn`);
-            const msg = outcome === 'shared' ? t('pgnShared', 'Condiviso!') : outcome === 'copied' ? t('pgnCopied', 'Copiato!') : t('pgnDownloaded', 'Scaricato!');
-            setExportToast(msg);
-            setTimeout(() => setExportToast(null), 2500);
-        } catch { /* share cancelled */ }
-    };
-
-    const count = (ann: string) => moves.filter(m => m.annotation === ann).length;
-    const blunders = count('??');
-    const mistakes = count('?');
-    const dubious = count('?!');
-    const good = count('!');
-    const brilliant = count('!!');
+    const handleExportPgn = () => exportPgnWithFeedback(
+        buildPgn(pgnMoves, { playerName: playerStats.playerName, playerColor, difficulty, result }),
+        `caissa-${Date.now()}.pgn`,
+    );
 
     const resultLabel = result === 'win' ? t('victory') : result === 'loss' ? t('defeat') : t('draw');
+    const resultTone = result === 'win' ? 'bg-success-container text-on-success-container' : result === 'loss' ? 'bg-error-container text-on-error-container' : 'bg-warning-container text-on-warning-container';
 
-    const perspectiveMultiplier = playerColor === 'w' ? 1 : -1;
-    const graphData = moves.map((m, i) => {
-        let cp: number;
-        if (m.mateBefore !== undefined) {
-            cp = m.mateBefore > 0 ? 799 : -799;
-        } else {
-            cp = Math.max(-800, Math.min(800, m.cpBefore));
-        }
-        cp *= perspectiveMultiplier;
-        return {
-            ply: i + 1,
-            label: `${Math.floor(i / 2) + 1}${i % 2 === 0 ? '.' : '...'}${m.san}`,
-            cp,
-        };
-    });
+    const graphData = stats.winCurve.map((w, i) => ({
+        ply: i,
+        label: moves[i] ? moveLabel(moves[i]) : '',
+        win: Math.round(w * 10) / 10,
+        mark: moves[i - 1] && moves[i - 1].color === playerColor && (moves[i - 1].annotation === '??' || moves[i - 1].annotation === '?') ? moves[i - 1].annotation : undefined,
+    }));
 
-    const handleExplain = async (move: MoveReportData) => {
-        setShownSet(prev => new Set(prev).add(move.moveIndex));
-        if (explanations[move.moveIndex]) return;
-        setLoadingSet(prev => new Set(prev).add(move.moveIndex));
+    const explain = async (idx: number) => {
+        const m = moves[idx];
+        setExplaining(idx);
         try {
-            // Compute FEN after the move
-            let fenAfter = move.fenBefore;
-            try {
-                const tempChess = new Chess(move.fenBefore);
-                const uci = move.playedMoveUci;
-                tempChess.move({
-                    from: uci.slice(0, 2) as any,
-                    to: uci.slice(2, 4) as any,
-                    promotion: uci.length > 4 ? uci[4] as any : undefined,
-                });
-                fenAfter = tempChess.fen();
-            } catch { /* fallback to fenBefore */ }
-
-            // Build PGN from moves up to (and including) this move
-            const pgnMoves = moves.slice(0, move.moveIndex + 1).map((m, i) => {
-                if (m.color === 'w') return `${Math.floor(i / 2) + 1}. ${m.san}`;
-                return m.san;
-            }).join(' ');
-
-            // Find opponent's response (the next move in the list, if any)
-            const nextMove = moves[move.moveIndex + 1];
-            const opponentResponse = nextMove?.san;
-
-            // Engine evaluations (pawns, player's perspective) before and after the move
-            const sign = playerColor === 'w' ? 1 : -1;
-            const toPawns = (m?: MoveReportData) => m === undefined ? undefined
-                : (m.mateBefore !== undefined ? (m.mateBefore > 0 ? 10 : -10) : m.cpBefore / 100) * sign;
-
+            const cached = fresh[idx];
+            const f = cached && cached !== 'loading' ? cached : await analyzeMoveWithEngine(m);
+            setFresh(prev => ({ ...prev, [idx]: f }));
+            const moverIsPlayer = m.color === playerColor;
+            // AI receives evaluations from the player's perspective
+            const toPlayer = (v: number) => (moverIsPlayer ? v : -v);
             const text = await geminiService.analyzeMove({
-                fenBefore: move.fenBefore,
-                fenAfter,
-                movePlayed: move.san,
-                annotation: move.annotation,
-                bestMoveSan: move.bestMoveSan,
-                evalBefore: toPawns(move),
-                evalAfter: nextMove ? toPawns(nextMove) : undefined,
-                lostPawns: move.annotationDelta !== undefined ? Math.abs(move.annotationDelta) / 100 : undefined,
-                pgn: pgnMoves,
+                fenBefore: m.fenBefore,
+                fenAfter: fenAfterMove(m),
+                movePlayed: m.san,
+                annotation: f.annotation ?? undefined,
+                bestMoveSan: f.bestSan,
+                engineAgreed: f.engineAgreed,
+                evalBefore: toPlayer(f.before),
+                evalAfter: toPlayer(f.after),
+                winChangePct: -f.winLoss,
+                pgn: moves.slice(0, idx + 1).map((mm, i) => (mm.color === 'w' ? `${Math.floor(i / 2) + 1}. ${mm.san}` : mm.san)).join(' '),
                 playerColor,
-                opponentResponse,
+                opponentResponse: moves[idx + 1]?.san,
             }, i18n.language);
-            setExplanations(prev => ({ ...prev, [move.moveIndex]: text }));
+            setExplanations(prev => ({ ...prev, [idx]: text }));
         } catch (e) {
-            setExplanations(prev => ({ ...prev, [move.moveIndex]: `⚠️ ${aiErrorMessage(e, t)}` }));
+            setExplanations(prev => ({ ...prev, [idx]: `⚠️ ${aiErrorMessage(e, t)}` }));
         } finally {
-            setLoadingSet(prev => { const n = new Set(prev); n.delete(move.moveIndex); return n; });
+            setExplaining(null);
         }
     };
 
-    const handleToggle = (idx: number) => {
-        setShownSet(prev => {
-            const n = new Set(prev);
-            if (n.has(idx)) n.delete(idx); else n.add(idx);
-            return n;
+    // Key moments for the coach chat (largest swings of win probability)
+    const keyMoments = () => {
+        const sign = playerColor === 'w' ? 1 : -1;
+        const cp = (x: MoveReportData) => (x.mateBefore !== undefined ? (x.mateBefore > 0 ? 1000 : -1000) : Math.max(-1000, Math.min(1000, x.cpBefore))) * sign;
+        const list: { m: MoveReportData; swing: number }[] = [];
+        moves.forEach((m, i) => {
+            const next = moves[i + 1];
+            if (!next) return;
+            const swing = Math.abs(winPctFromCp(cp(next)) - winPctFromCp(cp(m)));
+            if (swing >= 8 || m.annotation) list.push({ m, swing });
+        });
+        return list.sort((a, b) => b.swing - a.swing).slice(0, 8).sort((a, b) => a.m.moveIndex - b.m.moveIndex).map(({ m }) => {
+            const next = moves[m.moveIndex + 1];
+            return `- ${moveLabel(m)}${m.annotation ? ` ${m.annotation}` : ''} by ${m.color === playerColor ? 'the user' : 'Stockfish'}: ${pawns(cp(m) / 100)} → ${pawns(cp(next) / 100)}${m.bestMoveSan ? ` (engine preferred ${m.bestMoveSan})` : ''}`;
         });
     };
 
-    const handleSelect = (move: MoveReportData) => {
-        setSelectedMove(prev => prev?.moveIndex === move.moveIndex ? null : move);
+    const sendChat = async (text: string) => {
+        setChat(prev => [...prev, { role: 'user', content: text }]);
+        setChatLoading(true);
+        try {
+            const sel = selected !== null ? moves[selected] : null;
+            const answer = await geminiService.chatAboutGame(text, {
+                pgn: pgnMoves,
+                playerColor,
+                result,
+                language: i18n.language,
+                keyMoments: keyMoments(),
+                stats: `user accuracy ${stats.player.accuracy}%, average centipawn loss ${stats.player.acpl}; Stockfish accuracy ${stats.engine.accuracy}%; user errors: ${stats.player.counts['??']} blunders, ${stats.player.counts['?']} mistakes, ${stats.player.counts['?!']} inaccuracies`,
+                openingName,
+                selected: sel ? { label: moveLabel(sel), fenBefore: sel.fenBefore, fenAfter: fenAfterMove(sel), san: sel.san } : undefined,
+                history: chat,
+            });
+            setChat(prev => [...prev, { role: 'ai', content: answer }]);
+        } catch (e) {
+            setChat(prev => [...prev, { role: 'ai', content: `⚠️ ${aiErrorMessage(e, t)}` }]);
+        } finally {
+            setChatLoading(false);
+        }
     };
 
-    // Group moves into pairs (white + black)
     const movePairs: { num: number; white?: MoveReportData; black?: MoveReportData }[] = [];
-    for (let i = 0; i < moves.length; i += 2) {
-        movePairs.push({ num: Math.floor(i / 2) + 1, white: moves[i], black: moves[i + 1] });
-    }
+    for (let i = 0; i < moves.length; i += 2) movePairs.push({ num: i / 2 + 1, white: moves[i], black: moves[i + 1] });
 
-    const selectedExplanation = selectedMove ? explanations[selectedMove.moveIndex] : undefined;
-    const selectedIsLoading = selectedMove ? loadingSet.has(selectedMove.moveIndex) : false;
+    const renderMoveButton = (m?: MoveReportData) => {
+        if (!m) return <div className="flex-1" />;
+        const isSel = selected === m.moveIndex;
+        return (
+            <button
+                type="button"
+                onClick={() => select(m.moveIndex)}
+                className={cn(
+                    'state-layer flex h-10 min-w-0 flex-1 items-center gap-1 rounded-full px-3 text-left font-mono transition-colors',
+                    isSel ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-highest',
+                )}
+            >
+                <span className={cn('truncate text-body-large', m.annotation ? ANNOTATION_COLOR[m.annotation] : '')}>{m.san}</span>
+                {m.annotation && <span className={cn('text-label-large font-bold', ANNOTATION_COLOR[m.annotation])}>{m.annotation}</span>}
+                {m.engineAgreed && <Icon name="smart_toy" size={14} className="ml-auto text-on-surface-variant opacity-70" />}
+            </button>
+        );
+    };
 
+    const renderInspector = (idx: number) => {
+        const m = moves[idx];
+        const f = fresh[idx];
+        const fenAfter = fenAfterMove(m);
+        const arrows: { startSquare: string; endSquare: string; color: string }[] = [
+            { startSquare: m.playedMoveUci.slice(0, 2), endSquare: m.playedMoveUci.slice(2, 4), color: PLAYED_ARROW },
+        ];
+        if (f && f !== 'loading' && f.bestSan) {
+            try {
+                const bm = new Chess(m.fenBefore).move(f.bestSan);
+                arrows.push({ startSquare: bm.from, endSquare: bm.to, color: BEST_ARROW });
+            } catch { /* ignore */ }
+        }
+        const ann = f && f !== 'loading' ? f.annotation : m.annotation;
+        return (
+            <div ref={inspectorRef} className="my-2 flex scroll-mt-20 flex-col gap-3 rounded-xl bg-surface-container p-4 animate-fade-in">
+                <div className="flex items-center justify-between">
+                    <span className="text-title-small text-on-surface">
+                        {moveLabel(m)}
+                        {ann && <span className={cn('ml-1 font-bold', ANNOTATION_COLOR[ann])}>{ann}</span>}
+                        <span className="ml-2 text-body-small text-on-surface-variant">{m.color === playerColor ? t('you') : 'Stockfish'}</span>
+                    </span>
+                    <IconButton icon="close" size="sm" iconSize={20} label={t('close')} onClick={() => setSelected(null)} />
+                </div>
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                    <div className="mx-auto w-full max-w-[280px] shrink-0 overflow-hidden rounded-lg sm:mx-0 sm:w-[260px]">
+                        <ReactChessboard
+                            options={{
+                                id: 'caissa-report-board',
+                                position: fenAfter,
+                                boardOrientation: playerColor === 'b' ? 'black' : 'white',
+                                darkSquareStyle: { backgroundColor: boardColors.dark },
+                                lightSquareStyle: { backgroundColor: boardColors.light },
+                                darkSquareNotationStyle: { color: boardColors.light },
+                                lightSquareNotationStyle: { color: boardColors.dark },
+                                arrows,
+                                allowDragging: false,
+                            }}
+                        />
+                    </div>
+                    <div className="flex min-w-0 flex-1 flex-col gap-3">
+                        {f === 'loading' || !f ? (
+                            <div className="flex items-center gap-2 text-body-small text-on-surface-variant"><CircularProgress size={16} /> {t('reportAnalyzing')}</div>
+                        ) : (
+                            <div className="flex flex-col gap-1 rounded-lg bg-surface-container-highest p-3 text-body-medium">
+                                <span className="text-label-medium text-on-surface-variant">{t('reportEngineCheck')}</span>
+                                <span>
+                                    {t('reportBefore')} <b className="tabular-nums">{pawns(f.before)}</b> → {t('reportAfter')} <b className="tabular-nums">{pawns(f.after)}</b>
+                                    {f.winLoss >= 1 && <span className="text-on-surface-variant"> · −{f.winLoss.toFixed(0)}% {t('reportWinChance')}</span>}
+                                </span>
+                                {f.engineAgreed ? (
+                                    <span className="flex items-center gap-1 text-success"><Icon name="check_circle" size={16} filled /> {t('reportEngineAgreed')}</span>
+                                ) : f.bestSan && (
+                                    <span className="flex items-center gap-2">
+                                        <span className="inline-block h-1 w-4 rounded-full" style={{ background: BEST_ARROW }} />
+                                        {t('bestWas', 'Mossa ottimale')}: <b className="font-mono">{f.bestSan}</b>
+                                    </span>
+                                )}
+                                {f.bestLine && <span className="font-mono text-body-small text-on-surface-variant">{f.bestLine}</span>}
+                                <span className="text-body-small text-on-surface-variant">{t('reportEvalNote')}</span>
+                            </div>
+                        )}
 
-    const resultTone = result === 'win' ? 'bg-success-container text-on-success-container' : result === 'loss' ? 'bg-error-container text-on-error-container' : 'bg-warning-container text-on-warning-container';
-    const counts = [
-        { n: blunders, sym: '??' },
-        { n: mistakes, sym: '?' },
-        { n: dubious, sym: '?!' },
-        { n: good, sym: '!' },
-        { n: brilliant, sym: '!!' },
-    ].filter(c => c.n > 0);
+                        {explanations[idx] ? (
+                            <div className={cn('rounded-lg p-3', ann ? ANNOTATION_BG[ann] : 'bg-surface-container-highest')}>
+                                <Markdown compact>{explanations[idx]}</Markdown>
+                            </div>
+                        ) : (
+                            <Button
+                                variant="tonal"
+                                icon="wand_stars"
+                                loading={explaining === idx}
+                                disabled={explaining !== null && explaining !== idx}
+                                className="self-start"
+                                onClick={() => explain(idx)}
+                            >
+                                {explaining === idx ? t('analyzing', 'Analisi...') : t('analyzeWithAI', 'Analizza con AI')}
+                            </Button>
+                        )}
+                    </div>
+                </div>
+            </div>
+        );
+    };
+
+    const errorChips = (['??', '?', '?!'] as const).filter(a => stats.player.counts[a] > 0);
 
     return (
         <FullScreenDialog
@@ -304,209 +363,163 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
             onClose={onClose}
             title={t('gameReport')}
             actions={
-                <div className="relative">
-                    <IconButton
-                        icon={isAndroid() ? 'content_copy' : 'download'}
-                        label={isAndroid() ? t('copyPgn', 'Copia PGN') : t('exportPgn', 'Esporta PGN')}
-                        onClick={handleExportPgn}
-                    />
-                    {exportToast && (
-                        <span className="absolute right-0 top-11 z-10 whitespace-nowrap rounded-xs bg-inverse-surface px-2 py-1 text-body-small text-inverse-on-surface shadow-elevation-2 animate-fade-in">
-                            {exportToast}
-                        </span>
-                    )}
-                </div>
+                <IconButton
+                    icon={isAndroid() ? 'content_copy' : 'download'}
+                    label={isAndroid() ? t('copyPgn', 'Copia PGN') : t('exportPgn', 'Esporta PGN')}
+                    onClick={handleExportPgn}
+                />
             }
         >
             <div className="flex flex-col gap-4 px-4 pb-6 sm:px-6">
-                {/* Result + stats */}
+                {/* Result */}
                 <Card variant="filled" className={cn('flex flex-wrap items-center gap-4 rounded-xl p-5', resultTone)}>
                     <div className="flex size-14 items-center justify-center rounded-full bg-surface/40">
                         <Icon name={result === 'win' ? 'trophy' : result === 'loss' ? 'flag' : 'balance'} filled size={28} />
                     </div>
                     <div className="min-w-0 flex-1">
                         <p className="text-headline-small">{resultLabel}</p>
-                        {counts.length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                                {counts.map(c => (
-                                    <span key={c.sym} className="inline-flex h-6 items-center rounded-sm bg-surface px-2 font-mono text-label-medium">
-                                        <span className={ANNOTATION_COLOR[c.sym]}>{c.n} {c.sym}</span>
-                                    </span>
-                                ))}
-                            </div>
-                        )}
+                        <p className="text-body-medium opacity-85">
+                            {t('reportMoves', { count: Math.ceil(moves.length / 2) })}
+                            {difficulty !== undefined && ` · Stockfish ${difficultyLabel(difficulty, t)}`}
+                        </p>
+                        {openingName && <p className="mt-0.5 truncate text-body-small opacity-80">📖 {openingName}</p>}
                     </div>
-                    {accuracy !== null && accuracy !== undefined && (
-                        <div className="text-right">
-                            <p className="text-label-medium opacity-80">{t('gameAccuracy', 'Precisione partita')}</p>
-                            <p className="font-mono text-display-small tabular-nums">{accuracy}%</p>
-                        </div>
+                </Card>
+
+                {/* Statistics */}
+                <Card variant="filled" className="flex flex-col gap-3 rounded-xl bg-surface-container p-4">
+                    <p className="text-title-small text-on-surface">{t('reportStats')}</p>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        <StatBox label={t('reportAccuracyYou')} value={`${accuracy ?? stats.player.accuracy}%`} tone="text-primary" />
+                        <StatBox label={t('reportAccuracyEngine')} value={`${stats.engine.accuracy}%`} />
+                        <StatBox label={t('reportAcpl')} value={stats.player.acpl} sub={t('reportAcplHint')} />
+                        <StatBox label={t('reportBestMoves')} value={`${stats.player.bestMoves}/${stats.player.moves}`} sub={t('reportBestMovesHint')} />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {errorChips.length === 0 ? (
+                            <span className="flex items-center gap-1.5 text-body-medium text-success"><Icon name="check_circle" size={18} filled /> {t('reportNoErrors')}</span>
+                        ) : errorChips.map(a => (
+                            <span key={a} className={cn('inline-flex h-7 items-center gap-1 rounded-sm px-2.5 text-label-large', ANNOTATION_BG[a])}>
+                                {stats.player.counts[a]} <span className="font-mono">{a}</span> {t(`ann_${a === '??' ? 'blunder' : a === '?' ? 'mistake' : 'inaccuracy'}`)}
+                            </span>
+                        ))}
+                    </div>
+                    {stats.worstMove && (
+                        <button
+                            type="button"
+                            onClick={() => select(stats.worstMove!.move.moveIndex)}
+                            className="state-layer flex items-center gap-3 rounded-lg bg-error-container/60 px-3 py-2 text-left text-on-surface"
+                        >
+                            <Icon name="warning" size={20} className="text-error" />
+                            <span className="flex-1 text-body-medium">
+                                {t('reportWorstMove')}: <b className="font-mono">{moveLabel(stats.worstMove.move)}</b>
+                                <span className="text-on-surface-variant"> · −{stats.worstMove.winLoss.toFixed(0)}% {t('reportWinChance')}</span>
+                            </span>
+                            <Icon name="chevron_right" size={20} />
+                        </button>
                     )}
                 </Card>
 
-                {/* Eval graph */}
+                {/* Win probability graph */}
                 {graphData.length > 2 && (
                     <Card variant="filled" className="rounded-xl bg-surface-container p-4">
-                        <p className="mb-2 text-title-small text-on-surface">{t('evalGraph')}</p>
-                        <ResponsiveContainer width="100%" height={150}>
+                        <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2">
+                            <p className="text-title-small text-on-surface">{t('reportWinGraph')}</p>
+                            <p className="text-body-small text-on-surface-variant">{t('reportWinGraphHint')}</p>
+                        </div>
+                        <ResponsiveContainer width="100%" height={170}>
                             <AreaChart
                                 data={graphData}
-                                margin={{ top: 5, right: 8, left: 0, bottom: 0 }}
-                                onClick={(e: any) => {
-                                    const idx = e?.activeTooltipIndex;
-                                    if (typeof idx === 'number' && moves[idx]) handleSelect(moves[idx]);
+                                margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                                onClick={(e: { activeTooltipIndex?: number | string | null }) => {
+                                    const idx = Number(e?.activeTooltipIndex);
+                                    if (Number.isInteger(idx) && moves[idx]) select(idx);
                                 }}
                             >
                                 <defs>
-                                    <linearGradient id="evalGradPos" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="0%" stopColor={colors.primary} stopOpacity={0.3} />
-                                        <stop offset="100%" stopColor={colors.primary} stopOpacity={0} />
+                                    <linearGradient id="winGrad" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor={colors.primary} stopOpacity={0.35} />
+                                        <stop offset="100%" stopColor={colors.primary} stopOpacity={0.02} />
                                     </linearGradient>
                                 </defs>
                                 <CartesianGrid vertical={false} stroke={colors['outline-variant']} strokeOpacity={0.6} />
                                 <XAxis dataKey="ply" hide />
-                                <YAxis domain={[-800, 800]} tick={{ fontSize: 10, fill: colors['on-surface-variant'] }} tickFormatter={(v: number) => `${v > 0 ? '+' : ''}${v / 100}`} tickLine={false} axisLine={false} width={32} tickCount={5} />
-                                <ReferenceLine y={0} stroke={colors.outline} strokeDasharray="4 4" />
+                                <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tick={{ fontSize: 10, fill: colors['on-surface-variant'] }} tickFormatter={(v: number) => `${v}%`} tickLine={false} axisLine={false} width={36} />
+                                <ReferenceLine y={50} stroke={colors.outline} strokeDasharray="4 4" />
+                                {selected !== null && <ReferenceLine x={selected} stroke={colors.tertiary} strokeWidth={2} />}
                                 <Tooltip
                                     cursor={{ stroke: colors.outline, strokeDasharray: '3 3' }}
                                     contentStyle={{ backgroundColor: colors['inverse-surface'], border: 'none', borderRadius: 8, fontSize: 12 }}
                                     itemStyle={{ color: colors['inverse-on-surface'] }}
                                     labelStyle={{ color: colors['inverse-on-surface'], opacity: 0.8 }}
-                                    formatter={(v: any) => [`${v > 0 ? '+' : ''}${(v / 100).toFixed(2)}`, t('evaluation')]}
+                                    formatter={(v) => [`${v}%`, t('winProbability')]}
                                     labelFormatter={(_, payload) => payload?.[0]?.payload?.label ?? ''}
                                 />
-                                <Area type="monotone" dataKey="cp" stroke={colors.primary} fill="url(#evalGradPos)" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: colors.primary }} animationDuration={800} />
+                                <Area
+                                    type="monotone"
+                                    dataKey="win"
+                                    stroke={colors.primary}
+                                    fill="url(#winGrad)"
+                                    strokeWidth={2}
+                                    baseValue={50}
+                                    animationDuration={800}
+                                    dot={(props: { cx?: number; cy?: number; index?: number; payload?: { mark?: string } }) =>
+                                        props.payload?.mark
+                                            ? <circle key={props.index} cx={props.cx} cy={props.cy} r={4.5} fill={props.payload.mark === '??' ? colors.error : colors.warning} stroke={colors['surface-container']} strokeWidth={2} />
+                                            : <g key={props.index} />}
+                                    activeDot={{ r: 4, fill: colors.primary }}
+                                />
                             </AreaChart>
                         </ResponsiveContainer>
                     </Card>
                 )}
 
-                {/* Selected move inspector */}
-                {selectedMove && fenAfterSelected && (
-                    <Card variant="filled" className="rounded-xl bg-surface-container p-4 animate-fade-in">
-                        <div className="mb-3 flex items-center justify-between">
-                            <span className="text-title-small text-on-surface-variant">
-                                {Math.floor(selectedMove.moveIndex / 2) + 1}{selectedMove.color === 'b' ? '...' : '.'}
-                                <span className={cn('ml-1 font-mono text-title-medium', selectedMove.annotation ? ANNOTATION_COLOR[selectedMove.annotation] : 'text-on-surface')}>
-                                    {selectedMove.san}
-                                </span>
-                                {selectedMove.annotation && (
-                                    <span className={cn('ml-1 font-bold', ANNOTATION_COLOR[selectedMove.annotation])}>{selectedMove.annotation}</span>
-                                )}
-                            </span>
-                            <IconButton icon="close" size="sm" iconSize={20} label={t('close')} onClick={() => setSelectedMove(null)} />
-                        </div>
-
-                        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                            <div className="mx-auto w-full max-w-[280px] shrink-0 overflow-hidden rounded-lg sm:mx-0 sm:w-[260px]">
-                                <ReactChessboard
-                                    options={{
-                                        position: fenAfterSelected,
-                                        boardOrientation: playerColor === 'b' ? 'black' : 'white',
-                                        darkSquareStyle: { backgroundColor: boardColors.dark },
-                                        lightSquareStyle: { backgroundColor: boardColors.light },
-                                        darkSquareNotationStyle: { color: boardColors.light },
-                                        lightSquareNotationStyle: { color: boardColors.dark },
-                                        arrows: miniBoardArrows,
-                                        allowDragging: false,
-                                    }}
-                                />
-                            </div>
-
-                            <div className="flex min-w-0 flex-1 flex-col gap-3">
-                                {selectedMove.bestMoveSan && selectedMove.bestMoveSan !== selectedMove.san && (
-                                    <div className="flex items-center gap-2 text-body-medium">
-                                        <span className="inline-block h-1 w-4 rounded-full" style={{ background: BEST_ARROW }} />
-                                        <span className="text-on-surface-variant">{t('bestWas', 'Mossa ottimale')}:</span>
-                                        <span className="font-mono font-medium">{selectedMove.bestMoveSan}</span>
-                                    </div>
-                                )}
-
-                                {selectedExplanation && shownSet.has(selectedMove.moveIndex) ? (
-                                    <div className={cn('rounded-lg p-3', selectedMove.annotation ? ANNOTATION_BG[selectedMove.annotation] : 'bg-surface-container-highest')}>
-                                        <div className="flex gap-1">
-                                            <div className="min-w-0 flex-1">
-                                                <Markdown compact>{selectedExplanation}</Markdown>
-                                            </div>
-                                            <button type="button" aria-label={t('close')} onClick={() => handleToggle(selectedMove.moveIndex)} className="state-layer flex size-7 shrink-0 items-center justify-center rounded-full">
-                                                <Icon name="keyboard_arrow_up" size={18} />
-                                            </button>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <Button
-                                        variant="tonal"
-                                        icon="wand_stars"
-                                        loading={selectedIsLoading}
-                                        className="self-start"
-                                        onClick={() => {
-                                            if (selectedExplanation) {
-                                                handleToggle(selectedMove.moveIndex);
-                                            } else {
-                                                handleExplain(selectedMove);
-                                            }
-                                        }}
-                                    >
-                                        {selectedIsLoading ? t('analyzing', 'Analisi...') : t('analyzeWithAI', 'Analizza con AI')}
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
-                    </Card>
-                )}
-
-                {/* Legend for review arrows */}
+                {/* Legend */}
                 <div className="flex flex-wrap gap-4 px-1 text-body-small text-on-surface-variant">
-                    <span className="flex items-center gap-1.5">
-                        <span className="inline-block h-1 w-4 rounded-full" style={{ background: BEST_ARROW }} />
-                        {t('bestMoveArrow', 'Mossa ottimale')}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                        <span className="inline-block h-1 w-4 rounded-full" style={{ background: PLAYED_ARROW }} />
-                        {t('playedMoveArrow', 'Mossa giocata')}
-                    </span>
+                    <span className="flex items-center gap-1.5"><span className="inline-block h-1 w-4 rounded-full" style={{ background: BEST_ARROW }} />{t('bestMoveArrow', 'Mossa ottimale')}</span>
+                    <span className="flex items-center gap-1.5"><span className="inline-block h-1 w-4 rounded-full" style={{ background: PLAYED_ARROW }} />{t('playedMoveArrow', 'Mossa giocata')}</span>
+                    <span className="flex items-center gap-1.5"><Icon name="smart_toy" size={14} />{t('reportEngineChoice')}</span>
                 </div>
 
-                {/* Annotated move list */}
+                {/* Annotated move list with inline inspector */}
                 <section>
                     <p className="text-title-medium text-on-surface">{t('annotatedMoves')}</p>
                     <p className="mb-3 text-body-small text-on-surface-variant">{t('clickMoveToInspect', 'Clicca una mossa per vederla sulla scacchiera')}</p>
                     <div className="flex flex-col gap-2">
                         {movePairs.map(({ num, white, black }) => (
-                            <div key={num} className="flex items-start gap-2">
-                                <span className="w-7 shrink-0 pt-2.5 text-right font-mono text-body-medium text-on-surface-variant tabular-nums">{num}.</span>
-                                <div className="flex min-w-0 flex-1 gap-2">
-                                    {white && (
-                                        <MoveCell
-                                            move={white}
-                                            explanation={explanations[white.moveIndex]}
-                                            isLoading={loadingSet.has(white.moveIndex)}
-                                            isShown={shownSet.has(white.moveIndex)}
-                                            isSelected={selectedMove?.moveIndex === white.moveIndex}
-                                            onExplain={handleExplain}
-                                            onToggle={handleToggle}
-                                            onSelect={handleSelect}
-                                            t={t as any}
-                                        />
-                                    )}
-                                    {black ? (
-                                        <MoveCell
-                                            move={black}
-                                            explanation={explanations[black.moveIndex]}
-                                            isLoading={loadingSet.has(black.moveIndex)}
-                                            isShown={shownSet.has(black.moveIndex)}
-                                            isSelected={selectedMove?.moveIndex === black.moveIndex}
-                                            onExplain={handleExplain}
-                                            onToggle={handleToggle}
-                                            onSelect={handleSelect}
-                                            t={t as any}
-                                        />
-                                    ) : <div className="flex-1" />}
+                            <React.Fragment key={num}>
+                                <div className="flex items-center gap-2">
+                                    <span className="w-7 shrink-0 text-right font-mono text-body-medium text-on-surface-variant tabular-nums">{num}.</span>
+                                    <div className="flex min-w-0 flex-1 gap-2">
+                                        {renderMoveButton(white)}
+                                        {renderMoveButton(black)}
+                                    </div>
                                 </div>
-                            </div>
+                                {selected !== null && (selected === white?.moveIndex || selected === black?.moveIndex) && renderInspector(selected)}
+                            </React.Fragment>
                         ))}
                     </div>
                 </section>
+
+                {/* Coach chat about the game */}
+                <Card variant="filled" className="overflow-hidden rounded-xl bg-surface-container-low [--field-bg:var(--md-sys-color-surface-container-low)]">
+                    <div className="flex items-center gap-3 px-4 pt-4">
+                        <div className="flex size-10 items-center justify-center rounded-full bg-tertiary-container text-on-tertiary-container">
+                            <Icon name="forum" size={20} />
+                        </div>
+                        <div>
+                            <p className="text-title-small text-on-surface">{t('reportChatTitle')}</p>
+                            <p className="text-body-small text-on-surface-variant">{t('reportChatDesc')}</p>
+                        </div>
+                    </div>
+                    <ChatInterface
+                        messages={[{ role: 'ai', content: t('reportChatGreeting') }, ...chat]}
+                        onSendMessage={sendChat}
+                        loading={chatLoading}
+                        suggestions={[t('reportChatSuggest1'), t('reportChatSuggest2'), t('reportChatSuggest3')]}
+                        className="min-h-[360px]"
+                    />
+                </Card>
             </div>
         </FullScreenDialog>
     );

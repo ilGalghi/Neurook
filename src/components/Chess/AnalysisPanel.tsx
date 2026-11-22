@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
 import { useTranslation } from 'react-i18next';
-import { geminiService } from '@/lib/ai/gemini';
+import { formatLine, geminiService, uciLineToSan } from '@/lib/ai/gemini';
+import { analyzePosition, PIECE_GLYPH } from '@/lib/chess/positionInfo';
 import { aiErrorMessage } from '@/lib/ai/errors';
 import { Button, Icon, LinearProgress, Markdown } from '@/components/m3';
-import { getPlayerEval } from '@/lib/chess/eval';
+import { getPlayerEval, winPctFromCp } from '@/lib/chess/eval';
 import { cn } from '@/lib/utils';
 
 export interface LastMoveInfo {
@@ -14,6 +15,7 @@ export interface LastMoveInfo {
     evalBefore?: number;
     evalAfter?: number;
     bestMoveSan?: string;
+    engineAgreed?: boolean;
     annotation?: string;
     opponentResponse?: string;
     engineLineAfter?: string;
@@ -26,6 +28,8 @@ interface AnalysisPanelProps {
     lastMove: LastMoveInfo | null;
     pgn: string;
     openingName?: string;
+    /** Plies played (for the game phase). */
+    plies?: number;
     showBestMove?: boolean;
     playerColor?: 'w' | 'b';
     isReviewMode?: boolean;
@@ -38,7 +42,7 @@ const Stat = ({ label, value, className }: { label: string; value: React.ReactNo
     </div>
 );
 
-export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, lastMove, pgn, openingName, showBestMove = true, playerColor = 'w', isReviewMode = false }) => {
+export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, lastMove, pgn, openingName, plies = 0, showBestMove = true, playerColor = 'w', isReviewMode = false }) => {
     const { t, i18n } = useTranslation();
     const [analysis, setAnalysis] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -53,6 +57,14 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
     }, [fen]);
 
     const { playerCp, playerMate, winPct } = getPlayerEval(evaluation, fen, playerColor);
+    const info = useMemo(() => analyzePosition(fen, playerColor, plies), [fen, playerColor, plies]);
+    const bestSan = useMemo(() => uciLineToSan(fen, evaluation?.bestMove, 1)[0], [fen, evaluation?.bestMove]);
+    const mainLine = useMemo(() => {
+        const sans = uciLineToSan(fen, evaluation?.pvh, 8);
+        return sans.length > 1 ? formatLine(fen, sans) : null;
+    }, [fen, evaluation?.pvh]);
+    const oppColor = playerColor === 'w' ? 'b' : 'w';
+    const glyphs = (types: string[], color: 'w' | 'b') => types.map(tp => PIECE_GLYPH[tp][color]).join('');
 
     const run = async (what: 'best' | 'last', task: () => Promise<string>) => {
         setIsLoading(true);
@@ -82,8 +94,11 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
             movePlayed: lastMove.san,
             annotation: lastMove.annotation,
             bestMoveSan: lastMove.bestMoveSan,
+            engineAgreed: lastMove.engineAgreed,
             evalBefore: lastMove.evalBefore,
             evalAfter: lastMove.evalAfter,
+            winChangePct: lastMove.evalBefore !== undefined && lastMove.evalAfter !== undefined
+                ? winPctFromCp(lastMove.evalAfter * 100) - winPctFromCp(lastMove.evalBefore * 100) : undefined,
             engineLineAfter: lastMove.engineLineAfter,
             pgn: lastMove.pgn,
             playerColor,
@@ -119,8 +134,64 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
             <div className={cn('grid gap-2', showBestMove ? 'grid-cols-2' : 'grid-cols-1')}>
                 <Stat label={t('depth')} value={evaluation?.depth || 0} />
                 {showBestMove && (
-                    <Stat label={t('bestMove')} value={<span className="text-primary">{evaluation?.bestMove || '—'}</span>} />
+                    <Stat label={t('bestMove')} value={<span className="text-primary">{bestSan || '—'}</span>} />
                 )}
+            </div>
+
+            {showBestMove && mainLine && (
+                <div className="rounded-md bg-surface-container-high px-3 py-2.5">
+                    <p className="text-label-medium text-on-surface-variant">{t('engineMainLine')}</p>
+                    <p className="font-mono text-body-medium text-on-surface">{mainLine}</p>
+                </div>
+            )}
+
+            {/* Position facts (computed, no engine) */}
+            <div className="flex flex-col gap-2 rounded-lg bg-surface-container-high p-4">
+                <h3 className="flex items-center gap-2 text-title-small text-on-surface">
+                    <Icon name="query_stats" size={20} className="text-primary" /> {t('positionData')}
+                </h3>
+                <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2 text-body-medium">
+                    <dt className="text-on-surface-variant">{t('posMaterial')}</dt>
+                    <dd className={cn('tabular-nums', info.materialDiff > 0 ? 'text-success' : info.materialDiff < 0 ? 'text-error' : 'text-on-surface')}>
+                        {info.materialDiff === 0 ? t('posEqual') : `${info.materialDiff > 0 ? '+' : ''}${info.materialDiff}`}
+                    </dd>
+                    {(info.capturedByPlayer.length > 0 || info.capturedByOpponent.length > 0) && (
+                        <>
+                            <dt className="text-on-surface-variant">{t('posCaptured')}</dt>
+                            <dd className="flex flex-col text-title-medium leading-tight">
+                                <span title={t('you')}>{glyphs(info.capturedByPlayer, oppColor) || '—'}</span>
+                                <span className="text-on-surface-variant" title={t('theoryOpponent')}>{glyphs(info.capturedByOpponent, playerColor) || '—'}</span>
+                            </dd>
+                        </>
+                    )}
+                    <dt className="text-on-surface-variant">{t('posPhase')}</dt>
+                    <dd>{t(`phase_${info.phase}`)}</dd>
+                    <dt className="text-on-surface-variant">{t('posMobility')}</dt>
+                    <dd className="tabular-nums">{t('you')} {info.mobility.player} · {t('theoryOpponent')} {info.mobility.opponent}</dd>
+                    <dt className="text-on-surface-variant">{t('posHanging')}</dt>
+                    <dd className="flex flex-col">
+                        {info.hanging.player.length === 0 && info.hanging.opponent.length === 0 ? (
+                            <span className="text-on-surface-variant">{t('posNoHanging')}</span>
+                        ) : (
+                            <>
+                                {info.hanging.player.length > 0 && (
+                                    <span className="text-error">{t('posYourHanging')}: {info.hanging.player.map(h => `${PIECE_GLYPH[h.type][playerColor]}${h.square}`).join(' ')}</span>
+                                )}
+                                {info.hanging.opponent.length > 0 && (
+                                    <span className="text-success">{t('posTheirHanging')}: {info.hanging.opponent.map(h => `${PIECE_GLYPH[h.type][oppColor]}${h.square}`).join(' ')}</span>
+                                )}
+                            </>
+                        )}
+                    </dd>
+                    <dt className="text-on-surface-variant">{t('posChecks')}</dt>
+                    <dd className="tabular-nums">{info.inCheck ? `${t('posInCheck')} · ` : ''}{info.checksAvailable}</dd>
+                    {openingName && (
+                        <>
+                            <dt className="text-on-surface-variant">{t('posOpening')}</dt>
+                            <dd className="truncate">{openingName}</dd>
+                        </>
+                    )}
+                </dl>
             </div>
 
             {isReviewMode && (

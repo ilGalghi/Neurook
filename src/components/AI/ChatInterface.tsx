@@ -16,12 +16,17 @@ interface ChatInterfaceProps {
     messages: ChatMessage[];
     onSendMessage: (message: string) => void;
     loading: boolean;
+    /** Suggested questions shown while the conversation is empty. */
+    suggestions?: string[];
+    className?: string;
 }
 
 export const ChatInterface = ({
     messages,
     onSendMessage,
-    loading
+    loading,
+    suggestions: customSuggestions,
+    className,
 }: ChatInterfaceProps) => {
     const { t } = useTranslation();
     const [input, setInput] = useState('');
@@ -60,11 +65,11 @@ export const ChatInterface = ({
         setInput('');
     };
 
-    const suggestions = [t('chatSuggest1'), t('chatSuggest2'), t('chatSuggest3')];
+    const suggestions = customSuggestions ?? [t('chatSuggest1'), t('chatSuggest2'), t('chatSuggest3')];
     const onlyGreeting = messages.length <= 1;
 
     return (
-        <div className="flex h-full min-h-[420px] flex-col">
+        <div className={cn('flex h-full min-h-[420px] flex-col', className)}>
             <div ref={messagesContainerRef} className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
                 {messages.map((m, i) => {
                     const isUser = m.role === 'user';

@@ -7,8 +7,8 @@ A modern chess app with an on-device Stockfish engine, opening/endgame theory an
 ## ✨ Features
 
 - **Play vs Stockfish 18** – runs on-device (WebAssembly, offline), from beginner (≈800) to full strength; play White, Black or random
-- **Live analysis** – evaluation bar, win probability, best-move arrow and adjustable hint strength
-- **Move annotations** – `??` `?` `?!` `!?` `!` `!!` detected while you play, plus a post-game report with accuracy and evaluation graph
+- **Live analysis** – evaluation bar, win probability, best-move arrow, engine main line, position facts (material, mobility, hanging pieces) and adjustable hint strength
+- **Move annotations** – `??` `?` `?!` `!?` `!` `!!` judged on lost win probability (Lichess-style), plus a post-game report with accuracy, win-probability graph, engine re-analysis of every move and a chat with the AI coach about the game
 - **Theory tab** – the current opening, book moves, the openings still possible **for you and for your opponent** (updated move by move, with transpositions) and the theoretical **endgames** still reachable with the material left, with tips (3,800+ lines from the lichess openings dataset, CC0)
 - **AI Tutor (Google Gemini, optional)** – chat about the position and ask for explanations of the best move, your last move or any move of the report; answers are grounded on Stockfish data and an explicit board description
 - **AI coach for your profile** – saved reports with date and history

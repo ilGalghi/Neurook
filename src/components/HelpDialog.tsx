@@ -39,13 +39,15 @@ export const HelpDialog: React.FC<HelpDialogProps> = ({ isOpen, onClose }) => {
             <div className="flex flex-col divide-y divide-outline-variant">
                 <HelpItem icon="sports_esports" title={t('helpPlayTitle')} description={t('helpPlayDesc')} />
                 <HelpItem icon="target" title={t('helpBestMoveTitle')} description={t('helpBestMoveDesc')} />
-                <HelpItem icon="psychology" title={t('helpAITitle')} description={t('helpAIDesc')} />
+                <HelpItem icon="analytics" title={t('helpAITitle')} description={t('helpAIDesc')} />
                 <HelpItem icon="menu_book" title={t('helpTheoryTitle')} description={t('helpTheoryDesc')} />
                 <HelpItem icon="forum" title={t('helpChatTitle')} description={t('helpChatDesc')} />
                 <HelpItem icon="history" title={t('helpHistoryTitle')} description={t('helpHistoryDesc')} />
                 <HelpItem icon="undo" title={t('helpUndoTitle')} description={t('helpUndoDesc')} />
                 <HelpItem icon="star" title={t('helpAnnotationsTitle')} description={t('helpAnnotationsDesc')} />
                 <HelpItem icon="bar_chart" title={t('helpAccuracyTitle')} description={t('helpAccuracyDesc')} />
+                <HelpItem icon="person" title={t('helpProfileTitle')} description={t('helpProfileDesc')} />
+                <HelpItem icon="palette" title={t('helpCustomizeTitle')} description={t('helpCustomizeDesc')} />
             </div>
         </Dialog>
     );

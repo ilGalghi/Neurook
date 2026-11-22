@@ -18,11 +18,12 @@ import { aiErrorMessage } from '@/lib/ai/errors'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { PlayLobby } from '@/components/Play/PlayLobby'
 import { installAndroidBackButton } from '@/lib/backHandler'
+import { onNotify } from '@/lib/notify'
 import { DEFAULT_HINT_STRENGTH } from '@/lib/chess/hintStrength'
 import type { ChatMessage } from '@/components/AI/ChatInterface'
 import { geminiService } from '@/lib/ai/gemini'
 import { hapticsService } from '@/lib/haptics'
-import { buildPgn, sharePgn, isAndroid } from '@/lib/exportPgn'
+import { buildPgn, exportPgnWithFeedback, isAndroid } from '@/lib/exportPgn'
 import {
   CircularProgress,
   Fab,
@@ -144,6 +145,9 @@ function App() {
     setShowToast(true);
   };
 
+  // Messages from anywhere in the app (e.g. "PGN copied")
+  useEffect(() => onNotify(({ message, tone }) => showSnackbar(message, tone)), []);
+
   useEffect(() => {
     const loadHintStrength = async () => {
         const saved = await storageService.get<number>('hint_strength');
@@ -213,8 +217,9 @@ function App() {
     if (!opening || !exactMatch) return;
     const isWhite = opening.moves.length % 2 !== 0;
     const side = isWhite ? (t('white') || 'White') : (t('black') || 'Black');
-    showSnackbar(`${side}: ${opening.name}`);
-    setChatMessages(prev => [...prev, { role: 'ai', content: `📖 **${side}**: ${opening.name} (${opening.eco})` }]);
+    const dot = isWhite ? '⚪' : '⚫';
+    showSnackbar(`${dot} ${side}: ${opening.name}`);
+    setChatMessages(prev => [...prev, { role: 'ai', content: `📖 ${dot} **${side}**: ${opening.name} (${opening.eco})` }]);
   };
 
   const chatContext = () => ({
@@ -429,7 +434,7 @@ function App() {
       difficulty: currentSession?.difficulty,
       result: gameStatus.isOver ? (gameStatus.winner === null ? 'draw' : gameStatus.winner === (currentSession?.playerColor === 'w' ? 'white' : 'black') ? 'win' : 'loss') : undefined,
     });
-    try { await sharePgn(pgn); } catch { /* ignore */ }
+    await exportPgnWithFeedback(pgn);
   };
 
   /* ── Side panel of the game screen: analysis / AI tutor / move list ── */
@@ -523,6 +528,7 @@ function App() {
                 onNavigate={(v) => setView(v)}
                 onNewGame={handleNewGame}
                 onResumeGame={handleResumeGame}
+                onStartGame={handleColorSelect}
               />
             </ErrorBoundary>
           </div>

@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-11-22
+
+### Added
+- **Home ridisegnata**:
+  - saluto in base all'ora del giorno;
+  - card "**Continua la partita**" in evidenza, con l'ultima partita in corso (mini-scacchiera orientata dal tuo lato, livello, colore, mosse giocate) e i pulsanti Riprendi / Nuova partita;
+  - card **rating** con andamento delle ultime partite (sparkline e variazione ±) e record personale;
+  - card **Forma recente**: ultimi 10 risultati V/S/P, serie attuale, precisione media e vittorie;
+  - barra di avanzamento dell'**obiettivo rating**;
+  - **Apertura del giorno** (cambia ogni giorno): mini-scacchiera animata, spiegazione e pulsante "Provala col Bianco/Nero", che avvia subito una partita con quel colore;
+  - **Finale del giorno**, animato e con la tecnica da usare;
+  - carosello con le altre partite in corso e accesso rapido a profilo, cronologia e impostazioni.
+- **Riepilogo partita**:
+  - **statistiche**: precisione tua e di Stockfish, perdita media in centipedoni, quante tue mosse coincidono con quelle del motore, conteggio di blunder/errori/imprecisioni, **errore più grave** (toccandolo si apre la mossa), apertura giocata, numero di mosse e livello;
+  - **grafico della probabilità di vittoria** (0–100%, tua prospettiva) al posto del grafico in centipedoni tagliato a ±8; punti rossi/arancioni sui tuoi `??`/`?`, linea verticale sulla mossa selezionata, tocco sul grafico per aprire la mossa;
+  - l'**ispettore della mossa** si apre **sotto la riga della mossa** selezionata (prima era in alto e non si vedeva) e scorre in vista. Ogni mossa viene **rianalizzata da Stockfish a piena forza**: valutazione prima → dopo, probabilità di vittoria persa, mossa migliore con freccia e linea principale, oppure "prima scelta di Stockfish";
+  - **chat con il coach sulla partita**: domande libere sull'intera partita con PGN, statistiche, momenti chiave valutati da Stockfish e la mossa eventualmente selezionata; domande suggerite.
+- **Scheda Analisi**:
+  - mossa migliore in notazione normale (Bb5, non f1b5), anche nella barra sotto la scacchiera;
+  - **linea principale di Stockfish**;
+  - card **Dati della posizione** calcolata senza motore: materiale (+/−), pezzi catturati da te e dall'avversario, fase di gioco, mosse legali tue e dell'avversario, **pezzi in presa** (attaccati e non difesi, o attaccati da un pezzo di valore minore), scacchi disponibili e apertura.
+- **Teoria**:
+  - toccando una mossa di teoria la card animata mostra **tutta la linea** che ne segue (la continuazione più frequente nel database, fino a 8 semimosse), con nome e spiegazione; si chiude con la X o cambiando posizione;
+  - **badge "SF"** sulle mosse di teoria, sulle aperture e sull'attacco/difesa suggerita quando coincidono con la mossa consigliata da Stockfish, così si vede quale apertura sceglie anche il motore.
+- **Conferme di esportazione**: "PGN della partita copiato negli appunti / salvato nei download / condiviso", da Home, scheda Mosse e Riepilogo.
+- **Chat**: aperture annunciate con ⚪/⚫ per Bianco e Nero.
+- **Guida** riscritta per le funzioni attuali, con le nuove voci Profilo e Personalizzazione.
+
+### Changed
+- **Annotazioni basate sulla probabilità di vittoria** (come Lichess) invece che sui centipedoni: imprecisione se si perde ≥ 5%, errore ≥ 10%, blunder ≥ 15%. Perdere materiale in una posizione già persa non è più un blunder: ad esempio 24.Kg1 a −11,9 → −15,8 non viene più segnato `??`.
+- **Spiegazioni AI coerenti con le annotazioni**: nel riepilogo l'AI riceve la valutazione appena ricalcolata da Stockfish e il **verdetto calcolato** dall'app (con l'istruzione di non contraddirlo); "Analizza ultima mossa" fa lo stesso. Prima l'AI usava una fonte diversa e poteva dire "ottima mossa" su una mossa segnata `??`. Se la mossa del motore non è nota, l'AI non afferma più che la mossa giocata fosse la prima scelta.
+
+### Fixed
+- **Export PGN su desktop**: `isAndroid()` risultava vero ovunque, perché il core di Capacitor è sempre caricato, quindi su desktop il PGN veniva copiato invece di essere scaricato. Ora il controllo usa la piattaforma reale.
+- Etichetta "Posizione iniziale" tagliata nelle mini-scacchiere animate.
+
 ## [0.2.1] - 2026-11-22
 
 ### Added

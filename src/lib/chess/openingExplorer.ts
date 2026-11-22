@@ -259,3 +259,28 @@ export const exploreOpenings = (db: OpeningsDb, history: string[], fen: string, 
 
 /** Family name: "Sicilian Defense: Najdorf Variation" → "Sicilian Defense". */
 export const openingFamily = (name: string) => name.split(':')[0];
+
+/**
+ * Most common continuation from a move sequence: walks the database choosing,
+ * at each step, the move followed by the largest number of known lines.
+ * Used to show a whole opening line (not just its first move) as an animation.
+ */
+export const mainLineFrom = (db: OpeningsDb, prefix: string[], maxExtra = 8): { moves: string[]; name?: string } => {
+    const line = [...prefix];
+    let name: string | undefined;
+    for (let step = 0; step < maxExtra; step++) {
+        const counts = new Map<string, number>();
+        for (const l of db.lines) {
+            if (l.moves.length > line.length && isPrefix(line, l.moves)) {
+                const next = l.moves[line.length];
+                counts.set(next, (counts.get(next) || 0) + 1);
+            }
+            if (l.moves.length === line.length && isPrefix(l.moves, line)) name = l.name;
+        }
+        if (!counts.size) break;
+        const [best] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+        line.push(best);
+    }
+    const exact = db.lines.filter(l => l.moves.length <= line.length && isPrefix(l.moves, line)).sort((a, b) => b.moves.length - a.moves.length)[0];
+    return { moves: line, name: exact?.name ?? name };
+};
