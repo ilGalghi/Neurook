@@ -1,10 +1,10 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { usePlayerStats } from '@/hooks/usePlayerStats';
 import { useGameSessions } from '@/hooks/useGameSessions';
-import { Gamepad2, User, Settings, ChevronRight, Star, Trophy, Clock, Trash2, Plus, Download, Copy } from 'lucide-react';
 import { buildPgn, sharePgn, isAndroid } from '@/lib/exportPgn';
-import { Button } from '@/components/ui/button';
+import { Badge, Button, Card, ClickableCard, Icon, IconButton, ListItem, Divider } from '@/components/m3';
 import { MiniBoard } from './MiniBoard';
 import { AvatarDisplay } from '@/components/Profile/AvatarPicker';
 
@@ -15,17 +15,16 @@ interface HomePageProps {
 }
 
 // Format relative time
-const formatRelativeTime = (timestamp: number): string => {
-    const now = Date.now();
-    const diff = now - timestamp;
+const formatRelativeTime = (timestamp: number, t: TFunction): string => {
+    const diff = Date.now() - timestamp;
     const minutes = Math.floor(diff / 60000);
     const hours = Math.floor(diff / 3600000);
     const days = Math.floor(diff / 86400000);
 
-    if (minutes < 1) return 'just now';
-    if (minutes < 60) return `${minutes}m ago`;
-    if (hours < 24) return `${hours}h ago`;
-    return `${days}d ago`;
+    if (minutes < 1) return t('justNow');
+    if (minutes < 60) return t('minutesAgo', { count: minutes });
+    if (hours < 24) return t('hoursAgo', { count: hours });
+    return t('daysAgo', { count: days });
 };
 
 // Get level display text
@@ -47,9 +46,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
             difficulty: session.difficulty,
             result: session.result,
         });
-        try { await sharePgn(pgn); } catch {}
+        try { await sharePgn(pgn); } catch { /* ignore */ }
     };
-    
+
     const playerName = stats.playerName || t('guest');
     const greeting = t('homeGreeting', { name: playerName });
 
@@ -61,199 +60,182 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
         deleteSession(sessionId);
     };
 
+    const goToMatchHistory = () => {
+        onNavigate('profile');
+        // Delay scroll to allow navigation to complete
+        setTimeout(() => {
+            document.getElementById('match-history')?.scrollIntoView({ behavior: 'smooth' });
+        }, 100);
+    };
+
     return (
-        <div id="home-page" className="flex-1 flex flex-col gap-6 p-4 sm:p-8 max-w-2xl mx-auto w-full overflow-auto relative chess-pattern">
-            {/* Subtle gradient overlay */}
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-background/50 pointer-events-none" />
-            
-            {/* Header with Greeting */}
-            <div className="relative pb-4 border-b border-border/50">
-                <div className="flex items-center gap-4">
-                    <AvatarDisplay 
-                        avatarId={stats.avatarId || 'king'} 
-                        colorId={stats.avatarColor || 'blue'} 
-                        size="md" 
-                    />
-                    <div>
-                        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/80 bg-clip-text">
-                            {greeting}
-                        </h1>
-                        <div className="flex items-center gap-2 mt-1">
-                            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-600/20 to-amber-700/10 border border-amber-600/20">
-                                <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                                <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                                    {stats.currentRating}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div id="home-page" className="mx-auto flex w-full max-w-3xl animate-page-in flex-col gap-6 px-4 pb-8 sm:px-8">
+            {/* Top app bar */}
+            <header className="flex h-16 items-center gap-3 md:h-20">
+                <img src="/logo/web/icon-192.png" alt="" className="size-8 rounded-sm md:hidden" />
+                <span className="flex-1 text-title-large text-on-surface md:hidden">Caissa Node</span>
+                <span className="hidden flex-1 md:block" />
+                <button
+                    type="button"
+                    onClick={() => onNavigate('profile')}
+                    className="state-layer rounded-full"
+                    aria-label={t('profile')}
+                >
+                    <AvatarDisplay avatarId={stats.avatarId || 'king'} colorId={stats.avatarColor || 'blue'} size="sm" />
+                </button>
+            </header>
 
-            {/* New Game Card - Primary Action */}
-            <button
+            {/* Greeting */}
+            <section className="flex flex-col gap-2">
+                <h1 className="text-headline-large text-on-surface md:text-display-small">{greeting}</h1>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Badge icon="star" className="h-7 bg-tertiary-container px-3 text-label-large text-on-tertiary-container">
+                        {stats.currentRating}
+                    </Badge>
+                    <span className="text-body-medium text-on-surface-variant">{t('currentRating')}</span>
+                </div>
+            </section>
+
+            {/* New Game — hero card */}
+            <ClickableCard
+                variant="filled"
                 onClick={onNewGame}
-                className="group relative overflow-hidden rounded-2xl p-6 text-left
-                           bg-gradient-to-br from-amber-700 via-amber-800 to-amber-900
-                           text-white animate-gradient
-                           shadow-xl shadow-amber-900/40
-                           hover:shadow-2xl hover:shadow-amber-800/50 hover:scale-[1.02] 
-                           active:scale-[0.98] transition-all duration-300"
+                data-newgame
+                className="group relative overflow-hidden rounded-xl bg-primary-container p-6 text-on-primary-container sm:p-8"
             >
-                {/* Animated shimmer overlay */}
-                <div className="absolute inset-0 animate-shimmer" />
-                
-                {/* Decorative elements */}
-                <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2 blur-2xl" />
-                <div className="absolute bottom-0 left-0 w-32 h-32 bg-black/10 rounded-full translate-y-1/2 -translate-x-1/2 blur-xl" />
-                <div className="absolute top-1/2 right-8 w-20 h-20 bg-amber-500/15 rounded-full blur-2xl" />
-                
-                <div className="relative flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                        <div className="p-3 rounded-xl bg-white/20 backdrop-blur-sm border border-white/10 
-                                        group-hover:bg-white/30 group-hover:scale-110 transition-all duration-300">
-                            <Plus className="w-8 h-8" />
-                        </div>
-                        <div>
-                            <h2 className="text-2xl font-bold drop-shadow-sm">{t('newGame')}</h2>
-                            <p className="text-white/80 text-sm mt-0.5">
-                                {t('playDescription')}
-                            </p>
-                        </div>
+                <span
+                    aria-hidden
+                    className="pointer-events-none absolute -bottom-10 -right-4 select-none text-[180px] leading-none text-on-primary-container/10 transition-transform duration-500 ease-[var(--ease-emphasized)] group-hover:-translate-y-2 group-hover:rotate-[-6deg] sm:text-[220px]"
+                >
+                    ♞
+                </span>
+                <div className="relative flex flex-col gap-6">
+                    <div className="flex size-14 items-center justify-center rounded-lg bg-primary text-on-primary">
+                        <Icon name="chess_knight" filled size={32} />
                     </div>
-                    <ChevronRight className="w-6 h-6 opacity-60 group-hover:opacity-100 group-hover:translate-x-2 transition-all duration-300" />
+                    <div>
+                        <h2 className="text-headline-medium">{t('newGame')}</h2>
+                        <p className="mt-1 max-w-[32ch] text-body-large opacity-80">{t('playDescription')}</p>
+                    </div>
+                    <span className="inline-flex h-10 w-fit items-center gap-2 rounded-full bg-primary pl-4 pr-6 text-label-large text-on-primary shadow-elevation-1">
+                        <Icon name="play_arrow" filled size={20} />
+                        {t('play')}
+                    </span>
                 </div>
-            </button>
+            </ClickableCard>
 
-            {/* Ongoing Games Section - Horizontal Scroll */}
+            {/* Ongoing games — carousel */}
             {ongoingGames.length > 0 && (
-                <div className="relative flex flex-col gap-3">
-                    <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                        <Gamepad2 className="w-4 h-4" />
-                        {t('ongoingGames')}
-                    </h3>
-                    <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 snap-x snap-mandatory scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
+                <section className="flex flex-col gap-3">
+                    <h3 className="text-title-medium text-on-surface">{t('ongoingGames')}</h3>
+                    <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:-mx-8 sm:px-8">
                         {ongoingGames.map((session) => (
-                            <button
+                            <Card
                                 key={session.id}
-                                onClick={() => onResumeGame(session.id)}
-                                className="group bg-card/80 backdrop-blur-sm border border-border/50 rounded-xl p-3 text-left flex-shrink-0 w-44 snap-start
-                                           hover:border-amber-700/50 hover:shadow-lg hover:shadow-amber-900/15 hover:bg-card
-                                           transition-all duration-300"
+                                variant="filled"
+                                className="flex w-48 shrink-0 snap-start flex-col overflow-hidden rounded-xl bg-surface-container-high"
                             >
-                                {/* Mini Board Preview */}
-                                <div className="w-full aspect-square rounded-lg overflow-hidden mb-3 bg-[#e9edcc] relative 
-                                                ring-1 ring-black/10 group-hover:ring-amber-700/30 transition-all">
-                                    <MiniBoard fen={session.fen} />
-                                </div>
-                                
-                                <div className="space-y-1">
-                                    <div className="flex items-center justify-between">
-                                        <p className="font-semibold text-sm truncate">
+                                <button
+                                    type="button"
+                                    data-resume
+                                    onClick={() => onResumeGame(session.id)}
+                                    className="state-layer block p-2 pb-0 text-left"
+                                    aria-label={`${t('resume')} — ${t('vsLevel', { level: getLevelDisplay(session.difficulty) })}`}
+                                >
+                                    <div className="aspect-square w-full overflow-hidden rounded-lg">
+                                        <MiniBoard fen={session.fen} />
+                                    </div>
+                                    <div className="px-2 pb-1 pt-3">
+                                        <p className="truncate text-title-small text-on-surface">
                                             {t('vsLevel', { level: getLevelDisplay(session.difficulty) })}
                                         </p>
-                                        <div className="flex items-center -mr-1">
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                className="h-6 w-6 text-muted-foreground hover:text-primary"
-                                                onClick={(e) => handleExportSession(e, session)}
-                                                title={isAndroid() ? t('copyPgn', 'Copia PGN') : t('exportPgn', 'Esporta PGN')}
-                                            >
-                                                {isAndroid() ? <Copy className="w-3 h-3" /> : <Download className="w-3 h-3" />}
-                                            </Button>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                                                onClick={(e) => handleDeleteGame(e, session.id)}
-                                            >
-                                                <Trash2 className="w-3 h-3" />
-                                            </Button>
-                                        </div>
+                                        <p className="flex items-center gap-1.5 text-body-small text-on-surface-variant">
+                                            <span className={'inline-block size-2 rounded-full border border-outline ' + (session.playerColor === 'w' ? 'bg-white' : 'bg-neutral-900')} />
+                                            {formatRelativeTime(session.updatedAt, t)}
+                                        </p>
                                     </div>
-                                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                        <Clock className="w-3 h-3" />
-                                        {formatRelativeTime(session.updatedAt)}
-                                    </div>
+                                </button>
+                                <div className="flex items-center justify-end gap-0.5 px-1 pb-1">
+                                    <IconButton
+                                        icon={isAndroid() ? 'content_copy' : 'download'}
+                                        size="sm"
+                                        iconSize={18}
+                                        onClick={(e) => handleExportSession(e, session)}
+                                        label={isAndroid() ? t('copyPgn', 'Copia PGN') : t('exportPgn', 'Esporta PGN')}
+                                    />
+                                    <IconButton
+                                        icon="delete"
+                                        size="sm"
+                                        iconSize={18}
+                                        onClick={(e) => handleDeleteGame(e, session.id)}
+                                        label={t('deleteGame')}
+                                    />
                                 </div>
-                            </button>
+                            </Card>
                         ))}
                     </div>
-                </div>
+                </section>
             )}
 
-            {/* Secondary Actions Row */}
-            <div className="relative grid grid-cols-2 gap-4">
-                {/* Profile Card */}
-                <button
-                    onClick={() => onNavigate('profile')}
-                    className="group bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-5 text-left
-                               hover:border-purple-500/50 hover:shadow-lg hover:shadow-purple-500/10 hover:bg-card
-                               hover:scale-[1.02] active:scale-[0.98] transition-all duration-300"
-                >
-                    <div className="flex flex-col gap-3">
-                        <div className="p-2.5 rounded-xl bg-gradient-to-br from-purple-500/20 to-pink-500/20 text-purple-500 dark:text-purple-400 w-fit
-                                        group-hover:shadow-lg group-hover:shadow-purple-500/20 transition-all duration-300">
-                            <User className="w-5 h-5" />
-                        </div>
-                        <div>
-                            <h3 className="font-semibold text-lg">{t('profile')}</h3>
-                            <p className="text-muted-foreground text-xs mt-0.5 line-clamp-2">
-                                {t('profileDescription')}
-                            </p>
-                        </div>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
-                            <Trophy className="w-3.5 h-3.5 text-yellow-500" />
-                            <span>{stats.wins} {t('wins')}</span>
-                        </div>
-                    </div>
-                </button>
-
-                {/* Settings Card */}
-                <button
-                    onClick={() => onNavigate('settings')}
-                    className="group bg-card/80 backdrop-blur-sm border border-border/50 rounded-2xl p-5 text-left
-                               hover:border-blue-500/50 hover:shadow-lg hover:shadow-blue-500/10 hover:bg-card
-                               hover:scale-[1.02] active:scale-[0.98] transition-all duration-300"
-                >
-                    <div className="flex flex-col gap-3">
-                        <div className="p-2.5 rounded-xl bg-gradient-to-br from-blue-500/20 to-cyan-500/20 text-blue-500 dark:text-blue-400 w-fit
-                                        group-hover:shadow-lg group-hover:shadow-blue-500/20 transition-all duration-300">
-                            <Settings className="w-5 h-5" />
-                        </div>
-                        <div>
-                            <h3 className="font-semibold text-lg">{t('settings')}</h3>
-                            <p className="text-muted-foreground text-xs mt-0.5 line-clamp-2">
-                                {t('settingsDescription')}
-                            </p>
-                        </div>
-                    </div>
-                </button>
-            </div>
-
-            {/* Quick Stats Preview - Clickable to go to Match History */}
+            {/* Stats overview */}
             {stats.gamesPlayed > 0 && (
-                <button 
-                    onClick={() => {
-                        onNavigate('profile');
-                        // Delay scroll to allow navigation to complete
-                        setTimeout(() => {
-                            document.getElementById('match-history')?.scrollIntoView({ behavior: 'smooth' });
-                        }, 100);
-                    }}
-                    className="relative w-full bg-muted/30 rounded-xl p-4 border text-left
-                               hover:border-primary/50 hover:bg-muted/50 transition-all duration-300 group"
-                >
+                <section className="flex flex-col gap-3">
                     <div className="flex items-center justify-between">
-                        <span className="text-sm text-muted-foreground">{t('gamesPlayed')}</span>
-                        <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold">{stats.gamesPlayed}</span>
-                            <ChevronRight className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-                        </div>
+                        <h3 className="text-title-medium text-on-surface">{t('yourStats')}</h3>
+                        <Button variant="text" size="sm" trailingIcon="chevron_right" onClick={goToMatchHistory}>
+                            {t('seeAll')}
+                        </Button>
                     </div>
-                </button>
+                    <div className="grid grid-cols-3 gap-3">
+                        <ClickableCard onClick={goToMatchHistory} className="flex flex-col gap-1 bg-surface-container p-4">
+                            <Icon name="chess_pawn" className="text-primary" />
+                            <span className="mt-2 text-headline-small tabular-nums">{stats.gamesPlayed}</span>
+                            <span className="text-body-small text-on-surface-variant">{t('gamesPlayed')}</span>
+                        </ClickableCard>
+                        <ClickableCard onClick={() => onNavigate('profile')} className="flex flex-col gap-1 bg-surface-container p-4">
+                            <Icon name="trophy" className="text-primary" />
+                            <span className="mt-2 text-headline-small tabular-nums">{stats.wins}</span>
+                            <span className="text-body-small text-on-surface-variant">{t('wins')}</span>
+                        </ClickableCard>
+                        <ClickableCard onClick={() => onNavigate('profile')} className="flex flex-col gap-1 bg-surface-container p-4">
+                            <Icon name="local_fire_department" className="text-primary" />
+                            <span className="mt-2 text-headline-small tabular-nums">{stats.longestStreak}</span>
+                            <span className="text-body-small text-on-surface-variant">{t('longestStreak')}</span>
+                        </ClickableCard>
+                    </div>
+                </section>
             )}
+
+            {/* Quick access */}
+            <section className="flex flex-col gap-3">
+                <h3 className="text-title-medium text-on-surface">{t('quickActions')}</h3>
+                <Card variant="filled" className="overflow-hidden bg-surface-container">
+                    <ListItem
+                        onClick={() => onNavigate('profile')}
+                        leading={
+                            <span className="flex size-10 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container">
+                                <Icon name="person" />
+                            </span>
+                        }
+                        headline={t('profile')}
+                        supporting={`${t('profileDescription')} · ${stats.wins} ${t('wins')}`}
+                        multiline
+                        trailing={<Icon name="chevron_right" />}
+                    />
+                    <Divider inset className="ml-[72px]" />
+                    <ListItem
+                        onClick={() => onNavigate('settings')}
+                        leading={
+                            <span className="flex size-10 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container">
+                                <Icon name="settings" />
+                            </span>
+                        }
+                        headline={t('settings')}
+                        supporting={t('settingsDescription')}
+                        trailing={<Icon name="chevron_right" />}
+                    />
+                </Card>
+            </section>
         </div>
     );
 };

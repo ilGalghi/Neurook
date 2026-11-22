@@ -1,34 +1,46 @@
 import { Chessboard } from '@/components/Chess/Chessboard'
 import { GameReport } from '@/components/Chess/GameReport'
 import type { MoveReportData } from '@/components/Chess/Chessboard'
-import { ChatInterface } from '@/components/AI/ChatInterface'
+import { ChatInterface, AI_GREETING } from '@/components/AI/ChatInterface'
 import { SettingsPage } from '@/components/Settings/SettingsPage'
 import { ProfilePage } from '@/components/Profile/ProfilePage'
 import { HomePage } from '@/components/Home/HomePage'
 import { OnboardingScreen } from '@/components/Onboarding/OnboardingScreen'
 import { HelpDialog } from '@/components/HelpDialog'
+import { NewGameDialog } from '@/components/Home/NewGameDialog'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
-import { Settings, Gamepad2, User, Home } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo, type ReactNode } from 'react'
 import { usePlayerStats } from '@/hooks/usePlayerStats'
 import { useGameSessions } from '@/hooks/useGameSessions'
 import { storageService } from '@/lib/storage'
 import { OPENINGS } from '@/lib/chess/openings'
 import { DEFAULT_HINT_STRENGTH } from '@/lib/chess/hintStrength'
-import { Toast } from '@/components/ui/Toast'
-import type { ToastVariant } from '@/components/ui/Toast'
 import type { ChatMessage } from '@/components/AI/ChatInterface'
 import { geminiService } from '@/lib/ai/gemini'
 import { hapticsService } from '@/lib/haptics'
 import { buildPgn, sharePgn, isAndroid } from '@/lib/exportPgn'
-import { Download, Copy } from 'lucide-react'
+import {
+  CircularProgress,
+  Fab,
+  IconButton,
+  NavigationBar,
+  NavigationRail,
+  Snackbar,
+  Tabs,
+  type NavDestination,
+  type SnackbarTone,
+} from '@/components/m3'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { cn } from '@/lib/utils'
+
+type View = 'home' | 'chess' | 'profile' | 'settings';
+type GameTab = 'analysis' | 'tutor' | 'moves';
+
+const initialChat = (): ChatMessage[] => [{ role: 'ai', content: AI_GREETING }];
 
 function App() {
   const { t, i18n } = useTranslation();
-  const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('system');
-  const [isThemeLoaded, setIsThemeLoaded] = useState(false);
-  const [view, setView] = useState<'home' | 'chess' | 'settings' | 'profile'>('home');
+  const [view, setView] = useState<View>('home');
   const [showBestMove, setShowBestMove] = useState(true);
   const [hintStrength, setHintStrength] = useState(DEFAULT_HINT_STRENGTH);
   const [annotationsEnabled, setAnnotationsEnabled] = useState(true);
@@ -36,6 +48,8 @@ function App() {
   const [showHelp, setShowHelp] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [newGameDifficulty, setNewGameDifficulty] = useState(5);
+  const [gameTab, setGameTab] = useState<GameTab>('analysis');
+  const isWide = useMediaQuery('(min-width: 768px)');
   const { recordGameResult, stats, isLoaded: isStatsLoaded } = usePlayerStats();
 
   // Apply default difficulty from onboarding once stats are loaded
@@ -65,7 +79,7 @@ function App() {
         // Only vibrate on actual clicks of interactive elements
         const target = e.target as HTMLElement;
         const interactive = target.closest('button, a, input, select, [role="button"], .interactive');
-        
+
         if (interactive) {
             hapticsService.vibrateTouch();
         }
@@ -78,27 +92,19 @@ function App() {
   }, []);
 
   // Chat State
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
-      { role: 'ai', content: 'Hello! I am your AI Chess Tutor. Ask me anything about the position.' }
-  ]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(initialChat);
   const [isAiThinking, setIsAiThinking] = useState(false);
 
-  // Toast State
+  // Snackbar State
   const [toastMessage, setToastMessage] = useState('');
-  const [toastVariant, setToastVariant] = useState<ToastVariant>('default');
+  const [toastVariant, setToastVariant] = useState<SnackbarTone>('default');
   const [showToast, setShowToast] = useState(false);
 
-  // Load saved theme and hint strength
-  useEffect(() => {
-    const loadTheme = async () => {
-        const savedTheme = await storageService.get<'light' | 'dark' | 'system'>('theme');
-        if (savedTheme) {
-            setTheme(savedTheme);
-        }
-        setIsThemeLoaded(true);
-    };
-    loadTheme();
-  }, []);
+  const showSnackbar = (message: string, tone: SnackbarTone = 'default') => {
+    setToastMessage(message);
+    setToastVariant(tone);
+    setShowToast(true);
+  };
 
   useEffect(() => {
     const loadHintStrength = async () => {
@@ -149,13 +155,49 @@ function App() {
     reason: null
   });
 
+  // Format moves as PGN
+  const formatPGN = (moves: string[]): string => {
+    if (moves.length === 0) return t('noMoves') || 'Nessuna mossa';
+
+    let pgn = '';
+    for (let i = 0; i < moves.length; i++) {
+      if (i % 2 === 0) {
+        pgn += `${Math.floor(i / 2) + 1}. `;
+      }
+      pgn += moves[i] + ' ';
+    }
+    return pgn.trim();
+  };
+
+  // Opening Detection — check every new move sequence against the OPENINGS database
+  useEffect(() => {
+    if (moveHistory.length === 0) return;
+    const cleanPGN = formatPGN(moveHistory);
+    const openingName = OPENINGS[cleanPGN];
+    if (openingName && !detectedOpenings.has(cleanPGN)) {
+        // Determine who completed the opening move
+        const isWhite = moveHistory.length % 2 !== 0;
+        const playerColor = isWhite ? (t('white') || 'White') : (t('black') || 'Black');
+
+        showSnackbar(`${playerColor}: ${openingName}`);
+
+        // Add to chat
+        const infoMsg = `System: **${playerColor}** played **${openingName}**.`;
+        setChatMessages(prev => [...prev, { role: 'ai', content: infoMsg }]);
+
+        // Mark as detected to avoid spamming for same PGN
+        setDetectedOpenings(prev => new Set(prev).add(cleanPGN));
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moveHistory]);
+
   // Handle Chat Message
   const handleSendMessage = async (input: string) => {
       setChatMessages(prev => [...prev, { role: 'user', content: input }]);
       setIsAiThinking(true);
-      
+
       try {
-          const response = await geminiService.chat(input, { 
+          const response = await geminiService.chat(input, {
             fen: currentFen,
             pgn: formatPGN(moveHistory),
             evalData: currentEval || {},
@@ -169,74 +211,18 @@ function App() {
       }
   };
 
-  // Format moves as PGN and Check for Openings
-  const formatPGN = (moves: string[]): string => {
-    if (moves.length === 0) return t('noMoves') || 'Nessuna mossa';
-
-    let pgn = '';
-    for (let i = 0; i < moves.length; i++) {
-      if (i % 2 === 0) {
-        pgn += `${Math.floor(i / 2) + 1}. `;
-      }
-      pgn += moves[i] + ' ';
-    }
-    const cleanPGN = pgn.trim();
-
-    // Opening Detection Logic
-    // Only check if it's a new move sequence we haven't checked for this specific PGN
-    // Check against OPENINGS database
-    const openingName = OPENINGS[cleanPGN];
-    if (openingName && !detectedOpenings.has(cleanPGN)) {
-        // Determine who completed the opening move
-        const isWhite = moves.length % 2 !== 0;
-        const playerColor = isWhite ? (t('white') || 'White') : (t('black') || 'Black');
-        
-        // Found a new opening/variation!
-        const msg = `${playerColor}: ${openingName}`;
-        setToastMessage(msg);
-        setToastVariant('default');
-        setShowToast(true);
-        
-        // Add to chat
-        const infoMsg = `System: **${playerColor}** played **${openingName}**.`;
-        setChatMessages(prev => [...prev, { role: 'ai', content: infoMsg }]);
-        
-        // Mark as detected to avoid spamming for same PGN (though PGN changes every move)
-        setDetectedOpenings(prev => new Set(prev).add(cleanPGN));
-    }
-
-    return cleanPGN;
-  };
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    
-    const applyTheme = () => {
-        const isDark = theme === 'dark' || (theme === 'system' && mediaQuery.matches);
-        document.documentElement.classList.toggle('dark', isDark);
-    };
-
-    applyTheme(); // Apply immediately
-
-    if (theme === 'system') {
-        mediaQuery.addEventListener('change', applyTheme);
-    }
-
-    // Only save if we've finished loading the initial theme to prevent overwriting
-    if (isThemeLoaded) {
-        storageService.set('theme', theme);
-    }
-
-    return () => {
-        mediaQuery.removeEventListener('change', applyTheme);
-    };
-  }, [theme, isThemeLoaded]);
+  const destinations: NavDestination<View>[] = useMemo(() => [
+    { value: 'home', label: t('home'), icon: 'home' },
+    { value: 'chess', label: t('play'), icon: 'chess_knight' },
+    { value: 'profile', label: t('profile'), icon: 'person' },
+    { value: 'settings', label: t('settings'), icon: 'settings' },
+  ], [t]);
 
   // Show loading while stats are being loaded
   if (!isStatsLoaded || !isSessionsLoaded) {
     return (
-      <div className="h-screen w-screen bg-background flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      <div className="flex h-dvh w-screen items-center justify-center bg-surface text-primary">
+        <CircularProgress size={48} />
       </div>
     );
   }
@@ -257,6 +243,7 @@ function App() {
   const handleColorSelect = (color: 'w' | 'b') => {
     createSession(newGameDifficulty, color);
     setShowColorPicker(false);
+    setGameTab('analysis');
     setView('chess');
   };
 
@@ -264,6 +251,14 @@ function App() {
   const handleResumeGame = (sessionId: string) => {
     setCurrentSession(sessionId);
     setView('chess');
+  };
+
+  const handleNavigate = (v: View) => {
+    if (v === view) {
+      document.getElementById(`${v}-container`)?.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      setView(v);
+    }
   };
 
   // Handle saving game state
@@ -281,13 +276,14 @@ function App() {
 
   const handleAnalyzeGame = async () => {
     setView('chess');
-    
+    setGameTab('tutor');
+
     // Prepare the analysis request
     const isItalian = i18n.language.startsWith('it');
-    const question = isItalian 
-        ? "Analizza questa partita. Chi ha giocato meglio? Quali sono stati i momenti chiave?" 
+    const question = isItalian
+        ? "Analizza questa partita. Chi ha giocato meglio? Quali sono stati i momenti chiave?"
         : "Analyze this game. Who played better? What were the key moments?";
-    
+
     // Scroll to AI Tutor
     setTimeout(() => {
         document.getElementById('ai-tutor-container')?.scrollIntoView({ behavior: 'smooth' });
@@ -296,17 +292,17 @@ function App() {
     // Send to chat
     setChatMessages(prev => [...prev, { role: 'user', content: question }]);
     setIsAiThinking(true);
-    
+
     try {
         // We use a specific prompt for full game analysis
         const prompt = `
         ${question}
-        
+
         Game Summary:
         Result: ${gameStatus.winner ? (gameStatus.winner === 'white' ? 'White won' : 'Black won') : 'Draw'} (${gameStatus.reason})
         Moves (PGN): ${formatPGN(moveHistory)}
         Final FEN: ${currentFen}
-        
+
         Provide a concise summary analysis. Focus on 2-3 critical turning points.
         IMPORTANT: Answer in ${isItalian ? 'ITALIAN' : 'ENGLISH'}.
         `;
@@ -317,7 +313,7 @@ function App() {
             evalData: currentEval || {},
             gameStatus: gameStatus.isOver ? gameStatus : undefined
         });
-        
+
         setChatMessages(prev => [...prev, { role: 'ai', content: response }]);
     } catch (error: any) {
         setChatMessages(prev => [...prev, { role: 'ai', content: `Error analyzing game: ${error.message}` }]);
@@ -336,13 +332,13 @@ function App() {
     const loss = `−${pawns} ${isIt ? 'pedoni' : 'pawns'}`;
     const gain = `+${pawns} ${isIt ? 'pedoni' : 'pawns'}`;
 
-    type AnnotationInfo = { toast: string; variant: ToastVariant; chat: string };
+    type AnnotationInfo = { toast: string; variant: SnackbarTone; chat: string };
     const info: Record<string, AnnotationInfo> = {
       '??': {
         toast: isIt
           ? `${moveSan} ?? | Blunder: ${loss}`
           : `${moveSan} ?? | Blunder: ${loss}`,
-        variant: 'destructive',
+        variant: 'error',
         chat: isIt
           ? `⚠️ **${moveSan} ??** — *Blunder!* Hai perso circa **${pawns} pedoni** di vantaggio.`
           : `⚠️ **${moveSan} ??** — *Blunder!* You lost about **${pawns} pawns** of advantage.`,
@@ -395,108 +391,119 @@ function App() {
     };
 
     const { toast, variant, chat } = info[annotation];
-    setToastMessage(toast);
-    setToastVariant(variant);
-    setShowToast(true);
+    showSnackbar(toast, variant);
     setChatMessages(prev => [...prev, { role: 'ai', content: chat }]);
   };
 
+  const handleExportCurrentPgn = async () => {
+    const pgn = buildPgn(formatPGN(moveHistory), {
+      playerName: stats.playerName,
+      playerColor: currentSession?.playerColor,
+      difficulty: currentSession?.difficulty,
+      result: gameStatus.isOver ? (gameStatus.winner === null ? 'draw' : gameStatus.winner === (currentSession?.playerColor === 'w' ? 'white' : 'black') ? 'win' : 'loss') : undefined,
+    });
+    try { await sharePgn(pgn); } catch { /* ignore */ }
+  };
+
+  /* ── Side panel of the game screen: analysis / AI tutor / move list ── */
+  const renderGamePanel = (analysisPanel: ReactNode) => {
+    const tabs: { value: GameTab; label: string; icon: 'analytics' | 'forum' | 'history' }[] = [
+      { value: 'analysis', label: t('analysis'), icon: 'analytics' },
+      { value: 'tutor', label: t('aiTutor'), icon: 'forum' },
+      { value: 'moves', label: t('moves'), icon: 'history' },
+    ];
+    const movePairs: { num: number; white?: string; black?: string }[] = [];
+    for (let i = 0; i < moveHistory.length; i += 2) {
+      movePairs.push({ num: i / 2 + 1, white: moveHistory[i], black: moveHistory[i + 1] });
+    }
+    return (
+      <section
+        id="ai-tutor-container"
+        className="flex w-full shrink-0 flex-col overflow-hidden rounded-xl bg-surface-container-low lg:h-full lg:w-[400px] xl:w-[440px] [--field-bg:var(--md-sys-color-surface-container-low)]"
+      >
+        <Tabs tabs={tabs} value={gameTab} onChange={setGameTab} />
+        <div className="min-h-[420px] flex-1 overflow-y-auto lg:min-h-0">
+          <div className={gameTab === 'analysis' ? '' : 'hidden'}>{analysisPanel}</div>
+          <div className={cn('h-full', gameTab === 'tutor' ? '' : 'hidden')}>
+            <ChatInterface
+              messages={chatMessages}
+              onSendMessage={handleSendMessage}
+              loading={isAiThinking}
+            />
+          </div>
+          <div className={gameTab === 'moves' ? 'flex flex-col' : 'hidden'}>
+            <div className="flex items-center justify-between px-4 pb-1 pt-3">
+              <h3 className="text-title-small text-on-surface-variant">{t('history')}</h3>
+              {moveHistory.length > 0 && (
+                <IconButton
+                  icon={isAndroid() ? 'content_copy' : 'download'}
+                  label={isAndroid() ? t('copyPgn', 'Copia PGN') : t('exportPgn', 'Esporta PGN')}
+                  onClick={handleExportCurrentPgn}
+                />
+              )}
+            </div>
+            {moveHistory.length === 0 ? (
+              <p className="px-4 py-8 text-center text-body-medium text-on-surface-variant">{t('noMoves')}</p>
+            ) : (
+              <ol className="grid grid-cols-[auto_1fr_1fr] gap-x-2 px-4 pb-4 font-mono text-body-large">
+                {movePairs.map(({ num, white, black }) => (
+                  <li key={num} className="contents">
+                    <span className="py-1.5 pr-2 text-right text-on-surface-variant tabular-nums">{num}.</span>
+                    <span className="rounded-sm px-2 py-1.5 text-on-surface odd:bg-transparent">{white}</span>
+                    <span className="rounded-sm px-2 py-1.5 text-on-surface">{black ?? ''}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  };
+
   return (
-    <div className="h-screen w-screen bg-background flex flex-col md:flex-row text-foreground font-sans min-h-screen" 
-         style={{ 
-           paddingTop: 'env(safe-area-inset-top)',
-           paddingLeft: 'env(safe-area-inset-left)',
-           paddingRight: 'env(safe-area-inset-right)'
-         }}>
-      
-      {/* Mobile Top Bar */}
-      <div className="md:hidden flex items-center p-3 border-b bg-muted/50 shrink-0 gap-3">
-        <img src="/logo/web/icon-192.png" alt="Caissa Node" className="w-8 h-8 rounded-lg" />
-        <h1 className="font-semibold text-lg tracking-tight">Caissa Node</h1>
-      </div>
+    <div
+      className="flex h-dvh w-screen bg-surface text-on-surface"
+      style={{
+        paddingTop: 'env(safe-area-inset-top)',
+        paddingLeft: 'env(safe-area-inset-left)',
+        paddingRight: 'env(safe-area-inset-right)'
+      }}
+    >
+      {/* Navigation rail — medium & expanded windows */}
+      {isWide && (
+        <NavigationRail
+          destinations={destinations}
+          value={view}
+          onChange={handleNavigate}
+          header={
+            <>
+              <img src="/logo/web/icon-192.png" alt="Caissa Node" className="size-10 rounded-md" />
+              <Fab icon="add" lowered color="tertiary" aria-label={t('newGame')} title={t('newGame')} onClick={handleNewGame} data-newgame />
+            </>
+          }
+        />
+      )}
 
-      {/* Sidebar - Desktop */}
-      <div className="hidden md:flex w-16 bg-muted border-r flex-col items-center py-4 gap-4">
-        <div className="mb-4">
-          <img src="/logo/web/icon-192.png" alt="Caissa Node" className="w-10 h-10 rounded-xl" />
-        </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Views stay mounted (CSS-hidden) to preserve game state when switching */}
+        <main className="relative min-h-0 flex-1">
+          <div id="home-container" className={cn('absolute inset-0 overflow-y-auto', view !== 'home' && 'hidden')}>
+            <HomePage
+              onNavigate={(v) => setView(v)}
+              onNewGame={handleNewGame}
+              onResumeGame={handleResumeGame}
+            />
+          </div>
 
-        <div className="flex flex-col gap-2 w-full px-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              if (view === 'home') {
-              document.getElementById('home-container')?.scrollTo({ top: 0, behavior: 'smooth' });
-              } else {
-                setView('home');
-              }
-            }}
-            title={t('home')}
-            className={`w-full transition-colors ${
-              view === 'home' 
-                ? 'bg-primary/10 text-primary hover:bg-primary/20' 
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
+          <div
+            id="chess-container"
+            className={cn(
+              'absolute inset-0 overflow-y-auto p-4 md:p-6 lg:overflow-hidden',
+              view !== 'chess' && 'hidden',
+              isWide && 'md:rounded-tl-xl md:bg-surface-container-lowest',
+            )}
           >
-            <Home className="h-5 w-5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setView('chess')}
-            title={t('play')}
-            className={`w-full transition-colors ${
-              view === 'chess' 
-                ? 'bg-primary/10 text-primary hover:bg-primary/20' 
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Gamepad2 className="h-5 w-5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setView('profile')}
-            title={t('profile')}
-            className={`w-full transition-colors ${
-              view === 'profile' 
-                ? 'bg-primary/10 text-primary hover:bg-primary/20' 
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <User className="h-5 w-5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setView('settings')}
-            title={t('settings')}
-            className={`w-full transition-colors ${
-              view === 'settings' 
-                ? 'bg-primary/10 text-primary hover:bg-primary/20' 
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Settings className="h-5 w-5" />
-          </Button>
-        </div>
-      </div>
-
-      {/* Main Content - Using CSS display to preserve game state when switching views */}
-      <main className="flex-1 flex flex-col overflow-auto">
-        {/* Home View */}
-        <div id="home-container" className={`flex-1 overflow-auto ${view === 'home' ? '' : 'hidden'}`}>
-          <HomePage 
-            onNavigate={(v) => setView(v)} 
-            onNewGame={handleNewGame}
-            onResumeGame={handleResumeGame}
-          />
-        </div>
-
-        {/* Chess View */}
-        <div className={`flex-1 flex flex-col xl:flex-row gap-4 p-2 sm:p-4 ${view === 'chess' ? '' : 'hidden'}`}>
-          <div className="flex-1 flex justify-center items-center bg-card/50 rounded-lg border p-2 sm:p-4">
             <Chessboard
               key={currentSessionId || 'no-session'}
               isVisible={view === 'chess'}
@@ -513,7 +520,7 @@ function App() {
               }}
               onGameEnd={(result, difficulty, reason, gameReport) => {
                 const playerCol = currentSession?.playerColor ?? 'w';
-                
+
                 let blunders = 0;
                 let totalAccuracy = 0;
                 let playerMovesCount = 0;
@@ -526,9 +533,9 @@ function App() {
                         if (move.color === playerCol) {
                             playerMovesCount++;
                             if (move.annotation === '??') blunders++;
-                            
-                            let rawCpBefore = move.mateBefore !== undefined 
-                                ? (move.mateBefore > 0 ? 9999 : -9999) 
+
+                            const rawCpBefore = move.mateBefore !== undefined
+                                ? (move.mateBefore > 0 ? 9999 : -9999)
                                 : move.cpBefore;
                             let rawCpAfter = rawCpBefore;
                             if (i + 1 < gameReport.length) {
@@ -536,15 +543,15 @@ function App() {
                                     ? (gameReport[i+1].mateBefore! > 0 ? 9999 : -9999)
                                     : gameReport[i+1].cpBefore;
                             }
-                            
+
                             // Normalize to player's perspective
                             const perspectiveMultiplier = playerCol === 'w' ? 1 : -1;
                             const boundedCpBefore = Math.max(-1000, Math.min(1000, rawCpBefore * perspectiveMultiplier));
                             const boundedCpAfter = Math.max(-1000, Math.min(1000, rawCpAfter * perspectiveMultiplier));
-                            
+
                             const winPctBefore = cpToWinPercent(boundedCpBefore);
                             const winPctAfter = cpToWinPercent(boundedCpAfter);
-                            
+
                             const loss = Math.max(0, winPctBefore - winPctAfter);
                             const moveAcc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
                             totalAccuracy += moveAcc;
@@ -563,11 +570,11 @@ function App() {
                         }
                     }
                 }
-                
+
                 const accuracy = playerMovesCount > 0 ? Math.round(totalAccuracy / playerMovesCount) : 0;
-                
+
                 recordGameResult(result, difficulty, { accuracy, blunders, lossPhase, totalMoves: gameReport?.length || 0, playerColor: playerCol, reason, sessionId: currentSessionId ?? undefined });
-                
+
                 const winner = result === 'draw' ? null
                   : result === 'win' ? (playerCol === 'w' ? 'white' : 'black')
                   : (playerCol === 'w' ? 'black' : 'white');
@@ -581,9 +588,7 @@ function App() {
               annotationsEnabled={annotationsEnabled}
               annotationMode={annotationMode}
               onGameReset={() => {
-                setChatMessages([
-                  { role: 'ai', content: 'Hello! I am your AI Chess Tutor. Ask me anything about the position.' }
-                ]);
+                setChatMessages(initialChat());
                 setGameStatus({ isOver: false, winner: null, reason: null });
                 setGameReportData(null);
                 setShowGameReport(false);
@@ -597,191 +602,46 @@ function App() {
                 }
               }}
               onShowReport={() => setShowGameReport(true)}
+              renderSidePanel={renderGamePanel}
             />
           </div>
 
-          <div className="w-full xl:w-96 flex flex-col gap-4 shrink-0">
-            <div className="min-h-[120px] max-h-[200px] xl:h-1/3 flex flex-col bg-card border rounded overflow-hidden">
-              <div className="bg-muted p-2 border-b font-bold text-sm flex items-center justify-between">
-                <span>{t('history')}</span>
-                {moveHistory.length > 0 && (
-                  <button
-                    onClick={async () => {
-                      const pgn = buildPgn(formatPGN(moveHistory), {
-                        playerName: stats.playerName,
-                        playerColor: currentSession?.playerColor,
-                        difficulty: currentSession?.difficulty,
-                        result: gameStatus.isOver ? (gameStatus.winner === null ? 'draw' : gameStatus.winner === (currentSession?.playerColor === 'w' ? 'white' : 'black') ? 'win' : 'loss') : undefined,
-                      });
-                      try { await sharePgn(pgn); } catch {}
-                    }}
-                    className="text-muted-foreground hover:text-foreground transition-colors"
-                    title={isAndroid() ? t('copyPgn', 'Copia PGN') : t('exportPgn', 'Esporta PGN')}
-                  >
-                    {isAndroid() ? <Copy className="h-3.5 w-3.5" /> : <Download className="h-3.5 w-3.5" />}
-                  </button>
-                )}
-              </div>
-              <div className="flex-1 p-2 text-sm font-mono overflow-auto text-muted-foreground whitespace-pre-wrap">
-                {formatPGN(moveHistory)}
-              </div>
-            </div>
-            <div id="ai-tutor-container" className="flex-1 min-h-[350px] xl:min-h-0 max-h-[600px]">
-                <ChatInterface 
-                    messages={chatMessages}
-                    onSendMessage={handleSendMessage}
-                    loading={isAiThinking}
-                />
-              </div>
+          <div id="profile-container" className={cn('absolute inset-0 overflow-y-auto', view !== 'profile' && 'hidden')}>
+            <ProfilePage />
           </div>
-        </div>
 
-        {/* Profile View */}
-        <div className={`flex-1 ${view === 'profile' ? '' : 'hidden'}`}>
-          <ProfilePage />
-        </div>
+          <div id="settings-container" className={cn('absolute inset-0 overflow-y-auto', view !== 'settings' && 'hidden')}>
+            <SettingsPage
+              showBestMove={showBestMove}
+              setShowBestMove={setShowBestMove}
+              hintStrength={hintStrength}
+              setHintStrength={setHintStrength}
+              annotationsEnabled={annotationsEnabled}
+              setAnnotationsEnabled={setAnnotationsEnabled}
+              annotationMode={annotationMode}
+              setAnnotationMode={setAnnotationMode}
+              onOpenHelp={() => setShowHelp(true)}
+            />
+          </div>
+        </main>
 
-        {/* Settings View */}
-        <div className={`flex-1 ${view === 'settings' ? '' : 'hidden'}`}>
-          <SettingsPage
-            theme={theme}
-            setTheme={setTheme}
-            showBestMove={showBestMove}
-            setShowBestMove={setShowBestMove}
-            hintStrength={hintStrength}
-            setHintStrength={setHintStrength}
-            annotationsEnabled={annotationsEnabled}
-            setAnnotationsEnabled={setAnnotationsEnabled}
-            annotationMode={annotationMode}
-            setAnnotationMode={setAnnotationMode}
-            onOpenHelp={() => setShowHelp(true)}
-          />
-        </div>
-      </main>
-
-      {/* Mobile Bottom Bar */}
-      <div className="md:hidden flex bg-muted border-t items-center justify-around py-2 shrink-0" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => {
-            if (view === 'home') {
-              document.getElementById('home-container')?.scrollTo({ top: 0, behavior: 'smooth' });
-            } else {
-              setView('home');
-            }
-          }}
-          title={t('home')}
-          className={`transition-colors ${
-            view === 'home' 
-              ? 'bg-primary/10 text-primary hover:bg-primary/20' 
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <Home className="h-5 w-5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setView('chess')}
-          title={t('play')}
-          className={`transition-colors ${
-            view === 'chess' 
-              ? 'bg-primary/10 text-primary hover:bg-primary/20' 
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <Gamepad2 className="h-5 w-5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setView('profile')}
-          title={t('profile')}
-          className={`transition-colors ${
-            view === 'profile' 
-              ? 'bg-primary/10 text-primary hover:bg-primary/20' 
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <User className="h-5 w-5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setView('settings')}
-          title={t('settings')}
-          className={`transition-colors ${
-            view === 'settings' 
-              ? 'bg-primary/10 text-primary hover:bg-primary/20' 
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <Settings className="h-5 w-5" />
-        </Button>
+        {/* Navigation bar — compact windows */}
+        {!isWide && <NavigationBar destinations={destinations} value={view} onChange={handleNavigate} />}
       </div>
 
-      {/* Color & Difficulty Picker Dialog */}
-      {showColorPicker && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
-          <div className="bg-card border rounded-lg p-8 shadow-xl text-center max-w-sm mx-4">
-            <h3 className="text-xl font-bold mb-2">{t('chooseColor')}</h3>
-            <p className="text-muted-foreground text-sm mb-6">{t('chooseColorDesc')}</p>
-
-            {/* Difficulty Selector */}
-            <div className="mb-6">
-              <label className="text-sm font-semibold text-muted-foreground block mb-2">
-                {t('skillLevel')}
-              </label>
-              <select
-                className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 transition-colors"
-                value={newGameDifficulty}
-                onChange={(e) => setNewGameDifficulty(Number(e.target.value))}
-              >
-                <option value={0}>Level 1 — ELO 800</option>
-                <option value={5}>Level 5 — ELO 1200</option>
-                <option value={10}>Level 10 — ELO 1600</option>
-                <option value={15}>Level 15 — ELO 2000</option>
-                <option value={20}>Level 20 — ELO 2500</option>
-                <option value={24}>MAX Strength</option>
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <button
-                onClick={() => handleColorSelect('w')}
-                className="flex flex-col items-center justify-center p-5 rounded-xl border-2 border-transparent hover:border-primary bg-muted hover:bg-primary/10 transition-all h-full"
-              >
-                <span className="text-5xl mb-3">♔</span>
-                <span className="font-semibold">{t('white') || 'Bianco'}</span>
-                {/* Invisible text to ensure identical vertical alignment with Black button */}
-                <span className="text-xs opacity-0 mt-2 pointer-events-none select-none" aria-hidden="true">
-                  {t('movesSecond')}
-                </span>
-              </button>
-              <button
-                onClick={() => handleColorSelect('b')}
-                className="flex flex-col items-center justify-center p-5 rounded-xl border-2 border-transparent hover:border-primary bg-muted hover:bg-primary/10 transition-all h-full"
-              >
-                <span className="text-5xl mb-3">♚</span>
-                <span className="font-semibold">{t('black')}</span>
-                <span className="text-xs text-muted-foreground mt-2">{t('movesSecond')}</span>
-              </button>
-            </div>
-            <button
-              onClick={() => setShowColorPicker(false)}
-              className="mt-6 text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              {t('cancel') || 'Annulla'}
-            </button>
-          </div>
-        </div>
-      )}
+      {/* New game: color & difficulty */}
+      <NewGameDialog
+        open={showColorPicker}
+        difficulty={newGameDifficulty}
+        onDifficultyChange={setNewGameDifficulty}
+        onSelectColor={handleColorSelect}
+        onClose={() => setShowColorPicker(false)}
+      />
 
       {/* Help Dialog */}
       <HelpDialog isOpen={showHelp} onClose={() => setShowHelp(false)} />
 
-      {/* Game Report Modal */}
+      {/* Game Report */}
       {gameReportData && (
           <GameReport
               isOpen={showGameReport}
@@ -794,12 +654,11 @@ function App() {
           />
       )}
 
-      {/* Floating Elements */}
-      <Toast
+      <Snackbar
         message={toastMessage}
-        isVisible={showToast}
+        open={showToast}
         onClose={() => setShowToast(false)}
-        variant={toastVariant}
+        tone={toastVariant}
       />
     </div>
   )

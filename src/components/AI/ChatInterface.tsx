@@ -1,12 +1,16 @@
 import { useState, useEffect, useRef } from 'react';
-import { Button } from '@/components/ui/button';
+import { useTranslation } from 'react-i18next';
 import { geminiService } from '@/lib/ai/gemini';
-import Markdown from 'react-markdown';
+import { Chip, Icon, IconButton, Markdown, TextField } from '@/components/m3';
+import { cn } from '@/lib/utils';
 
 export interface ChatMessage {
     role: 'user' | 'ai';
     content: string;
 }
+
+/** Sentinel for the tutor's greeting, rendered in the current UI language. */
+export const AI_GREETING = '__ai_greeting__';
 
 interface ChatInterfaceProps {
     messages: ChatMessage[];
@@ -14,24 +18,24 @@ interface ChatInterfaceProps {
     loading: boolean;
 }
 
-export const ChatInterface = ({ 
+export const ChatInterface = ({
     messages,
     onSendMessage,
     loading
 }: ChatInterfaceProps) => {
+    const { t } = useTranslation();
     const [input, setInput] = useState('');
     const [apiKey, setApiKey] = useState('');
     const [hasKey, setHasKey] = useState(false);
 
-    // Ref for auto-scrolling - use container ref instead of end element
+    // Ref for auto-scrolling
     const messagesContainerRef = useRef<HTMLDivElement>(null);
 
-    // Auto-scroll to bottom when messages change
     useEffect(() => {
         if (messagesContainerRef.current) {
             messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
         }
-    }, [messages]);
+    }, [messages, loading]);
 
     useEffect(() => {
         const key = localStorage.getItem('GEMINI_API_KEY');
@@ -50,77 +54,106 @@ export const ChatInterface = ({
         }
     };
 
-    const handleSend = () => {
-        if (!input.trim() || !hasKey) return;
-        onSendMessage(input);
+    const handleSend = (text = input) => {
+        if (!text.trim() || !hasKey || loading) return;
+        onSendMessage(text);
         setInput('');
     };
 
-    return (
-        <div className="flex flex-col h-full min-h-[300px] sm:min-h-[400px] bg-card border rounded-md overflow-hidden">
-            <div className="bg-muted p-2 border-b font-bold flex justify-between items-center">
-                <span>AI Tutor</span>
-                {!hasKey && <span className="text-xs text-destructive">No API Key</span>}
-            </div>
+    const suggestions = [t('chatSuggest1'), t('chatSuggest2'), t('chatSuggest3')];
+    const onlyGreeting = messages.length <= 1;
 
-            <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
-                {messages.map((m, i) => (
-                    <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                        <div className={`rounded-lg p-3 max-w-[95%] text-sm ${m.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
-                            {m.role === 'ai' ? (
-                                <Markdown
-                                    components={{
-                                        p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
-                                        strong: ({ children }) => <strong className="font-bold">{children}</strong>,
-                                        em: ({ children }) => <em className="italic">{children}</em>,
-                                        ul: ({ children }) => <ul className="list-disc ml-4 mb-2">{children}</ul>,
-                                        ol: ({ children }) => <ol className="list-decimal ml-4 mb-2">{children}</ol>,
-                                        li: ({ children }) => <li className="mb-1">{children}</li>,
-                                        code: ({ children }) => <code className="bg-muted px-1 rounded font-mono text-xs">{children}</code>,
-                                        h1: ({ children }) => <h1 className="font-bold text-lg mb-2">{children}</h1>,
-                                        h2: ({ children }) => <h2 className="font-bold text-base mb-2">{children}</h2>,
-                                        h3: ({ children }) => <h3 className="font-bold mb-1">{children}</h3>,
-                                    }}
-                                >
-                                    {m.content}
-                                </Markdown>
-                            ) : (
-                                m.content
+    return (
+        <div className="flex h-full min-h-[420px] flex-col">
+            <div ref={messagesContainerRef} className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+                {messages.map((m, i) => {
+                    const isUser = m.role === 'user';
+                    const content = m.content === AI_GREETING ? t('aiGreeting') : m.content;
+                    return (
+                        <div key={i} className={cn('flex items-end gap-2 animate-fade-in', isUser ? 'justify-end' : 'justify-start')}>
+                            {!isUser && (
+                                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-tertiary-container text-on-tertiary-container">
+                                    <Icon name="wand_stars" size={18} />
+                                </div>
                             )}
+                            <div
+                                className={cn(
+                                    'max-w-[85%] px-4 py-2.5',
+                                    isUser
+                                        ? 'rounded-[20px] rounded-br-xs bg-primary text-on-primary'
+                                        : 'rounded-[20px] rounded-bl-xs bg-surface-container-highest text-on-surface',
+                                )}
+                            >
+                                {isUser ? <p className="text-body-medium">{content}</p> : <Markdown compact>{content}</Markdown>}
+                            </div>
+                        </div>
+                    );
+                })}
+                {loading && (
+                    <div className="flex items-end gap-2">
+                        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-tertiary-container text-on-tertiary-container">
+                            <Icon name="wand_stars" size={18} />
+                        </div>
+                        <div className="m3-typing flex items-center gap-1 rounded-[20px] rounded-bl-xs bg-surface-container-highest px-4 py-3.5" aria-label={t('aiThinking')}>
+                            <span className="size-1.5 rounded-full bg-on-surface-variant" />
+                            <span className="size-1.5 rounded-full bg-on-surface-variant" />
+                            <span className="size-1.5 rounded-full bg-on-surface-variant" />
                         </div>
                     </div>
-                ))}
-                {loading && <div className="text-xs text-muted-foreground animate-pulse">Thinking...</div>}
+                )}
+                {hasKey && onlyGreeting && !loading && (
+                    <div className="mt-2 flex flex-wrap gap-2 pl-10">
+                        {suggestions.map(s => (
+                            <Chip key={s} kind="suggestion" onClick={() => handleSend(s)}>{s}</Chip>
+                        ))}
+                    </div>
+                )}
             </div>
 
-            <div className="p-2 border-t flex flex-col gap-2">
+            <div className="border-t border-outline-variant p-3">
                 {!hasKey ? (
-                    <div className="flex gap-2">
-                        <input
-                            className="flex-1 bg-transparent border rounded px-2 py-1 text-sm"
-                            type="password"
-                            placeholder="Enter Gemini API Key"
-                            value={apiKey}
-                            onChange={(e) => setApiKey(e.target.value)}
-                        />
-                        <Button size="sm" onClick={saveKey}>Save</Button>
+                    <div className="flex flex-col gap-2">
+                        <p className="flex items-center gap-2 px-1 text-body-small text-error">
+                            <Icon name="key" size={16} /> {t('chatNeedsKey')}
+                        </p>
+                        <div className="flex items-center gap-2">
+                            <TextField
+                                label={t('apiKeyLabel')}
+                                type="password"
+                                value={apiKey}
+                                onChange={(e) => setApiKey(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && saveKey()}
+                                className="font-mono"
+                            />
+                            <IconButton icon="check" variant="filled" label={t('save')} onClick={saveKey} disabled={!apiKey.trim()} />
+                        </div>
                     </div>
                 ) : (
-                    <div className="flex gap-2">
-                        <input
-                            className="flex-1 bg-transparent border rounded px-2 py-1 text-sm outline-none focus:ring-1 ring-ring"
-                            value={input}
-                            onChange={(e) => setInput(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-                            placeholder="Ask..."
-                            disabled={loading}
-                            autoComplete="on"
-                            autoCorrect="on"
-                            autoCapitalize="sentences"
-                            spellCheck={true}
-                            inputMode="text"
+                    <div className="flex items-center gap-2">
+                        <div className="flex h-12 flex-1 items-center rounded-full bg-surface-container-highest px-4 focus-within:outline-2 focus-within:outline-primary">
+                            <input
+                                className="w-full bg-transparent text-body-large text-on-surface outline-none placeholder:text-on-surface-variant"
+                                value={input}
+                                onChange={(e) => setInput(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                                placeholder={t('askAi')}
+                                disabled={loading}
+                                autoComplete="on"
+                                autoCorrect="on"
+                                autoCapitalize="sentences"
+                                spellCheck={true}
+                                inputMode="text"
+                            />
+                        </div>
+                        <IconButton
+                            icon="send"
+                            variant="filled"
+                            size="lg"
+                            className="size-12"
+                            label={t('send')}
+                            onClick={() => handleSend()}
+                            disabled={loading || !input.trim()}
                         />
-                        <Button size="sm" onClick={handleSend} disabled={loading}>Send</Button>
                     </div>
                 )}
             </div>

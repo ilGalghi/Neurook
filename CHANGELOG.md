@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Redesign completo Material 3 / Material You** — tutta l'interfaccia è stata ridisegnata seguendo le linee guida M3, senza rimuovere funzioni. La UI precedente è recuperabile dal tag `v0.0.18-legacy-ui`.
+  - **Design system** in `src/components/m3`: bottoni (filled / tonal / outlined / text), icon button, FAB, card, list item, chip, switch M3, segmented button, text field e select outlined con label flottante, tab, dialog, dialog full-screen adattivo, snackbar, navigation bar (mobile) e navigation rail (tablet/desktop), progress indicator. State layer + ripple su tutti gli elementi interattivi.
+  - **Colore dinamico** generato a runtime da un colore seme con `@material/material-color-utilities` (schema Tonal Spot, ruoli surface-container inclusi, colori extra success/warning armonizzati). Tema chiaro/scuro/sistema con meta `theme-color` sincronizzato.
+  - **Tipografia** Roboto Flex + Roboto Mono (bundle offline), scala tipografica M3; **icone** Material Symbols Rounded come SVG (solo quelle usate finiscono nel bundle).
+  - **Schermata di gioco**: barre giocatore/avversario attorno alla scacchiera, barra di valutazione verticale, toolbar dei comandi, banner revisione, pannello a tab (Analisi · Tutor AI · Mosse) con lista mosse a griglia; dialog M3 per fine partita, promozione e conferma nuova partita.
+  - **Home**, **Profilo**, **Impostazioni**, **Onboarding**, **Riepilogo partita**, **Guida** e **Avatar** ridisegnati con card, liste e grafici a tinta unica coerenti col tema.
+
+### Added
+- **Colore tema (Material You)** — 6 palette selezionabili nelle impostazioni; tutta l'app si ricolora.
+- **Tema scacchiera** — Classica, Legno, Oceano o Material You (segue la palette).
+- **Suggerimenti chat AI** — chip con domande suggerite quando la chat è vuota.
+- Link funzionante al repository GitHub nelle impostazioni.
+
+### Fixed
+- Stringhe hardcoded in inglese tradotte (chat tutor, tempi relativi delle partite, dialog avatar, livelli di difficoltà).
+- Il rilevamento delle aperture non aggiorna più lo stato durante il render (spostato in un effect).
+
 ## [0.0.18] - 2026-04-25
 
 ### Added

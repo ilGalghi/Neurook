@@ -10,7 +10,7 @@ The application allows users to play against the **Stockfish** chess engine (run
 - **Language**: [TypeScript](https://www.typescriptlang.org/)
 - **Mobile Runtime**: [Capacitor](https://capacitorjs.com/) (For Android/Play Store)
 - **Build Tool**: [Vite](https://vitejs.dev/)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/)
+- **Styling**: [Tailwind CSS](https://tailwindcss.com/) v4 + custom **Material 3 / Material You** design system (`src/components/m3`, dynamic color via `@material/material-color-utilities`, Material Symbols icons, Roboto Flex)
 - **State Management**: React `useState` / `useEffect` (Local state)
 - **Chess Logic**:
   - `chess.js`: Move validation and game state management.
@@ -36,7 +36,7 @@ The application allows users to play against the **Stockfish** chess engine (run
   - **`components/`**:
     - `Chess/`: Core chess components (`Chessboard.tsx`, `AnalysisPanel.tsx`).
     - `AI/`: AI interaction components (`ChatInterface.tsx`).
-    - `ui/`: Reusable UI components (shadcn/ui style).
+    - `m3/`: Material 3 component library (buttons, cards, dialogs, navigation bar/rail, text fields, switches, snackbar, tabs, icons).
   - **`hooks/`**: Custom hooks (e.g., `useStockfish.ts` for engine management).
   - **`lib/`**: Utility functions and services (e.g., `gemini.ts`).
   - **`locales/`**: i18n translation files.

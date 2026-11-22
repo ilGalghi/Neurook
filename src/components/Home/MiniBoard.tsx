@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTheme } from '@/lib/theme/ThemeProvider';
 
 // SVG piece components for consistent styling
 const PieceSVGs: Record<string, (color: 'white' | 'black') => React.ReactNode> = {
@@ -91,6 +92,7 @@ const parseFen = (fen: string): (string | null)[][] => {
 
 export const MiniBoard: React.FC<MiniBoardProps> = ({ fen }) => {
     const board = parseFen(fen);
+    const { boardColors } = useTheme();
     
     return (
         <div className="grid grid-cols-8 w-full h-full">
@@ -103,8 +105,8 @@ export const MiniBoard: React.FC<MiniBoardProps> = ({ fen }) => {
                     return (
                         <div
                             key={`${rowIndex}-${colIndex}`}
-                            className={`aspect-square flex items-center justify-center p-[2px]
-                                       ${isLight ? 'bg-[#ebecd0]' : 'bg-[#739552]'}`}
+                            className="aspect-square flex items-center justify-center p-[2px]"
+                            style={{ backgroundColor: isLight ? boardColors.light : boardColors.dark }}
                         >
                             {piece && PieceSVGs[pieceType] && PieceSVGs[pieceType](pieceColor)}
                         </div>

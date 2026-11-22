@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 import type { RatingHistoryEntry } from '@/hooks/usePlayerStats';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '@/lib/theme/ThemeProvider';
 
 interface RatingChartProps {
     history: RatingHistoryEntry[];
@@ -18,11 +19,12 @@ interface RatingChartProps {
 
 export const RatingChart: React.FC<RatingChartProps> = ({ history, height = 200 }) => {
     const { t } = useTranslation();
+    const { colors } = useTheme();
 
     if (history.length < 2) {
         return (
             <div
-                className="flex items-center justify-center text-muted-foreground text-sm border rounded-lg bg-muted/20"
+                className="flex items-center justify-center rounded-md bg-surface-container px-4 text-center text-body-medium text-on-surface-variant"
                 style={{ height }}
             >
                 {t('playMoreGames') || 'Play more games to see your rating chart'}
@@ -41,67 +43,57 @@ export const RatingChart: React.FC<RatingChartProps> = ({ history, height = 200 
     const maxRating = Math.max(...data.map(d => d.rating));
     const padding = 20;
 
-    // Determine colors based on overall trend
-    const startRating = data[0].rating;
-    const endRating = data[data.length - 1].rating;
-    const isPositive = endRating >= startRating;
-    const strokeColor = isPositive ? "#22c55e" : "#ef4444"; // green-500 : red-500
-    const gradientId = `colorRating_${isPositive ? 'up' : 'down'}`;
+    // Single series → single hue (primary); trend is conveyed by the line itself.
+    const strokeColor = colors.primary;
+    const gradientId = 'ratingArea';
 
     return (
         <div style={{ height, width: '100%' }} className="outline-none">
             <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                    data={data}
-                    margin={{
-                        top: 10,
-                        right: 10,
-                        left: 0,
-                        bottom: 0,
-                    }}
-                >
+                <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                     <defs>
                         <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor={strokeColor} stopOpacity={0.3} />
-                            <stop offset="95%" stopColor={strokeColor} stopOpacity={0} />
+                            <stop offset="0%" stopColor={strokeColor} stopOpacity={0.28} />
+                            <stop offset="100%" stopColor={strokeColor} stopOpacity={0} />
                         </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.1} />
+                    <CartesianGrid vertical={false} stroke={colors['outline-variant']} strokeOpacity={0.6} />
                     <XAxis
                         dataKey="gameIndex"
-                        tick={{ fontSize: 10, fill: '#888888' }}
+                        tick={{ fontSize: 11, fill: colors['on-surface-variant'] }}
                         tickLine={false}
                         axisLine={false}
                         minTickGap={20}
                     />
                     <YAxis
                         domain={[minRating - padding, maxRating + padding]}
-                        tick={{ fontSize: 10, fill: '#888888' }}
+                        tick={{ fontSize: 11, fill: colors['on-surface-variant'] }}
                         tickLine={false}
                         axisLine={false}
                         width={40}
                     />
                     <Tooltip
+                        cursor={{ stroke: colors.outline, strokeDasharray: '3 3' }}
                         contentStyle={{
-                            backgroundColor: 'hsl(var(--card))',
-                            borderColor: 'hsl(var(--border))',
-                            borderRadius: '6px',
-                            fontSize: '12px',
-                            boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
+                            backgroundColor: colors['inverse-surface'],
+                            border: 'none',
+                            borderRadius: 8,
+                            fontSize: 12,
                         }}
-                        itemStyle={{ color: 'hsl(var(--foreground))' }}
-                        labelStyle={{ color: 'hsl(var(--muted-foreground))', marginBottom: '4px' }}
+                        itemStyle={{ color: colors['inverse-on-surface'] }}
+                        labelStyle={{ color: colors['inverse-on-surface'], opacity: 0.8, marginBottom: 2 }}
                         labelFormatter={(value) => `${t('game') || 'Game'} ${value}`}
-                        formatter={(value: any) => [value, t('rating') || 'Rating']}
+                        formatter={(value) => [value as number, t('rating') || 'Rating']}
                     />
                     <Area
                         type="monotone"
                         dataKey="rating"
                         stroke={strokeColor}
-                        fillOpacity={1}
                         fill={`url(#${gradientId})`}
                         strokeWidth={2}
-                        animationDuration={1500}
+                        dot={false}
+                        activeDot={{ r: 5, strokeWidth: 2, stroke: colors['surface-container-highest'], fill: strokeColor }}
+                        animationDuration={1000}
                     />
                 </AreaChart>
             </ResponsiveContainer>

@@ -1,14 +1,17 @@
-import { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Chess } from 'chess.js';
 import type { Square, PieceSymbol } from 'chess.js';
 import { Chessboard as ReactChessboardBase } from 'react-chessboard';
 const ReactChessboard = ReactChessboardBase as any;
 import { useStockfish } from '@/hooks/useStockfish';
-import { Button } from '@/components/ui/button';
+import { Button, Dialog, Icon, IconButton } from '@/components/m3';
 import { AnalysisPanel } from './AnalysisPanel';
-import { GameHeader } from './GameHeader';
+import { GameHeader, PlayerStrip } from './GameHeader';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw, RotateCcw, AlertTriangle, X, Sparkles, ChevronLeft, ChevronRight, Lightbulb, BarChart2, Play } from 'lucide-react';
+import { useTheme } from '@/lib/theme/ThemeProvider';
+import { usePlayerStats } from '@/hooks/usePlayerStats';
+import { getPlayerEval } from '@/lib/chess/eval';
+import { cn } from '@/lib/utils';
 import type { EngineEvaluation } from '@/hooks/useStockfish';
 import { audioService } from '@/lib/audio';
 import { hapticsService } from '@/lib/haptics';
@@ -56,6 +59,8 @@ interface ChessboardProps {
     onGameReport?: (moves: MoveReportData[]) => void;
     onShowReport?: () => void;
     isVisible?: boolean;
+    /** Renders the side panel (tabs, chat…) next to the board, receiving the analysis panel. */
+    renderSidePanel?: (analysisPanel: React.ReactNode) => React.ReactNode;
 }
 
 interface PendingPromotion {
@@ -90,9 +95,12 @@ export const Chessboard = ({
     onGameReport,
     onShowReport,
     isVisible = true,
+    renderSidePanel,
 }: ChessboardProps) => {
     const engineColor = playerColor === 'w' ? 'b' : 'w';
     const { t } = useTranslation();
+    const { boardColors, colors } = useTheme();
+    const { stats } = usePlayerStats();
     
     // Initialize game from session data if provided
     const [game, setGame] = useState(() => {
@@ -703,412 +711,455 @@ export const Chessboard = ({
         return result;
     };
 
+    const premoveColor = `color-mix(in srgb, ${colors.tertiary} 45%, transparent)`;
+
+    const handlePieceDrop = ({ sourceSquare, targetSquare }: { sourceSquare: string; targetSquare: string | null }) => {
+        console.log('Drop:', sourceSquare, '->', targetSquare);
+        window.ipcRenderer?.send('log', `Drop: ${sourceSquare} -> ${targetSquare}`);
+
+        if (!targetSquare || gameOverReason || reviewIndex !== null) {
+            console.log('Drop cancelled - no target square, game over, or review mode');
+            return false;
+        }
+
+        // --- PREMOVE: queue move during engine's turn ---
+        if (game.turn() !== playerColor) {
+            // Validate that the source piece belongs to the player
+            const piece = game.get(sourceSquare as Square);
+            if (!piece || piece.color !== playerColor) {
+                return false;
+            }
+            console.log('[Premove] Queued:', sourceSquare, '->', targetSquare);
+            // Check if it would be a promotion (pawn reaching last rank)
+            const isPlayerWhite = playerColor === 'w';
+            const isPawn = piece.type === 'p';
+            const lastRank = isPlayerWhite ? '8' : '1';
+            const isPromotion = isPawn && targetSquare[1] === lastRank;
+
+            setPremove({
+                from: sourceSquare as Square,
+                to: targetSquare as Square,
+                promotion: isPromotion ? 'q' : undefined, // auto-queen for premoves
+            });
+            // Show premove squares visually
+            setOptionSquares({
+                [sourceSquare]: { background: premoveColor },
+                [targetSquare]: { background: premoveColor },
+            });
+            return false; // Don't actually move the piece yet
+        }
+
+        // --- NORMAL MOVE: it's the player's turn ---
+        // Clear any premove
+        setPremove(null);
+
+        // Use the settled eval (engine finished) as pre-move baseline
+        evalBeforePlayerMoveRef.current = settledEvalRef.current;
+        annotationPendingRef.current = settledEvalRef.current !== null;
+
+        try {
+            const gameCopy = new Chess();
+            gameCopy.loadPgn(game.pgn());
+            const moves = gameCopy.moves({ verbose: true });
+            const isPromotion = moves.some((m: any) =>
+                m.from === sourceSquare && m.to === targetSquare && m.flags.includes('p')
+            );
+
+            // If promotion, show dialog instead of auto-promoting
+            if (isPromotion) {
+                setPendingPromotion({ from: sourceSquare as Square, to: targetSquare as Square });
+                return false; // Don't make move yet
+            }
+
+            const move = gameCopy.move({
+                from: sourceSquare,
+                to: targetSquare,
+            });
+
+            console.log('Move Result:', move);
+            setOptionSquares({});
+
+            if (!move) {
+                console.warn("Invalid move attempted");
+                return false;
+            }
+
+            lastEngineMoveRef.current = null;
+            if (move.captured) {
+                audioService.play('capture');
+                hapticsService.vibrateCapture();
+            } else {
+                audioService.play('move');
+                hapticsService.vibrateMove();
+            }
+
+            setGame(gameCopy);
+            setFen(gameCopy.fen());
+            setPositionHistory(prev => [...prev, gameCopy.fen()]);
+            setShowHint(false);
+            checkGameOver(gameCopy);
+            return true;
+        } catch (e) {
+            console.error('Move Error:', e);
+            setOptionSquares({});
+            return false;
+        }
+    };
+
+    const handlePieceDrag = ({ square }: { piece: any; square: string | null }) => {
+        hapticsService.vibratePiecePickup();
+        if (!square || reviewIndex !== null) {
+            setOptionSquares({});
+            return;
+        }
+
+        // During engine turn: show pseudo-legal moves for premove hints
+        if (game.turn() !== playerColor) {
+            const pieceOnSquare = game.get(square as Square);
+            if (!pieceOnSquare || pieceOnSquare.color !== playerColor) {
+                setOptionSquares({});
+                return;
+            }
+            // Cancel any existing premove when starting a new drag
+            setPremove(null);
+            // Show a hint for the drag origin
+            setOptionSquares({
+                [square]: { background: premoveColor },
+            });
+            return;
+        }
+
+        const moves = game.moves({
+            square: square as any,
+            verbose: true
+        });
+
+        if (moves.length === 0) {
+            setOptionSquares({});
+            return;
+        }
+
+        const newSquares: Record<string, any> = {};
+        moves.forEach((move: any) => {
+            newSquares[move.to] = {
+                background:
+                    game.get(move.to as any) && game.get(move.to as any)?.color !== game.get(square as any)?.color
+                        ? 'radial-gradient(circle, rgba(0,0,0,.14) 85%, transparent 85%)'
+                        : 'radial-gradient(circle, rgba(0,0,0,.14) 25%, transparent 25%)',
+                borderRadius: '50%',
+            };
+        });
+        newSquares[square] = {
+            background: 'rgba(255, 255, 0, 0.4)',
+        };
+        setOptionSquares(newSquares);
+    };
+
+    const boardArrows = (() => {
+        const arrs: any[] = [];
+        if (reviewIndex === null) {
+            if ((showBestMove || showHint) && evaluation?.bestMove) {
+                arrs.push({
+                    startSquare: evaluation.bestMove.substring(0, 2),
+                    endSquare: evaluation.bestMove.substring(2, 4),
+                    color: 'rgba(255, 170, 0, 0.8)'
+                });
+            }
+        } else {
+            const historicalBest = moveDataRef.current[reviewIndex]?.bestMove;
+            if (historicalBest) {
+                arrs.push({
+                    startSquare: historicalBest.substring(0, 2),
+                    endSquare: historicalBest.substring(2, 4),
+                    color: 'rgba(255, 170, 0, 0.8)'
+                });
+            }
+            const actualMoves = gameRef.current.history({ verbose: true });
+            const actualMove = actualMoves[reviewIndex];
+            if (actualMove) {
+                const actualUci = actualMove.from + actualMove.to;
+                if (!historicalBest || actualUci !== historicalBest.substring(0, 4)) {
+                    arrs.push({
+                        startSquare: actualMove.from,
+                        endSquare: actualMove.to,
+                        color: 'rgba(100, 220, 100, 0.8)'
+                    });
+                }
+            }
+        }
+        return arrs;
+    })();
+
+    const handleResumeFromHere = () => {
+        if (reviewIndex === null) return;
+        const gameCopy = new Chess();
+        const history = game.history();
+        for (let i = 0; i < reviewIndex; i++) {
+            gameCopy.move(history[i]);
+        }
+        setGame(gameCopy);
+        setFen(gameCopy.fen());
+        setPositionHistory(prev => prev.slice(0, reviewIndex + 1));
+        setReviewIndex(null);
+        setGameOverReason(null);
+        setWinner(null);
+        moveDataRef.current = moveDataRef.current.slice(0, reviewIndex);
+        annotationHistoryRef.current = annotationHistoryRef.current.slice(0, reviewIndex);
+        lastEngineMoveRef.current = null;
+        annotationPendingRef.current = false;
+        evalBeforePlayerMoveRef.current = null;
+        settledEvalRef.current = null;
+    };
+
+    // Evaluation shown for the current (or reviewed) position
+    const displayFen = reviewIndex !== null ? positionHistory[reviewIndex] : fen;
+    let displayedEvaluation = evaluation;
+    if (reviewIndex !== null) {
+        const histData = moveDataRef.current[reviewIndex];
+        if (histData) {
+            const reviewIsWhiteTurn = displayFen.split(' ')[1] === 'w';
+            const relCp = histData.cp !== undefined ? (reviewIsWhiteTurn ? histData.cp : -histData.cp) : undefined;
+            const relMate = histData.mate !== undefined ? (reviewIsWhiteTurn ? histData.mate : -histData.mate) : undefined;
+            displayedEvaluation = {
+                cp: relCp,
+                mate: relMate,
+                bestMove: histData.bestMove,
+                depth: 0,
+            };
+        } else {
+            displayedEvaluation = null;
+        }
+    }
+    const { winPct } = getPlayerEval(displayedEvaluation, displayFen, playerColor);
+    const gameActive = game.history().length > 0 && !gameOverReason;
+
+    const analysisPanel = (
+        <AnalysisPanel
+            evaluation={displayedEvaluation}
+            fen={displayFen}
+            lastMove={[...game.history({ verbose: true })].reverse().find(m => m.color === playerColor)?.san || null}
+            showBestMove={showBestMove}
+            playerColor={playerColor}
+            isReviewMode={reviewIndex !== null}
+        />
+    );
+
+    const gameOverTitle =
+        gameOverReason === 'checkmate' ? (t('checkmate') || 'Scacco Matto!')
+        : gameOverReason === 'stalemate' ? (t('stalemate') || 'Stallo!')
+        : gameOverReason === 'threefold' ? (t('threefoldRepetition') || 'Patta per triplice ripetizione!')
+        : gameOverReason === 'insufficient' ? (t('insufficientMaterial') || 'Patta per materiale insufficiente!')
+        : (t('draw') || 'Patta!');
+
+    const playerWon = winner !== null && winner !== 'draw' && winner === (playerColor === 'w' ? 'white' : 'black');
+
     return (
-        <div className="flex flex-col xl:flex-row gap-4 items-center xl:items-start w-full">
-            <div className="flex flex-col gap-4 items-center justify-center relative w-full max-w-[600px]">
-                <GameHeader 
-                    difficulty={difficulty}
-                    gameActive={game.history().length > 0 && !gameOverReason}
-                    onDifficultyChange={setDifficulty}
-                    orientation={game.turn() === 'w' ? 'white' : 'black'}
-                    isEngineReady={isReady}
-                />
-
-                <div className="w-full aspect-square">
-                    <ReactChessboard
-                        options={{
-                            position: reviewIndex !== null ? positionHistory[reviewIndex] : fen,
-                            boardOrientation: playerColor === 'b' ? 'black' : 'white',
-                            onPieceDrop: ({ sourceSquare, targetSquare }: { sourceSquare: string; targetSquare: string | null }) => {
-                                console.log('Drop:', sourceSquare, '->', targetSquare);
-                                window.ipcRenderer?.send('log', `Drop: ${sourceSquare} -> ${targetSquare}`);
-
-                                if (!targetSquare || gameOverReason || reviewIndex !== null) {
-                                    console.log('Drop cancelled - no target square, game over, or review mode');
-                                    return false;
-                                }
-
-                                // --- PREMOVE: queue move during engine's turn ---
-                                if (game.turn() !== playerColor) {
-                                    // Validate that the source piece belongs to the player
-                                    const piece = game.get(sourceSquare as Square);
-                                    if (!piece || piece.color !== playerColor) {
-                                        return false;
-                                    }
-                                    console.log('[Premove] Queued:', sourceSquare, '->', targetSquare);
-                                    // Check if it would be a promotion (pawn reaching last rank)
-                                    const isPlayerWhite = playerColor === 'w';
-                                    const isPawn = piece.type === 'p';
-                                    const lastRank = isPlayerWhite ? '8' : '1';
-                                    const isPromotion = isPawn && targetSquare[1] === lastRank;
-
-                                    setPremove({
-                                        from: sourceSquare as Square,
-                                        to: targetSquare as Square,
-                                        promotion: isPromotion ? 'q' : undefined, // auto-queen for premoves
-                                    });
-                                    // Show premove squares visually
-                                    setOptionSquares({
-                                        [sourceSquare]: { background: 'rgba(0, 100, 255, 0.35)' },
-                                        [targetSquare]: { background: 'rgba(0, 100, 255, 0.35)' },
-                                    });
-                                    return false; // Don't actually move the piece yet
-                                }
-
-                                // --- NORMAL MOVE: it's the player's turn ---
-                                // Clear any premove
-                                setPremove(null);
-
-                                // Use the settled eval (engine finished) as pre-move baseline
-                                evalBeforePlayerMoveRef.current = settledEvalRef.current;
-                                annotationPendingRef.current = settledEvalRef.current !== null;
-
-                                try {
-                                    const gameCopy = new Chess();
-                                    gameCopy.loadPgn(game.pgn());
-                                    const moves = gameCopy.moves({ verbose: true });
-                                    const isPromotion = moves.some((m: any) =>
-                                        m.from === sourceSquare && m.to === targetSquare && m.flags.includes('p')
-                                    );
-
-                                    // If promotion, show dialog instead of auto-promoting
-                                    if (isPromotion) {
-                                        setPendingPromotion({ from: sourceSquare as Square, to: targetSquare as Square });
-                                        return false; // Don't make move yet
-                                    }
-
-                                    const move = gameCopy.move({
-                                        from: sourceSquare,
-                                        to: targetSquare,
-                                    });
-
-                                    console.log('Move Result:', move);
-                                    setOptionSquares({});
-
-                                    if (!move) {
-                                        console.warn("Invalid move attempted");
-                                        return false;
-                                    }
-
-                                    lastEngineMoveRef.current = null;
-                                    if (move.captured) {
-                                        audioService.play('capture');
-                                        hapticsService.vibrateCapture();
-                                    } else {
-                                        audioService.play('move');
-                                        hapticsService.vibrateMove();
-                                    }
-
-                                    setGame(gameCopy);
-                                    setFen(gameCopy.fen());
-                                    setPositionHistory(prev => [...prev, gameCopy.fen()]);
-                                    setShowHint(false);
-                                    checkGameOver(gameCopy);
-                                    return true;
-                                } catch (e) {
-                                    console.error('Move Error:', e);
-                                    setOptionSquares({});
-                                    return false;
-                                }
-                            },
-                            onPieceDrag: ({ square }: { piece: any; square: string | null }) => {
-                                hapticsService.vibratePiecePickup();
-                                if (!square || reviewIndex !== null) {
-                                    setOptionSquares({});
-                                    return;
-                                }
-
-                                // During engine turn: show pseudo-legal moves for premove hints
-                                if (game.turn() !== playerColor) {
-                                    const pieceOnSquare = game.get(square as Square);
-                                    if (!pieceOnSquare || pieceOnSquare.color !== playerColor) {
-                                        setOptionSquares({});
-                                        return;
-                                    }
-                                    // Cancel any existing premove when starting a new drag
-                                    setPremove(null);
-                                    // Show a hint for the drag origin
-                                    setOptionSquares({
-                                        [square]: { background: 'rgba(0, 100, 255, 0.25)' },
-                                    });
-                                    return;
-                                }
-
-                                const moves = game.moves({
-                                    square: square as any,
-                                    verbose: true
-                                });
-
-                                if (moves.length === 0) {
-                                    setOptionSquares({});
-                                    return;
-                                }
-
-                                const newSquares: Record<string, any> = {};
-                                moves.forEach((move: any) => {
-                                    newSquares[move.to] = {
-                                        background:
-                                            game.get(move.to as any) && game.get(move.to as any)?.color !== game.get(square as any)?.color
-                                                ? 'radial-gradient(circle, rgba(0,0,0,.1) 85%, transparent 85%)'
-                                                : 'radial-gradient(circle, rgba(0,0,0,.1) 25%, transparent 25%)',
-                                        borderRadius: '50%',
-                                    };
-                                });
-                                newSquares[square] = {
-                                    background: 'rgba(255, 255, 0, 0.4)',
-                                };
-                                setOptionSquares(newSquares);
-                            },
-                            squareStyles: optionSquares,
-                            darkSquareStyle: { backgroundColor: '#779954' },
-                            lightSquareStyle: { backgroundColor: '#e9edcc' },
-                            arrows: (() => {
-                                const arrs: any[] = [];
-                                if (reviewIndex === null) {
-                                    if ((showBestMove || showHint) && evaluation?.bestMove) {
-                                        arrs.push({
-                                            startSquare: evaluation.bestMove.substring(0, 2),
-                                            endSquare: evaluation.bestMove.substring(2, 4),
-                                            color: 'rgba(255, 170, 0, 0.8)'
-                                        });
-                                    }
-                                } else {
-                                    const historicalBest = moveDataRef.current[reviewIndex]?.bestMove;
-                                    if (historicalBest) {
-                                        arrs.push({
-                                            startSquare: historicalBest.substring(0, 2),
-                                            endSquare: historicalBest.substring(2, 4),
-                                            color: 'rgba(255, 170, 0, 0.8)'
-                                        });
-                                    }
-                                    const actualMoves = gameRef.current.history({ verbose: true });
-                                    const actualMove = actualMoves[reviewIndex];
-                                    if (actualMove) {
-                                        const actualUci = actualMove.from + actualMove.to;
-                                        if (!historicalBest || actualUci !== historicalBest.substring(0, 4)) {
-                                            arrs.push({
-                                                startSquare: actualMove.from,
-                                                endSquare: actualMove.to,
-                                                color: 'rgba(100, 220, 100, 0.8)'
-                                            });
-                                        }
-                                    }
-                                }
-                                return arrs;
-                            })(),
-                        }}
+        <div className="flex w-full flex-col gap-4 lg:h-full lg:flex-row lg:gap-6">
+            <div className="flex min-w-0 flex-1 flex-col items-center lg:min-h-0 lg:justify-center">
+                <div
+                    className="flex w-full max-w-[640px] flex-col gap-2 lg:max-w-[min(720px,calc(100dvh-220px-var(--extra-rows)))]"
+                    style={{ '--extra-rows': `${(reviewIndex !== null ? 56 : 0) + (gameOverReason && onShowReport ? 48 : 0)}px` } as React.CSSProperties}
+                >
+                    <GameHeader
+                        difficulty={difficulty}
+                        gameActive={gameActive}
+                        onDifficultyChange={setDifficulty}
+                        orientation={game.turn() === 'w' ? 'white' : 'black'}
+                        isEngineReady={isReady}
+                        engineToMove={game.turn() === engineColor && reviewIndex === null}
                     />
-                </div>
 
-                {/* Promotion Dialog Overlay */}
-                {pendingPromotion && (
-                    <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-50 rounded-lg">
-                        <div className="bg-card border rounded-lg p-6 shadow-xl">
-                            <h3 className="text-lg font-bold mb-4 text-center">{t('choosePromotion') || 'Scegli Promozione'}</h3>
-                            <div className="flex gap-4">
-                                {PROMOTION_PIECES.map(({ piece, unicode }) => (
-                                    <button
-                                        key={piece}
-                                        onClick={() => handlePromotionSelect(piece)}
-                                        className="w-16 h-16 text-5xl bg-muted hover:bg-primary/20 rounded-lg transition-colors flex items-center justify-center border-2 border-transparent hover:border-primary"
-                                    >
-                                        {unicode[game.turn()]}
-                                    </button>
-                                ))}
-                            </div>
+                    <div className="flex w-full items-stretch gap-2">
+                        {/* Evaluation bar (player's perspective, player at the bottom) */}
+                        <div
+                            className="relative w-2.5 shrink-0 overflow-hidden rounded-full bg-surface-container-highest"
+                            title={winPct !== undefined ? `${winPct.toFixed(1)}%` : undefined}
+                            aria-hidden
+                        >
+                            <div
+                                className="absolute inset-x-0 bottom-0 rounded-full bg-primary transition-[height] duration-700 ease-[var(--ease-emphasized)]"
+                                style={{
+                                    height: `${Math.min(100, Math.max(0, winPct !== undefined ? winPct : 50))}%`,
+                                    opacity: displayedEvaluation ? 1 : 0.3,
+                                }}
+                            />
+                            <div className="absolute inset-x-0 top-1/2 h-px bg-outline/50" />
                         </div>
-                    </div>
-                )}
 
-                {/* Game Over Overlay */}
-                {gameOverReason && showGameOverDialog && (
-                    <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-50 rounded-lg">
-                        <div className="bg-card border rounded-lg p-8 shadow-xl text-center relative">
-                            <Button 
-                                variant="ghost" 
-                                size="icon" 
-                                className="absolute top-2 right-2 hover:bg-muted"
-                                onClick={() => setShowGameOverDialog(false)}
+                        <div className="relative aspect-square min-w-0 flex-1 overflow-hidden rounded-lg shadow-elevation-1">
+                            <ReactChessboard
+                                options={{
+                                    position: displayFen,
+                                    boardOrientation: playerColor === 'b' ? 'black' : 'white',
+                                    onPieceDrop: handlePieceDrop,
+                                    onPieceDrag: handlePieceDrag,
+                                    squareStyles: optionSquares,
+                                    darkSquareStyle: { backgroundColor: boardColors.dark },
+                                    lightSquareStyle: { backgroundColor: boardColors.light },
+                                    darkSquareNotationStyle: { color: boardColors.light, fontWeight: 600 },
+                                    lightSquareNotationStyle: { color: boardColors.dark, fontWeight: 600 },
+                                    arrows: boardArrows,
+                                }}
+                            />
+
+                            {/* Promotion picker over the board */}
+                            <Dialog
+                                open={!!pendingPromotion}
+                                contained
+                                dismissible={false}
+                                headline={t('choosePromotion') || 'Scegli Promozione'}
+                                className="max-w-[340px]"
                             >
-                                <X className="h-4 w-4" />
-                            </Button>
-                            <h2 className="text-3xl font-bold mb-2">
-                                {gameOverReason === 'checkmate' && (t('checkmate') || 'Scacco Matto!')}
-                                {gameOverReason === 'stalemate' && (t('stalemate') || 'Stallo!')}
-                                {gameOverReason === 'draw' && (t('draw') || 'Patta!')}
-                                {gameOverReason === 'threefold' && (t('threefoldRepetition') || 'Patta per triplice ripetizione!')}
-                                {gameOverReason === 'insufficient' && (t('insufficientMaterial') || 'Patta per materiale insufficiente!')}
-                            </h2>
-                            {winner && winner !== 'draw' && (
-                                <p className="text-xl mb-6 text-muted-foreground">
-                                    {t('winner') || 'Vincitore'}: {winner === 'white' ? (t('white') || 'Bianco') : (t('black') || 'Nero')}
-                                </p>
-                            )}
-                            {winner === 'draw' && (
-                                <p className="text-xl mb-6 text-muted-foreground">
-                                    {t('gameDrawn') || 'Partita patta'}
-                                </p>
-                            )}
-                            <div className="flex flex-col gap-3 mt-6 w-full">
-                                <Button onClick={resetGame} size="lg" className="w-full">
-                                    <RefreshCw className="mr-2 h-5 w-5" /> {t('newGame')}
-                                </Button>
-                                {onAnalyzeGame && !hasAnalyzed && (
-                                    <Button onClick={() => {
-                                        onAnalyzeGame();
-                                        setHasAnalyzed(true);
-                                    }} size="lg" variant="secondary" className="w-full">
-                                        <Sparkles className="mr-2 h-5 w-5" /> {t('analyzeGameButton')}
-                                    </Button>
-                                )}
-                                {onShowReport && (
-                                    <Button onClick={() => { setShowGameOverDialog(false); onShowReport(); }} size="lg" variant="outline" className="w-full">
-                                        <BarChart2 className="mr-2 h-5 w-5" /> {t('viewReport') || 'Riepilogo'}
-                                    </Button>
-                                )}
-                            </div>
+                                <div className="grid grid-cols-4 gap-2">
+                                    {PROMOTION_PIECES.map(({ piece, unicode }) => (
+                                        <button
+                                            key={piece}
+                                            type="button"
+                                            onClick={() => handlePromotionSelect(piece)}
+                                            className="state-layer flex aspect-square items-center justify-center rounded-lg bg-surface-container-highest text-5xl text-on-surface hover:bg-secondary-container"
+                                        >
+                                            {unicode[game.turn()]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </Dialog>
                         </div>
                     </div>
-                )}
 
-                {/* New Game Confirmation Overlay */}
-                {showNewGameConfirm && (
-                    <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-50 rounded-lg">
-                        <div className="bg-card border rounded-lg p-8 shadow-xl text-center max-w-sm mx-4">
-                            <AlertTriangle className="h-12 w-12 text-yellow-500 mx-auto mb-4" />
-                            <h3 className="text-xl font-bold mb-6">
-                                {t('newGameConfirm')}
-                            </h3>
-                            <div className="flex gap-4 justify-center">
-                                <Button onClick={() => setShowNewGameConfirm(false)} variant="outline">
-                                    {t('cancel')}
-                                </Button>
-                                <Button onClick={confirmResetGame} variant="destructive">
-                                    {t('yes')}
-                                </Button>
-                            </div>
-                        </div>
-                    </div>
-                )}
+                    <PlayerStrip
+                        name={stats.playerName || t('guest')}
+                        rating={stats.currentRating}
+                        avatarId={stats.avatarId || 'king'}
+                        avatarColor={stats.avatarColor || 'blue'}
+                        playerColor={playerColor}
+                        toMove={game.turn() === playerColor && reviewIndex === null}
+                        gameActive={!gameOverReason}
+                    />
 
-
-
-                {!!gameOverReason && onShowReport && (
-                    <div className="w-full flex mb-2">
-                        <Button onClick={() => onShowReport()} variant="secondary" className="w-full">
-                            <BarChart2 className="mr-2 h-4 w-4" /> {t('gameReport') || 'Riepilogo Partita'}
-                        </Button>
-                    </div>
-                )}
-                {reviewIndex !== null && (
-                    <div className="flex flex-col items-center gap-2 w-full">
-                        <div className="flex items-center justify-center gap-2 w-full text-sm text-muted-foreground bg-muted/50 rounded-md py-1 px-3">
-                            <span className="font-medium text-amber-500">
-                                {t('reviewMode', 'Revisione')} — {t('move', 'Mossa')} {reviewIndex}/{positionHistory.length - 1}
+                    {/* Review mode banner */}
+                    {reviewIndex !== null && (
+                        <div className="flex items-center gap-3 rounded-lg bg-warning-container py-2 pl-4 pr-2 text-on-warning-container animate-fade-in">
+                            <Icon name="history" size={20} />
+                            <span className="flex-1 text-label-large">
+                                {t('reviewMode', 'Revisione')} · {t('move', 'Mossa')} {reviewIndex}/{positionHistory.length - 1}
                             </span>
+                            <Button size="sm" icon="play_arrow" onClick={handleResumeFromHere} className="bg-on-warning-container text-warning-container">
+                                {t('resumeFromHere', 'Riprendi da qui')}
+                            </Button>
                         </div>
-                        <Button 
-                            variant="default"
-                            className="w-full bg-amber-500 hover:bg-amber-600 text-white border-0"
+                    )}
+
+                    {!!gameOverReason && onShowReport && (
+                        <Button variant="tonal" icon="bar_chart" fullWidth onClick={() => onShowReport()}>
+                            {t('gameReport') || 'Riepilogo Partita'}
+                        </Button>
+                    )}
+
+                    {/* Board toolbar */}
+                    <div className="flex w-full items-center gap-1 rounded-full bg-surface-container-high p-1.5">
+                        <IconButton icon="restart_alt" label={t('newGame')} onClick={resetGame} />
+                        <IconButton
+                            icon="undo"
+                            label={t('undo')}
+                            onClick={handleUndo}
+                            disabled={game.history().length === 0 || reviewIndex !== null}
+                        />
+                        <div className="mx-1 h-6 w-px bg-outline-variant" />
+                        <IconButton
+                            icon="chevron_left"
+                            label={t('previousMove') || 'Mossa precedente'}
+                            onClick={handlePreviousMove}
+                            disabled={positionHistory.length <= 1 || reviewIndex === 0}
+                        />
+                        <IconButton
+                            icon="chevron_right"
+                            label={t('nextMove') || 'Mossa successiva'}
+                            onClick={handleNextMove}
+                            disabled={reviewIndex === null}
+                        />
+                        <div className="flex-1" />
+                        {!showBestMove && (
+                            <IconButton
+                                icon="lightbulb"
+                                variant="tonal"
+                                selected={showHint}
+                                label={t('hint') || 'Suggerimento'}
+                                onClick={() => setShowHint(true)}
+                                disabled={!evaluation?.bestMove || game.turn() !== playerColor || !!gameOverReason || reviewIndex !== null || showHint}
+                            />
+                        )}
+                        {showBestMove && (
+                            <div
+                                className={cn(
+                                    'flex h-10 items-center gap-2 rounded-full bg-secondary-container pl-3 pr-4 text-label-large text-on-secondary-container',
+                                    (!evaluation?.bestMove || reviewIndex !== null) && 'opacity-60',
+                                )}
+                                title={t('bestMove')}
+                            >
+                                <Icon name="lightbulb" size={18} filled />
+                                <span className="hidden sm:inline">{t('bestMove')}:</span>
+                                <span className="font-mono">{reviewIndex !== null ? '…' : (evaluation?.bestMove || '…')}</span>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {renderSidePanel ? renderSidePanel(analysisPanel) : analysisPanel}
+
+            {/* Game over dialog */}
+            <Dialog
+                open={!!gameOverReason && showGameOverDialog && isVisible}
+                onClose={() => setShowGameOverDialog(false)}
+                icon={winner === 'draw' ? 'balance' : playerWon ? 'trophy' : 'flag'}
+                headline={gameOverTitle}
+                supportingText={
+                    winner && winner !== 'draw'
+                        ? `${t('winner') || 'Vincitore'}: ${winner === 'white' ? (t('white') || 'Bianco') : (t('black') || 'Nero')}`
+                        : winner === 'draw' ? (t('gameDrawn') || 'Partita patta') : undefined
+                }
+                className="max-w-[400px]"
+                actions={<Button variant="text" onClick={() => setShowGameOverDialog(false)}>{t('close')}</Button>}
+            >
+                <div className="flex flex-col gap-2">
+                    <Button icon="restart_alt" fullWidth onClick={resetGame}>{t('newGame')}</Button>
+                    {onAnalyzeGame && !hasAnalyzed && (
+                        <Button
+                            variant="tonal"
+                            icon="wand_stars"
+                            fullWidth
                             onClick={() => {
-                                const gameCopy = new Chess();
-                                const history = game.history();
-                                for(let i = 0; i < reviewIndex; i++) {
-                                    gameCopy.move(history[i]);
-                                }
-                                setGame(gameCopy);
-                                setFen(gameCopy.fen());
-                                setPositionHistory(prev => prev.slice(0, reviewIndex + 1));
-                                setReviewIndex(null);
-                                setGameOverReason(null);
-                                setWinner(null);
-                                moveDataRef.current = moveDataRef.current.slice(0, reviewIndex);
-                                annotationHistoryRef.current = annotationHistoryRef.current.slice(0, reviewIndex);
-                                lastEngineMoveRef.current = null;
-                                annotationPendingRef.current = false;
-                                evalBeforePlayerMoveRef.current = null;
-                                settledEvalRef.current = null;
+                                onAnalyzeGame();
+                                setHasAnalyzed(true);
+                                setShowGameOverDialog(false);
                             }}
                         >
-                            <Play className="mr-2 h-4 w-4" /> {t('resumeFromHere', 'Riprendi da qui')}
-                        </Button>
-                    </div>
-                )}
-                <div className="flex gap-2 w-full">
-                    <Button onClick={resetGame} variant="outline" className="flex-1" title={t('newGame')}>
-                        <RefreshCw className="h-4 w-4" />
-                    </Button>
-                    <Button onClick={handleUndo} variant="outline" className="flex-1" title={t('undo')} disabled={game.history().length === 0 || reviewIndex !== null}>
-                        <RotateCcw className="h-4 w-4" />
-                    </Button>
-                    <Button
-                        onClick={handlePreviousMove}
-                        variant="outline"
-                        className="flex-1"
-                        title={t('previousMove') || 'Mossa precedente'}
-                        disabled={positionHistory.length <= 1 || reviewIndex === 0}
-                    >
-                        <ChevronLeft className="h-4 w-4" />
-                    </Button>
-                    <Button
-                        onClick={handleNextMove}
-                        variant="outline"
-                        className="flex-1"
-                        title={t('nextMove') || 'Mossa successiva'}
-                        disabled={reviewIndex === null}
-                    >
-                        <ChevronRight className="h-4 w-4" />
-                    </Button>
-                    {!showBestMove && (
-                        <Button
-                            onClick={() => setShowHint(true)}
-                            variant={showHint ? 'default' : 'outline'}
-                            className="flex-1"
-                            title={t('hint') || 'Suggerimento'}
-                            disabled={!evaluation?.bestMove || game.turn() !== playerColor || !!gameOverReason || reviewIndex !== null || showHint}
-                        >
-                            <Lightbulb className="h-4 w-4" />
+                            {t('analyzeGameButton')}
                         </Button>
                     )}
-                    {showBestMove && (
-                        <Button variant="secondary" className="flex-[2]" disabled={!evaluation?.bestMove || reviewIndex !== null}>
-                            {t('bestMove')}: {reviewIndex !== null ? '...' : (evaluation?.bestMove || '...')}
+                    {onShowReport && (
+                        <Button variant="outlined" icon="bar_chart" fullWidth onClick={() => { setShowGameOverDialog(false); onShowReport(); }}>
+                            {t('viewReport') || 'Riepilogo'}
                         </Button>
                     )}
                 </div>
-            </div >
-            {(() => {
-                const displayFen = reviewIndex !== null ? positionHistory[reviewIndex] : fen;
-                let displayedEvaluation = evaluation;
-                
-                if (reviewIndex !== null) {
-                    const histData = moveDataRef.current[reviewIndex];
-                    if (histData) {
-                        const reviewIsWhiteTurn = displayFen.split(' ')[1] === 'w';
-                        const relCp = histData.cp !== undefined ? (reviewIsWhiteTurn ? histData.cp : -histData.cp) : undefined;
-                        const relMate = histData.mate !== undefined ? (reviewIsWhiteTurn ? histData.mate : -histData.mate) : undefined;
-                        displayedEvaluation = {
-                            cp: relCp,
-                            mate: relMate,
-                            bestMove: histData.bestMove,
-                            depth: 0,
-                        };
-                    } else {
-                        displayedEvaluation = null;
-                    }
-                }
+            </Dialog>
 
-                return (
-                    <AnalysisPanel
-                        evaluation={displayedEvaluation}
-                        fen={displayFen}
-                        lastMove={[...game.history({ verbose: true })].reverse().find(m => m.color === playerColor)?.san || null}
-                        showBestMove={showBestMove}
-                        playerColor={playerColor}
-                        isReviewMode={reviewIndex !== null}
-                    />
-                );
-            })()}
-        </div >
+            {/* New game confirmation */}
+            <Dialog
+                open={showNewGameConfirm && isVisible}
+                onClose={() => setShowNewGameConfirm(false)}
+                icon="warning"
+                headline={t('newGameConfirm')}
+                supportingText={t('discardGame')}
+                className="max-w-[360px]"
+                actions={
+                    <>
+                        <Button variant="text" onClick={() => setShowNewGameConfirm(false)}>{t('cancel')}</Button>
+                        <Button variant="text" className="text-error" onClick={confirmResetGame}>{t('yes')}</Button>
+                    </>
+                }
+            />
+        </div>
     );
 };

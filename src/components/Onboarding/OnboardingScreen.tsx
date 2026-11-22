@@ -1,23 +1,23 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStats } from '@/hooks/usePlayerStats';
-import { Button } from '@/components/ui/button';
-import { Sparkles, Crown, ChevronRight, ExternalLink, Eye, EyeOff } from 'lucide-react';
 import { geminiService } from '@/lib/ai/gemini';
+import { Button, Icon, IconButton, Radio, SelectField, TextField, type IconName } from '@/components/m3';
+import { cn } from '@/lib/utils';
 
 interface ExperienceLevel {
     difficulty: number;
     rating: number;
-    emoji: string;
+    icon: IconName;
     labelKey: string;
     descKey: string;
 }
 
 const EXPERIENCE_LEVELS: ExperienceLevel[] = [
-    { difficulty: 0,  rating: 800,  emoji: '🌱', labelKey: 'expBeginner',     descKey: 'expBeginnerDesc'     },
-    { difficulty: 5,  rating: 1200, emoji: '♟️', labelKey: 'expCasual',       descKey: 'expCasualDesc'       },
-    { difficulty: 10, rating: 1600, emoji: '⚔️', labelKey: 'expIntermediate', descKey: 'expIntermediateDesc' },
-    { difficulty: 15, rating: 2000, emoji: '🏆', labelKey: 'expAdvanced',     descKey: 'expAdvancedDesc'     },
+    { difficulty: 0,  rating: 800,  icon: 'chess_pawn',   labelKey: 'expBeginner',     descKey: 'expBeginnerDesc'     },
+    { difficulty: 5,  rating: 1200, icon: 'chess_knight', labelKey: 'expCasual',       descKey: 'expCasualDesc'       },
+    { difficulty: 10, rating: 1600, icon: 'chess_king',   labelKey: 'expIntermediate', descKey: 'expIntermediateDesc' },
+    { difficulty: 15, rating: 2000, icon: 'trophy',       labelKey: 'expAdvanced',     descKey: 'expAdvancedDesc'     },
 ];
 
 const GEMINI_MODELS = [
@@ -79,9 +79,15 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
         setTimeout(() => onComplete(), 300);
     };
 
+    const stepTitles: Record<1 | 2 | 3, { title: string; subtitle?: string }> = {
+        1: { title: t('whatsYourName') },
+        2: { title: t('expLevelQuestion'), subtitle: t('expLevelHonest') },
+        3: { title: t('aiKeyStep'), subtitle: t('aiKeyOptional') },
+    };
+
     return (
         <div
-            className={`fixed inset-0 z-50 flex items-center justify-center bg-background transition-opacity duration-300 ${isAnimating ? 'opacity-0' : 'opacity-100'}`}
+            className={cn('fixed inset-0 z-50 flex flex-col overflow-y-auto bg-surface transition-opacity duration-300', isAnimating ? 'opacity-0' : 'opacity-100')}
             style={{
                 paddingTop: 'env(safe-area-inset-top)',
                 paddingBottom: 'env(safe-area-inset-bottom)',
@@ -89,215 +95,184 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                 paddingRight: 'env(safe-area-inset-right)'
             }}
         >
-            <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                <div className="absolute top-1/4 -left-20 w-72 h-72 bg-primary/10 rounded-full blur-3xl" />
-                <div className="absolute bottom-1/4 -right-20 w-96 h-96 bg-primary/5 rounded-full blur-3xl" />
-            </div>
-
-            <div className="relative flex flex-col items-center gap-8 p-8 max-w-md w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
-
-                {/* Logo */}
-                <div className="flex flex-col items-center gap-4">
-                    <div className="relative">
-                        <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center border border-primary/20 shadow-lg shadow-primary/10">
-                            <img src="/logo/web/icon-192.png" alt="Caissa Node" className="w-14 h-14 rounded-xl" />
-                        </div>
-                        <div className="absolute -top-2 -right-2 p-1.5 rounded-lg bg-yellow-500/20 text-yellow-500">
-                            <Crown className="w-4 h-4" />
-                        </div>
+            <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-6 pb-6">
+                {/* Top bar: back + step indicator */}
+                <div className="flex h-16 items-center gap-2">
+                    {step > 1 ? (
+                        <IconButton icon="arrow_back" label={t('goBack')} onClick={() => setStep((step - 1) as 1 | 2)} className="-ml-2" />
+                    ) : <div className="size-10" />}
+                    <div className="flex flex-1 items-center gap-1.5" aria-label={t('stepOf', { step, total: 3 })}>
+                        {[1, 2, 3].map(i => (
+                            <span
+                                key={i}
+                                className={cn(
+                                    'h-1.5 flex-1 rounded-full transition-colors duration-500',
+                                    i <= step ? 'bg-primary' : 'bg-secondary-container',
+                                )}
+                            />
+                        ))}
                     </div>
-                    <div className="text-center">
-                        <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text">
-                            {t('welcome')}
-                        </h1>
-                        <p className="text-muted-foreground mt-1 flex items-center justify-center gap-2">
-                            <Sparkles className="w-4 h-4 text-primary" />
-                            {t('welcomeSubtitle')}
-                        </p>
-                    </div>
+                    <span className="w-10 text-right text-label-medium text-on-surface-variant">{step}/3</span>
                 </div>
 
-                {/* Step indicator */}
-                <div className="flex items-center gap-2">
-                    <div className={`w-2 h-2 rounded-full transition-colors ${step === 1 ? 'bg-primary' : 'bg-primary/40'}`} />
-                    <div className={`w-2 h-2 rounded-full transition-colors ${step === 2 ? 'bg-primary' : 'bg-muted-foreground/30'}`} />
-                    <div className={`w-2 h-2 rounded-full transition-colors ${step === 3 ? 'bg-primary' : 'bg-muted-foreground/30'}`} />
-                </div>
+                {/* Hero */}
+                <div key={`hero-${step}`} className="flex animate-page-in flex-col gap-6 pt-6">
+                    {step === 1 && (
+                        <div className="flex flex-col gap-5">
+                            <div className="relative w-fit">
+                                <div className="flex size-24 items-center justify-center rounded-xl bg-primary-container">
+                                    <img src="/logo/web/icon-192.png" alt="Caissa Node" className="size-16 rounded-lg" />
+                                </div>
+                                <span className="absolute -right-2 -top-2 flex size-9 items-center justify-center rounded-full bg-tertiary-container text-on-tertiary-container shadow-elevation-1">
+                                    <Icon name="wand_stars" size={20} />
+                                </span>
+                            </div>
+                            <div>
+                                <h1 className="text-display-small text-on-surface">{t('welcome')}</h1>
+                                <p className="mt-2 text-body-large text-on-surface-variant">{t('welcomeSubtitle')}</p>
+                            </div>
+                        </div>
+                    )}
 
-                {/* Step 1 — Name */}
-                {step === 1 && (
-                    <div className="w-full space-y-4 animate-in fade-in duration-300">
-                        <label className="block text-sm font-medium text-center text-muted-foreground">
-                            {t('whatsYourName')}
-                        </label>
-                        <input
-                            type="text"
+                    <div>
+                        <h2 className={cn(step === 1 ? 'text-title-large' : 'text-headline-medium', 'text-on-surface')}>{stepTitles[step].title}</h2>
+                        {stepTitles[step].subtitle && (
+                            <p className="mt-1 text-body-medium text-on-surface-variant">{stepTitles[step].subtitle}</p>
+                        )}
+                    </div>
+
+                    {/* Step 1 — Name */}
+                    {step === 1 && (
+                        <TextField
+                            label={t('nameLabel')}
+                            leadingIcon="person"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             onKeyDown={handleKeyDown}
-                            placeholder="..."
                             maxLength={20}
                             autoFocus
-                            className="w-full px-4 py-3 text-lg text-center bg-muted/50 border border-border rounded-xl
-                                       focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent
-                                       placeholder:text-muted-foreground/50 transition-all duration-200"
+                            supportingText={`${name.length}/20`}
                         />
-                        <Button
-                            onClick={handleNameContinue}
-                            disabled={!name.trim()}
-                            size="lg"
-                            className="w-full py-6 text-lg font-semibold rounded-xl bg-gradient-to-r from-primary to-primary/80
-                                       hover:from-primary/90 hover:to-primary/70 transition-all duration-300
-                                       disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-primary/20"
-                        >
-                            {t('continue')} <ChevronRight className="ml-1 w-5 h-5" />
-                        </Button>
-                    </div>
-                )}
+                    )}
 
-                {/* Step 2 — Experience level */}
-                {step === 2 && (
-                    <div className="w-full space-y-4 animate-in fade-in duration-300">
-                        <div className="text-center">
-                            <p className="text-sm font-medium text-muted-foreground">{t('expLevelQuestion')}</p>
-                            <p className="text-xs text-muted-foreground/60 mt-1">{t('expLevelHonest')}</p>
-                        </div>
-
-                        <div className="flex flex-col gap-2">
-                            {EXPERIENCE_LEVELS.map((level) => (
-                                <button
-                                    key={level.difficulty}
-                                    onClick={() => handleLevelSelect(level.difficulty)}
-                                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-all duration-200
-                                        ${selectedDifficulty === level.difficulty
-                                            ? 'border-primary bg-primary/10 shadow-md shadow-primary/10'
-                                            : 'border-border bg-muted/30 hover:border-primary/50 hover:bg-muted/50'
-                                        }`}
-                                >
-                                    <span className="text-2xl">{level.emoji}</span>
-                                    <div className="flex-1 min-w-0">
-                                        <div className="flex items-center gap-2">
-                                            <span className="font-semibold text-sm">{t(level.labelKey)}</span>
-                                            <span className="text-xs text-muted-foreground font-mono">ELO {level.rating}</span>
+                    {/* Step 2 — Experience level */}
+                    {step === 2 && (
+                        <div role="radiogroup" className="flex flex-col gap-2">
+                            {EXPERIENCE_LEVELS.map((level) => {
+                                const selected = selectedDifficulty === level.difficulty;
+                                return (
+                                    <button
+                                        key={level.difficulty}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={selected}
+                                        onClick={() => handleLevelSelect(level.difficulty)}
+                                        className={cn(
+                                            'state-layer flex w-full items-center gap-4 rounded-lg p-4 text-left transition-colors duration-200',
+                                            selected ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container text-on-surface',
+                                        )}
+                                    >
+                                        <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-full', selected ? 'bg-secondary text-on-secondary' : 'bg-surface-container-highest text-on-surface-variant')}>
+                                            <Icon name={level.icon} filled={selected} />
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-title-medium">{t(level.labelKey)}</span>
+                                                <span className="font-mono text-label-medium opacity-70">ELO {level.rating}</span>
+                                            </div>
+                                            <p className={cn('text-body-medium', selected ? 'opacity-80' : 'text-on-surface-variant')}>{t(level.descKey)}</p>
                                         </div>
-                                        <p className="text-xs text-muted-foreground mt-0.5">{t(level.descKey)}</p>
-                                    </div>
-                                    {selectedDifficulty === level.difficulty && (
-                                        <div className="w-2 h-2 rounded-full bg-primary shrink-0" />
-                                    )}
-                                </button>
-                            ))}
+                                        <Radio checked={selected} />
+                                    </button>
+                                );
+                            })}
                         </div>
+                    )}
 
-                        <Button
-                            onClick={handleLevelContinue}
-                            disabled={selectedDifficulty === null}
-                            size="lg"
-                            className="w-full py-6 text-lg font-semibold rounded-xl bg-gradient-to-r from-primary to-primary/80
-                                       hover:from-primary/90 hover:to-primary/70 transition-all duration-300
-                                       disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-primary/20"
-                        >
-                            {t('continue')} <ChevronRight className="ml-1 w-5 h-5" />
-                        </Button>
-                    </div>
-                )}
+                    {/* Step 3 — API Key */}
+                    {step === 3 && (
+                        <div className="flex flex-col gap-4">
+                            <TextField
+                                label={t('apiKeyLabel')}
+                                leadingIcon="key"
+                                type={showKey ? 'text' : 'password'}
+                                value={apiKey}
+                                onChange={(e) => setApiKey(e.target.value)}
+                                placeholder={t('apiKeyPlaceholder')}
+                                className="font-mono"
+                                supportingText={t('apiKeyDesc')}
+                                trailing={
+                                    <IconButton
+                                        icon={showKey ? 'visibility_off' : 'visibility'}
+                                        label={showKey ? 'Hide' : 'Show'}
+                                        onClick={() => setShowKey(v => !v)}
+                                    />
+                                }
+                            />
 
-                {/* Step 3 — API Key */}
-                {step === 3 && (
-                    <div className="w-full space-y-4 animate-in fade-in duration-300">
-                        <div className="text-center">
-                            <p className="text-sm font-medium text-muted-foreground">{t('aiKeyStep')}</p>
-                            <p className="text-xs text-muted-foreground/60 mt-1">{t('aiKeyOptional')}</p>
-                        </div>
+                            <a
+                                href="https://ilgalghi.github.io/app/caissachess/how-to-get-api-key"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="state-layer -ml-3 inline-flex h-10 w-fit items-center gap-2 rounded-full px-3 text-label-large text-primary"
+                            >
+                                <Icon name="open_in_new" size={18} />
+                                {t('howToGetApiKey')}
+                            </a>
 
-                        {/* API Key input */}
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium text-muted-foreground">{t('apiKeyLabel')}</label>
-                            <div className="relative">
-                                <input
-                                    type={showKey ? 'text' : 'password'}
-                                    value={apiKey}
-                                    onChange={(e) => setApiKey(e.target.value)}
-                                    placeholder={t('apiKeyPlaceholder')}
-                                    className="w-full px-4 py-3 pr-12 bg-muted/50 border border-border rounded-xl
-                                               focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent
-                                               placeholder:text-muted-foreground/50 transition-all duration-200 font-mono text-sm"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowKey(v => !v)}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                                >
-                                    {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                </button>
-                            </div>
-                            <p className="text-xs text-muted-foreground">{t('apiKeyDesc')}</p>
-                        </div>
-
-                        {/* How to get API key link */}
-                        <a
-                            href="https://ilgalghi.github.io/app/caissachess/how-to-get-api-key"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-2 text-sm text-primary hover:underline"
-                        >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                            {t('howToGetApiKey')}
-                        </a>
-
-                        {/* Model selection */}
-                        {apiKey.trim() && (
-                            <div className="space-y-3 pt-1 border-t border-border">
-                                <div className="space-y-1">
-                                    <label className="text-sm font-medium text-muted-foreground">{t('defaultModel')}</label>
-                                    <p className="text-xs text-muted-foreground/60">{t('defaultModelDesc')}</p>
-                                    <select
+                            {apiKey.trim() && (
+                                <div className="flex flex-col gap-4 animate-fade-in">
+                                    <SelectField
+                                        label={t('defaultModel')}
+                                        supportingText={t('defaultModelDesc')}
                                         value={defaultModel}
                                         onChange={(e) => setDefaultModel(e.target.value)}
-                                        className="w-full px-3 py-2 bg-muted/50 border border-border rounded-lg text-sm
-                                                   focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
                                     >
                                         {GEMINI_MODELS.map(m => (
                                             <option key={m.value} value={m.value}>{m.label}</option>
                                         ))}
-                                    </select>
-                                </div>
-                                <div className="space-y-1">
-                                    <label className="text-sm font-medium text-muted-foreground">{t('analysisModel')}</label>
-                                    <p className="text-xs text-muted-foreground/60">{t('analysisModelDesc')}</p>
-                                    <select
+                                    </SelectField>
+                                    <SelectField
+                                        label={t('analysisModel')}
+                                        supportingText={t('analysisModelDesc')}
                                         value={analysisModel}
                                         onChange={(e) => setAnalysisModel(e.target.value)}
-                                        className="w-full px-3 py-2 bg-muted/50 border border-border rounded-lg text-sm
-                                                   focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
                                     >
                                         {GEMINI_MODELS.map(m => (
                                             <option key={m.value} value={m.value}>{m.label}</option>
                                         ))}
-                                    </select>
+                                    </SelectField>
                                 </div>
-                            </div>
-                        )}
-
-                        <div className="flex flex-col gap-2">
-                            <Button
-                                onClick={() => handleComplete(false)}
-                                size="lg"
-                                className="w-full py-6 text-lg font-semibold rounded-xl bg-gradient-to-r from-primary to-primary/80
-                                           hover:from-primary/90 hover:to-primary/70 transition-all duration-300
-                                           shadow-lg shadow-primary/20"
-                            >
-                                {t('startPlaying')} 🎉
-                            </Button>
-                            <button
-                                onClick={() => handleComplete(true)}
-                                className="text-sm text-muted-foreground hover:text-foreground transition-colors py-1"
-                            >
-                                {t('aiKeySkip')}
-                            </button>
+                            )}
                         </div>
-                    </div>
-                )}
+                    )}
+                </div>
+
+                <div className="flex-1" />
+
+                {/* Bottom actions */}
+                <div className="flex items-center justify-end gap-2 pt-8">
+                    {step === 1 && (
+                        <Button size="lg" trailingIcon="chevron_right" onClick={handleNameContinue} disabled={!name.trim()} className="pr-6">
+                            {t('continue')}
+                        </Button>
+                    )}
+                    {step === 2 && (
+                        <Button size="lg" trailingIcon="chevron_right" onClick={handleLevelContinue} disabled={selectedDifficulty === null} className="pr-6">
+                            {t('continue')}
+                        </Button>
+                    )}
+                    {step === 3 && (
+                        <>
+                            <Button variant="text" size="lg" onClick={() => handleComplete(true)} className="px-4">
+                                {t('aiKeySkip')}
+                            </Button>
+                            <Button size="lg" icon="play_arrow" onClick={() => handleComplete(false)} className="pl-6">
+                                {t('startPlaying')}
+                            </Button>
+                        </>
+                    )}
+                </div>
             </div>
         </div>
     );

@@ -66,7 +66,7 @@ npm run build
 - **Chessboard UI:** react-chessboard
 - **Chess Engine:** Stockfish (WebAssembly)
 - **AI Tutor:** Google Gemini API
-- **Styling:** Tailwind CSS
+- **Styling:** Tailwind CSS v4 + Material 3 / Material You (dynamic color, Material Symbols, Roboto Flex)
 - **i18n:** i18next
 
 ## 📁 Project Structure
