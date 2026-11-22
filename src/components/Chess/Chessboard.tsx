@@ -36,6 +36,8 @@ export interface MoveReportData {
     color: 'w' | 'b';
     cpBefore: number;
     mateBefore?: number;
+    /** True when no engine evaluation was recorded for this position (cpBefore is then meaningless). */
+    noEval?: boolean;
     annotation?: '??' | '?' | '?!' | '!?' | '!' | '!!';
     annotationDelta?: number;
     bestMove?: string;
@@ -172,9 +174,13 @@ export const Chessboard = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [evaluation?.bestMove]);
 
-    // Capture eval and bestMove at each position for game report
+    // Capture eval and bestMove at each position for game report.
+    // Partial results (each depth) are recorded too: if the player moves before the search
+    // ends, the position keeps its deepest evaluation instead of having none (shown as 50%).
     useEffect(() => {
-        if (!evaluation?.bestMove || reviewIndexRef.current !== null || gameOverRef.current) return;
+        if (!evaluation || reviewIndexRef.current !== null || gameOverRef.current) return;
+        if (evaluation.fen !== gameRef.current.fen()) return; // stale: belongs to another position
+        if (!evaluation.bestMove && (evaluation.depth === 0 || (evaluation.cp === undefined && evaluation.mate === undefined))) return;
         const posIdx = gameRef.current.history().length;
         const isWhiteTurn = gameRef.current.turn() === 'w';
         const whiteCp = isWhiteTurn ? (evaluation.cp ?? 0) : -(evaluation.cp ?? 0);
@@ -182,11 +188,10 @@ export const Chessboard = ({
         moveDataRef.current[posIdx] = {
             cp: whiteCp,
             mate: whiteMate,
-            bestMove: evaluation.bestMove,
+            bestMove: evaluation.bestMove ?? evaluation.pvh?.split(' ')[0],
             pv: evaluation.pvh,
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [evaluation?.bestMove]);
+    }, [evaluation]);
 
     // Promotion dialog state
     const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
@@ -708,6 +713,7 @@ export const Chessboard = ({
                 color: move.color as 'w' | 'b',
                 cpBefore: evalData?.cp ?? 0,
                 mateBefore: evalData?.mate,
+                ...(evalData ? {} : { noEval: true }),
                 annotation: annotData?.annotation,
                 annotationDelta: annotData?.delta,
                 bestMove,

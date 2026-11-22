@@ -212,7 +212,7 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
         const list: { m: MoveReportData; swing: number }[] = [];
         moves.forEach((m, i) => {
             const next = moves[i + 1];
-            if (!next) return;
+            if (!next || m.noEval || next.noEval) return;
             const swing = Math.abs(winPctFromCp(cp(next)) - winPctFromCp(cp(m)));
             if (swing >= 8 || m.annotation) list.push({ m, swing });
         });

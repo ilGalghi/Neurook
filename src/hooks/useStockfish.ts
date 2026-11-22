@@ -7,6 +7,8 @@ export interface EngineEvaluation {
     bestMove?: string;
     /** Principal variation (UCI moves separated by spaces). */
     pvh?: string;
+    /** FEN of the position this evaluation belongs to. */
+    fen?: string;
 }
 
 /** Stockfish 18 Lite, single-threaded WASM build (works without COOP/COEP headers). */
@@ -37,6 +39,7 @@ export const useStockfish = () => {
     const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     /** Watchdog: re-issues the current search if its bestmove never arrives. */
     const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const positionFenRef = useRef<string | undefined>(undefined);
     const lastSearchRef = useRef<{ position: string; go: string; timeout: number } | null>(null);
 
     useEffect(() => {
@@ -87,6 +90,7 @@ export const useStockfish = () => {
                         cp: scoreMatch ? parseInt(scoreMatch[1]) : undefined,
                         mate: mateMatch ? parseInt(mateMatch[1]) : undefined,
                         pvh: pvMatch ? pvMatch[1] : prev?.pvh,
+                        fen: positionFenRef.current,
                     }));
                 }
                 return;
@@ -98,7 +102,7 @@ export const useStockfish = () => {
                 const move = line.split(' ')[1];
                 // "(none)" = no legal moves (mate / stalemate)
                 if (move && move !== '(none)') {
-                    setEvaluation(prev => prev ? ({ ...prev, bestMove: move }) : { depth: 0, bestMove: move });
+                    setEvaluation(prev => prev ? ({ ...prev, bestMove: move, fen: positionFenRef.current }) : { depth: 0, bestMove: move, fen: positionFenRef.current });
                 }
             }
         };
@@ -150,6 +154,7 @@ export const useStockfish = () => {
     const setPosition = useCallback((fen: string) => {
         // UCI requires the engine to be idle before changing position.
         stop();
+        positionFenRef.current = fen;
         const cmd = `position fen ${fen}`;
         lastSearchRef.current = { position: cmd, go: '', timeout: 0 };
         sendCommand(cmd);

@@ -575,6 +575,8 @@ function App() {
                         if (move.color === playerCol) {
                             playerMovesCount++;
                             if (move.annotation === '??') blunders++;
+                            // No evaluation recorded around this move: count it as accurate rather than guess
+                            if (move.noEval || gameReport[i + 1]?.noEval) { totalAccuracy += 100; return; }
 
                             const rawCpBefore = move.mateBefore !== undefined
                                 ? (move.mateBefore > 0 ? 9999 : -9999)

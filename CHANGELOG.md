@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3] - 2026-11-22
+
+### Fixed
+- **Grafico della probabilità di vittoria che saliva e scendeva a zig-zag**: la valutazione di una posizione veniva salvata solo quando Stockfish terminava la ricerca. Se si muoveva prima (succede spesso su telefono, dove la ricerca è più lenta), quella posizione restava senza valutazione e nel riepilogo valeva 0, cioè 50%: il grafico tornava al 50% a ogni mossa del giocatore. Ora si salvano anche i risultati parziali di ogni profondità, legati alla posizione esatta (FEN), quindi resta la valutazione più profonda raggiunta.
+- **Posizioni senza valutazione** (es. mosse di una partita ripresa da prima dell'analisi): non contano più come 50%; il grafico prosegue col valore precedente e precisione, perdita media e momenti chiave per il coach le ignorano. La precisione di Stockfish non risulta più 0% quando mancano dati.
+
+### Repository
+- Messaggi di commit in inglese da questa versione, in vista della repository pubblica.
+
 ## [0.4.2] - 2026-11-22
 
 ### Changed
