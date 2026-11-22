@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appLanguage } from '@/i18n';
+import { dueEntries } from '@/lib/chess/repertoire';
 import type { TFunction } from 'i18next';
 import { AreaChart, Area, ResponsiveContainer, YAxis } from 'recharts';
 import { usePlayerStats } from '@/hooks/usePlayerStats';
@@ -17,6 +18,7 @@ import { ENDGAME_DEMOS } from '@/lib/chess/endgameDemos';
 import { difficultyLabel } from '@/lib/chess/eval';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { cn } from '@/lib/utils';
+import { localOpeningName } from '@/lib/chess/openingNames';
 
 interface HomePageProps {
     onNavigate: (view: 'chess' | 'profile' | 'settings') => void;
@@ -24,7 +26,18 @@ interface HomePageProps {
     onResumeGame: (sessionId: string) => void;
     /** Starts a new game directly with the given colour (default level). */
     onStartGame: (color: 'w' | 'b') => void;
+    /** Starts the "Guess my ELO" calibration game. */
+    onStartCalibration: () => void;
+    /** Opens the repertoire trainer (due openings). */
+    onReviewRepertoire: () => void;
 }
+
+/** "in 3 days" style label for the next repertoire review. */
+const formatDueIn = (due: number, t: (k: string, o?: Record<string, unknown>) => string) => {
+    const hours = Math.max(0, (due - Date.now()) / 3_600_000);
+    if (hours < 1) return t('inMinutes', { count: Math.max(1, Math.round(hours * 60)) });
+    return hours < 24 ? t('inHours', { count: Math.max(1, Math.round(hours)) }) : t('inDays', { count: Math.round(hours / 24) });
+};
 
 // Format relative time
 const formatRelativeTime = (timestamp: number, t: TFunction): string => {
@@ -57,7 +70,7 @@ const SectionTitle = ({ children, action }: { children: React.ReactNode; action?
     </div>
 );
 
-export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onResumeGame, onStartGame }) => {
+export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onResumeGame, onStartGame, onStartCalibration, onReviewRepertoire }) => {
     const { t, i18n } = useTranslation();
     const { stats } = usePlayerStats();
     const { sessions, deleteSession } = useGameSessions();
@@ -93,6 +106,11 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
     const goalProgress = goal && goal > startRating
         ? Math.min(100, Math.max(0, Math.round((stats.currentRating - startRating) / (goal - startRating) * 100))) : 0;
 
+    const calibrationGame = ongoingGames.find(s => s.calibration);
+    const repertoire = stats.repertoire ?? [];
+    const due = dueEntries(repertoire);
+    const nextDue = repertoire.length ? Math.min(...repertoire.map(e => e.due)) : null;
+
     const goToMatchHistory = () => {
         onNavigate('profile');
         setTimeout(() => document.getElementById('match-history')?.scrollIntoView({ behavior: 'smooth' }), 100);
@@ -120,7 +138,27 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
                 Desktop (lg): two columns, games and daily content on the left, stats and shortcuts on the right. */}
             <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
             <div className="contents lg:order-none lg:flex lg:flex-col lg:gap-6">
-            <div className="order-1 lg:order-none">
+            <div className="order-1 flex flex-col gap-6 lg:order-none">
+            {/* "Guess my ELO": calibration game still to play */}
+            {stats.calibrationPending && (
+                <Card variant="filled" className="flex flex-col gap-3 rounded-xl bg-secondary-container p-5 text-on-secondary-container sm:flex-row sm:items-center">
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-on-secondary">
+                        <Icon name="psychology" size={26} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                        <p className="text-title-medium">{t('calibrationCardTitle')}</p>
+                        <p className="text-body-medium opacity-85">{t('calibrationCardDesc')}</p>
+                    </div>
+                    <Button
+                        icon="play_arrow"
+                        data-calibration
+                        className="self-start bg-secondary text-on-secondary sm:self-center"
+                        onClick={() => calibrationGame ? onResumeGame(calibrationGame.id) : onStartCalibration()}
+                    >
+                        {calibrationGame ? t('resume') : t('calibrationStart')}
+                    </Button>
+                </Card>
+            )}
             {/* Hero: continue the last game, or start a new one */}
             {lastGame ? (
                 <Card variant="filled" className="overflow-hidden rounded-xl bg-primary-container text-on-primary-container">
@@ -187,7 +225,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
                         <div className="flex min-w-0 flex-1 flex-col gap-2">
                             <div>
                                 <p className="text-label-medium opacity-80">{openingOfDay.eco} · {openingOfDay.owner === 'w' ? t('homeForWhite') : t('homeForBlack')}</p>
-                                <p className="text-title-large">{openingOfDay.name}</p>
+                                <p className="text-title-large">{localOpeningName(openingOfDay.name)}</p>
                             </div>
                             <p className="text-body-medium opacity-90">{OPENING_IDEAS[openingOfDay.name]?.[lang]}</p>
                             <Button icon="play_arrow" className="self-start bg-tertiary text-on-tertiary" onClick={() => onStartGame(openingOfDay.owner)}>
@@ -264,7 +302,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
                         )}
                     </div>
                     <div className="flex items-end gap-3">
-                        <span className="text-display-small tabular-nums text-on-surface">{stats.currentRating}</span>
+                        <span className="text-display-small tabular-nums text-on-surface">{stats.calibrationPending ? '?' : stats.currentRating}</span>
                         {recent.length > 2 && (
                             <div className="h-12 min-w-0 flex-1" aria-hidden>
                                 <ResponsiveContainer width="100%" height="100%">
@@ -329,6 +367,28 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
                     </div>
                 </ClickableCard>
             )}
+
+            {/* Opening repertoire (spaced repetition) */}
+            <ClickableCard
+                onClick={() => (due.length ? onReviewRepertoire() : onNavigate('profile'))}
+                data-repertoire
+                className="order-3 flex items-center gap-4 rounded-xl bg-surface-container p-4 lg:order-none"
+            >
+                <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', due.length ? 'bg-tertiary text-on-tertiary' : 'bg-tertiary-container text-on-tertiary-container')}>
+                    <Icon name="event_repeat" size={22} />
+                </span>
+                <div className="min-w-0 flex-1">
+                    <p className="text-title-small text-on-surface">{t('repertoire')}</p>
+                    <p className="text-body-small text-on-surface-variant">
+                        {repertoire.length === 0 ? t('repertoireEmptyHome')
+                            : due.length ? t('repertoireDue', { count: due.length })
+                                : t('repertoireNextReview', { when: formatDueIn(nextDue!, t) })}
+                    </p>
+                </div>
+                {due.length > 0 ? (
+                    <span className="flex h-8 items-center rounded-full bg-tertiary px-3 text-label-large text-on-tertiary">{t('repertoireReviewNow')}</span>
+                ) : <Icon name="chevron_right" className="text-on-surface-variant" />}
+            </ClickableCard>
 
             {/* Quick access */}
             <section className="order-7 flex flex-col gap-3 lg:order-none">

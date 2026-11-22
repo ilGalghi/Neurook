@@ -26,7 +26,9 @@ import { hapticsService } from '@/lib/haptics'
 import { buildPgn } from '@/lib/exportPgn'
 import { PgnActions } from '@/components/PgnActions'
 import {
+  Button,
   CircularProgress,
+  Dialog,
   Fab,
   NavigationBar,
   NavigationRail,
@@ -37,6 +39,10 @@ import {
 } from '@/components/m3'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
+import { localOpeningName } from '@/lib/chess/openingNames'
+import { CALIBRATION_DIFFICULTY, difficultyForRating, estimateElo, type EloEstimate } from '@/lib/chess/eloEstimate'
+import { dueEntries, type RepertoireEntry } from '@/lib/chess/repertoire'
+import { RepertoireTrainer } from '@/components/Repertoire/RepertoireTrainer'
 
 type View = 'home' | 'chess' | 'profile' | 'settings';
 type GameTab = 'analysis' | 'theory' | 'tutor' | 'moves';
@@ -55,7 +61,9 @@ function App() {
   const [newGameDifficulty, setNewGameDifficulty] = useState(5);
   const [gameTab, setGameTab] = useState<GameTab>('analysis');
   const isWide = useMediaQuery('(min-width: 768px)');
-  const { recordGameResult, stats, isLoaded: isStatsLoaded } = usePlayerStats();
+  const { recordGameResult, stats, isLoaded: isStatsLoaded, setDefaultDifficulty, recordRepertoireReview } = usePlayerStats();
+  const [calibrationResult, setCalibrationResult] = useState<EloEstimate | null>(null);
+  const [repertoireQueue, setRepertoireQueue] = useState<RepertoireEntry[] | null>(null);
 
   // Apply default difficulty from onboarding once stats are loaded
   useEffect(() => {
@@ -218,8 +226,8 @@ function App() {
     const isWhite = opening.moves.length % 2 !== 0;
     const side = isWhite ? (t('white') || 'White') : (t('black') || 'Black');
     const dot = isWhite ? '⚪' : '⚫';
-    showSnackbar(`${dot} ${side}: ${opening.name}`);
-    setChatMessages(prev => [...prev, { role: 'ai', content: `📖 ${dot} **${side}**: ${opening.name} (${opening.eco})` }]);
+    showSnackbar(`${dot} ${side}: ${localOpeningName(opening.name)}`);
+    setChatMessages(prev => [...prev, { role: 'ai', content: `📖 ${dot} **${side}**: ${localOpeningName(opening.name)} (${opening.eco})` }]);
   };
 
   const chatContext = () => ({
@@ -266,7 +274,19 @@ function App() {
 
   // Show onboarding for first-time users
   if (!stats.hasCompletedOnboarding) {
-    return <OnboardingScreen onComplete={() => setView('home')} />;
+    return (
+      <OnboardingScreen
+        onComplete={({ calibrate }) => {
+          if (calibrate) {
+            createSession(CALIBRATION_DIFFICULTY, 'w', { calibration: true });
+            setGameTab('analysis');
+            setView('chess');
+          } else {
+            setView('home');
+          }
+        }}
+      />
+    );
   }
 
   // Get current session data for Chessboard
@@ -283,6 +303,19 @@ function App() {
     setShowColorPicker(false);
     setGameTab('analysis');
     setView('chess');
+  };
+
+  // "Guess my ELO": first game at a mid level, the rating is estimated at the end
+  const handleStartCalibration = () => {
+    createSession(CALIBRATION_DIFFICULTY, 'w', { calibration: true });
+    setGameTab('analysis');
+    setView('chess');
+  };
+
+  /** Opens the repertoire trainer: due openings, or the given ones (e.g. "review now"). */
+  const handleReviewRepertoire = (entries?: RepertoireEntry[]) => {
+    const queue = entries ?? dueEntries(stats.repertoire);
+    if (queue.length) setRepertoireQueue(queue);
   };
 
   // Handle resuming a game
@@ -470,6 +503,8 @@ function App() {
                 onNewGame={handleNewGame}
                 onResumeGame={handleResumeGame}
                 onStartGame={handleColorSelect}
+                onStartCalibration={handleStartCalibration}
+                onReviewRepertoire={handleReviewRepertoire}
               />
             </ErrorBoundary>
           </div>
@@ -563,7 +598,23 @@ function App() {
 
                 const accuracy = playerMovesCount > 0 ? Math.round(totalAccuracy / playerMovesCount) : 0;
 
-                recordGameResult(result, difficulty, { accuracy, blunders, lossPhase, totalMoves: gameReport?.length || 0, playerColor: playerCol, reason, sessionId: currentSessionId ?? undefined });
+                // Calibration game: the rating is estimated from the moves instead of the usual ELO update
+                const estimate = currentSession?.calibration && gameReport
+                    ? estimateElo(gameReport, playerCol, result, difficulty)
+                    : null;
+
+                recordGameResult(result, difficulty, {
+                    accuracy, blunders, lossPhase, totalMoves: gameReport?.length || 0, playerColor: playerCol, reason,
+                    sessionId: currentSessionId ?? undefined,
+                    opening: currentOpening?.name,
+                    estimatedRating: estimate?.rating,
+                });
+                if (estimate) {
+                    const level = difficultyForRating(estimate.rating);
+                    setDefaultDifficulty(level);
+                    setNewGameDifficulty(level);
+                    setCalibrationResult(estimate);
+                }
 
                 const winner = result === 'draw' ? null
                   : result === 'win' ? (playerCol === 'w' ? 'white' : 'black')
@@ -572,7 +623,7 @@ function App() {
                 setGameReportResult(result);
                 setGameReportAccuracy(accuracy);
               }}
-              showBestMove={showBestMove}
+              showBestMove={showBestMove && !currentSession?.calibration}
               hintStrength={hintStrength}
               onMoveAnnotation={handleMoveAnnotation}
               annotationsEnabled={annotationsEnabled}
@@ -594,6 +645,7 @@ function App() {
               onShowReport={() => setShowGameReport(true)}
               renderSidePanel={renderGamePanel}
               onOpeningChange={handleOpeningChange}
+              calibration={!!currentSession?.calibration}
               onExitGame={() => setCurrentSession(null)}
             />
             )}
@@ -634,6 +686,36 @@ function App() {
         onDifficultyChange={setNewGameDifficulty}
         onSelectColor={handleColorSelect}
         onClose={() => setShowColorPicker(false)}
+      />
+
+      {/* "Guess my ELO" result */}
+      <Dialog
+        open={!!calibrationResult}
+        onClose={() => setCalibrationResult(null)}
+        icon="psychology"
+        headline={t('calibrationResultTitle')}
+        className="max-w-[400px]"
+        actions={<Button variant="text" onClick={() => setCalibrationResult(null)}>{t('close')}</Button>}
+      >
+        {calibrationResult && (
+          <div className="flex flex-col items-center gap-3 text-center">
+            <p className="font-mono text-display-medium text-primary tabular-nums">{calibrationResult.rating}</p>
+            <p className="text-body-medium text-on-surface-variant">
+              {calibrationResult.lowConfidence
+                ? t('calibrationResultShort', { elo: calibrationResult.opponentElo })
+                : t('calibrationResultDesc', { accuracy: calibrationResult.accuracy, moves: calibrationResult.evaluatedMoves, elo: calibrationResult.opponentElo })}
+            </p>
+            <p className="text-body-small text-on-surface-variant">{t('calibrationResultNext')}</p>
+          </div>
+        )}
+      </Dialog>
+
+      {/* Opening repertoire review (spaced repetition) */}
+      <RepertoireTrainer
+        open={!!repertoireQueue}
+        queue={repertoireQueue ?? []}
+        onResult={recordRepertoireReview}
+        onClose={() => setRepertoireQueue(null)}
       />
 
       {/* Help Dialog */}

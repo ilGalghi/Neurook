@@ -6,9 +6,11 @@ import { mainLineFrom, openingFamily } from '@/lib/chess/openingExplorer';
 import { analyzeEndgames, type EndgameEntry } from '@/lib/chess/endgames';
 import { ENDGAME_DEMOS } from '@/lib/chess/endgameDemos';
 import { OPENING_IDEAS, suggestionsFor } from '@/lib/chess/openingIdeas';
-import { Chip, CircularProgress, Icon, LinearProgress, SegmentedButton } from '@/components/m3';
+import { Button, Chip, CircularProgress, Icon, LinearProgress, SegmentedButton } from '@/components/m3';
 import { LinePlayer } from './LinePlayer';
 import { cn } from '@/lib/utils';
+import { localOpeningName } from '@/lib/chess/openingNames';
+import { usePlayerStats } from '@/hooks/usePlayerStats';
 
 interface TheoryPanelProps {
     explorer: ExplorerResult | null;
@@ -59,6 +61,8 @@ const useIdea = (name: string) => {
 const OpeningDetails = ({ s, playerColor }: { s: MainOpeningState; playerColor: 'w' | 'b' }) => {
     const { t } = useTranslation();
     const idea = useIdea(s.opening.name);
+    const { stats, addToRepertoire, removeFromRepertoire } = usePlayerStats();
+    const inRepertoire = (stats.repertoire ?? []).some(e => e.name === s.opening.name);
     return (
         <div className="flex flex-col gap-3 pt-1 animate-fade-in sm:flex-row sm:items-start" onClick={e => e.stopPropagation()}>
             <LinePlayer moves={s.opening.moves} orientation={playerColor} className="w-full max-w-[220px] shrink-0 self-center sm:self-start" />
@@ -67,6 +71,15 @@ const OpeningDetails = ({ s, playerColor }: { s: MainOpeningState; playerColor: 
                 {s.status === 'setup' && s.missing && (
                     <p className="text-body-small opacity-80">{t('theorySetupMissing')}: <span className="font-mono">{s.missing.join(' · ')}</span></p>
                 )}
+                <Button
+                    size="sm"
+                    variant={inRepertoire ? 'tonal' : 'outlined'}
+                    icon={inRepertoire ? 'bookmark' : 'bookmark_add'}
+                    className="self-start"
+                    onClick={() => (inRepertoire ? removeFromRepertoire(s.opening.name) : addToRepertoire(s.opening.name, s.opening.owner))}
+                >
+                    {inRepertoire ? t('repertoireInRepertoire') : t('repertoireAdd')}
+                </Button>
             </div>
         </div>
     );
@@ -95,7 +108,7 @@ const OpeningRow = ({ s, expanded, onToggle, myTurn, playerColor, engineMatch }:
             )}
         >
             <div className="flex w-full items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-label-large">{s.opening.name}</span>
+                <span className="min-w-0 flex-1 truncate text-label-large">{localOpeningName(s.opening.name)}</span>
                 <span className="font-mono text-label-small opacity-70">{s.opening.eco}</span>
                 {reached && <Icon name="check_circle" filled size={18} />}
                 {engineMatch && <StockfishBadge />}
@@ -205,7 +218,7 @@ const LineCard = ({ title, icon, name, startFen, moves, idea, next, engineAgrees
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                 <LinePlayer key={`${startFen}-${moves.join(' ')}`} fen={startFen} moves={moves} orientation={playerColor} className="w-full max-w-[200px] shrink-0 self-center sm:self-start" />
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <p className="text-title-medium">{name}</p>
+                    <p className="text-title-medium">{localOpeningName(name)}</p>
                     {idea && <p className="text-body-medium opacity-90">{idea}</p>}
                     {engineAgrees && (
                         <p className="flex items-center gap-1.5 text-body-small"><StockfishBadge /> {t('theoryEngineAgrees')}</p>
@@ -316,8 +329,8 @@ export const TheoryPanel = ({ explorer, fen, playerColor, plies, rating, history
                     <div className="flex items-center gap-2 py-2 text-primary"><CircularProgress size={18} /><span className="text-body-small text-on-surface-variant">{t('loading')}</span></div>
                 ) : explorer.current ? (
                     <div className="rounded-lg bg-primary-container px-4 py-3 text-on-primary-container">
-                        <p className="text-label-small opacity-80">{explorer.current.eco} · {openingFamily(explorer.current.name)}</p>
-                        <p className="text-title-medium">{explorer.current.name}</p>
+                        <p className="text-label-small opacity-80">{explorer.current.eco} · {localOpeningName(openingFamily(explorer.current.name))}</p>
+                        <p className="text-title-medium">{localOpeningName(explorer.current.name)}</p>
                         {explorer.outOfBook && <p className="mt-1 text-body-small opacity-80">{t('theoryOutOfBook')}</p>}
                     </div>
                 ) : (
@@ -342,11 +355,11 @@ export const TheoryPanel = ({ explorer, fen, playerColor, plies, rating, history
                                             setBookPick(picked ? null : b.san);
                                             onPreview(picked ? null : b.uci ?? null);
                                         }}
-                                        title={b.name}
+                                        title={localOpeningName(b.name)}
                                         className={cn('max-w-full', engine && !picked && 'border-primary ring-1 ring-primary')}
                                     >
                                         <span className="font-mono">{b.san}</span>
-                                        <span className="truncate text-body-small opacity-75">{openingFamily(b.name)}</span>
+                                        <span className="truncate text-body-small opacity-75">{localOpeningName(openingFamily(b.name))}</span>
                                         {engine && <StockfishBadge />}
                                     </Chip>
                                 );

@@ -21,6 +21,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import { ChatInterface, type ChatMessage } from '@/components/AI/ChatInterface';
 import { Button, Card, CircularProgress, FullScreenDialog, Icon, IconButton, Markdown } from '@/components/m3';
 import { cn } from '@/lib/utils';
+import { localOpeningName } from '@/lib/chess/openingNames';
 
 const ANNOTATION_COLOR: Record<string, string> = {
     '??': 'text-error',
@@ -378,7 +379,7 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
                             {t('reportMoves', { count: Math.ceil(moves.length / 2) })}
                             {difficulty !== undefined && ` · Stockfish ${difficultyLabel(difficulty, t)}`}
                         </p>
-                        {openingName && <p className="mt-0.5 truncate text-body-small opacity-80">📖 {openingName}</p>}
+                        {openingName && <p className="mt-0.5 truncate text-body-small opacity-80">📖 {localOpeningName(openingName)}</p>}
                     </div>
                 </Card>
 

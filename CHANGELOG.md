@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-11-22
+
+### Added
+- **Guess my ELO**: a fifth option in onboarding for players who don't know their level. It starts a calibration game against Stockfish level 5 (≈1225 ELO) with the best-move arrow and hints turned off; at the end the app estimates the rating from the moves (accuracy and average centipawn loss in positions that were still open, plus the result against the opponent's strength), sets it as the starting rating and adapts the opponent level. It uses Stockfish, so it works offline and without a Gemini key. Until the game is played, Home shows a card to start or resume it and the rating reads "?".
+- **Personal repertoire with spaced repetition**: in onboarding (for every level except Beginner) you pick the openings you play with White and Black. Home shows how many are due and opens the review: you play your side of each line from memory, the opponent's moves are played for you, and a wrong move shows the book move with an arrow. Perfect lines come back after 1, 2, 4, 8, 16 and then 32 days; lines with mistakes come back after 10 minutes. The repertoire can be edited at any time in Profile (with per-line state and "review now") and from the Theory tab ("Add to repertoire" on every main opening).
+- **Stats per opening**: a Profile card with games, wins/draws/losses, score and average accuracy for every opening family played. Games are recorded with their opening from this version on.
+
+### Changed
+- **Opening names translated** into Italian and Spanish in Theory, Analysis, the game top bar, Home, reports, chat and notifications (e.g. "Difesa Siciliana: Variante Najdorf", "Defensa Siciliana: Variante Najdorf"). Proper names stay as they are; the AI still receives the original English names.
+
 ## [0.5.3] - 2026-11-22
 
 ### Changed

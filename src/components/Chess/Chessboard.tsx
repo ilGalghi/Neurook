@@ -19,6 +19,7 @@ import type { EngineEvaluation } from '@/hooks/useStockfish';
 import { audioService } from '@/lib/audio';
 import { hapticsService } from '@/lib/haptics';
 import { DEFAULT_HINT_STRENGTH, getHintStrengthLevel } from '@/lib/chess/hintStrength';
+import { localOpeningName } from '@/lib/chess/openingNames';
 
 // Promotion piece options
 const PROMOTION_PIECES: { piece: PieceSymbol; unicode: { w: string; b: string } }[] = [
@@ -72,6 +73,8 @@ interface ChessboardProps {
     onOpeningChange?: (opening: OpeningLine | null, exactMatch: boolean) => void;
     /** Leaves the board and goes back to the games list. */
     onExitGame?: () => void;
+    /** "Guess my ELO" calibration game: shows a banner. */
+    calibration?: boolean;
 }
 
 interface PendingPromotion {
@@ -109,6 +112,7 @@ export const Chessboard = ({
     renderSidePanel,
     onOpeningChange,
     onExitGame,
+    calibration,
 }: ChessboardProps) => {
     const engineColor = playerColor === 'w' ? 'b' : 'w';
     const { t } = useTranslation();
@@ -1025,7 +1029,7 @@ export const Chessboard = ({
                     <div className="-ml-2 flex items-center gap-1">
                         {onExitGame && <IconButton icon="arrow_back" label={t('myGames')} onClick={onExitGame} />}
                         <div className={cn('min-w-0 flex-1', !onExitGame && 'pl-2')}>
-                            <div className="truncate text-title-medium text-on-surface">{openingName || t('startPosition')}</div>
+                            <div className="truncate text-title-medium text-on-surface">{openingName ? localOpeningName(openingName) : t('startPosition')}</div>
                             <div className="truncate text-body-small text-on-surface-variant">
                                 {gameOverReason ? gameOverTitle : `${t('move')} ${displayFen.split(' ')[5] ?? 1}`}
                                 {reviewIndex !== null && ` · ${t('reviewMode', 'Revisione')}`}
@@ -1059,8 +1063,14 @@ export const Chessboard = ({
                 <div className="min-h-4 flex-[3] lg:hidden" aria-hidden />
                 <div
                     className="flex w-full max-w-[640px] flex-col gap-2 lg:max-w-[min(720px,calc(100dvh-220px-var(--extra-rows)))]"
-                    style={{ '--extra-rows': `${(reviewIndex !== null ? 56 : 0) + (gameOverReason && onShowReport ? 48 : 0)}px` } as React.CSSProperties}
+                    style={{ '--extra-rows': `${(reviewIndex !== null ? 56 : 0) + (gameOverReason && onShowReport ? 48 : 0) + (calibration && !gameOverReason ? 52 : 0)}px` } as React.CSSProperties}
                 >
+                    {calibration && !gameOverReason && (
+                        <div className="flex items-center gap-3 rounded-lg bg-secondary-container px-4 py-2.5 text-on-secondary-container">
+                            <Icon name="psychology" size={22} />
+                            <span className="flex-1 text-body-medium">{t('calibrationBanner')}</span>
+                        </div>
+                    )}
                     <GameHeader
                         difficulty={difficulty}
                         gameActive={gameActive}
@@ -1182,7 +1192,7 @@ export const Chessboard = ({
                             disabled={reviewIndex === null}
                         />
                         <div className="flex-1" />
-                        {!showBestMove && (
+                        {!showBestMove && !calibration && (
                             <IconButton
                                 icon="lightbulb"
                                 variant="tonal"

@@ -5,63 +5,88 @@ import { DEFAULT_ANALYSIS_MODEL, DEFAULT_CHAT_MODEL, geminiService } from '@/lib
 import { useGeminiModels } from '@/lib/ai/useGeminiModels';
 import { Button, Icon, IconButton, Radio, SelectField, TextField, type IconName } from '@/components/m3';
 import { cn } from '@/lib/utils';
+import { RepertoirePicker } from '@/components/Repertoire/RepertoirePicker';
+import { CALIBRATION_DIFFICULTY } from '@/lib/chess/eloEstimate';
+
+type LevelId = 'beginner' | 'casual' | 'intermediate' | 'advanced' | 'guess';
 
 interface ExperienceLevel {
+    id: LevelId;
     difficulty: number;
-    rating: number;
+    /** null = unknown, estimated by the calibration game. */
+    rating: number | null;
     icon: IconName;
     labelKey: string;
     descKey: string;
 }
 
 const EXPERIENCE_LEVELS: ExperienceLevel[] = [
-    { difficulty: 0,  rating: 800,  icon: 'chess_pawn',   labelKey: 'expBeginner',     descKey: 'expBeginnerDesc'     },
-    { difficulty: 5,  rating: 1200, icon: 'chess_knight', labelKey: 'expCasual',       descKey: 'expCasualDesc'       },
-    { difficulty: 10, rating: 1600, icon: 'chess_king',   labelKey: 'expIntermediate', descKey: 'expIntermediateDesc' },
-    { difficulty: 15, rating: 2000, icon: 'trophy',       labelKey: 'expAdvanced',     descKey: 'expAdvancedDesc'     },
+    { id: 'beginner',     difficulty: 0,  rating: 800,  icon: 'chess_pawn',   labelKey: 'expBeginner',     descKey: 'expBeginnerDesc'     },
+    { id: 'casual',       difficulty: 5,  rating: 1200, icon: 'chess_knight', labelKey: 'expCasual',       descKey: 'expCasualDesc'       },
+    { id: 'intermediate', difficulty: 10, rating: 1600, icon: 'chess_king',   labelKey: 'expIntermediate', descKey: 'expIntermediateDesc' },
+    { id: 'advanced',     difficulty: 15, rating: 2000, icon: 'trophy',       labelKey: 'expAdvanced',     descKey: 'expAdvancedDesc'     },
+    { id: 'guess',        difficulty: CALIBRATION_DIFFICULTY, rating: null, icon: 'psychology', labelKey: 'expGuess', descKey: 'expGuessDesc' },
 ];
 
+type Step = 'name' | 'level' | 'repertoire' | 'ai';
 
 interface OnboardingScreenProps {
-    onComplete: () => void;
+    /** calibrate: start the "Guess my ELO" game right away. */
+    onComplete: (opts: { calibrate: boolean }) => void;
 }
 
 export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
     const { t } = useTranslation();
-    const { setPlayerName, setOnboardingComplete, setDefaultDifficulty, setInitialRating } = usePlayerStats();
+    const { setPlayerName, setOnboardingComplete, setDefaultDifficulty, setInitialRating, setCalibrationPending, setRepertoire } = usePlayerStats();
     const [name, setName] = useState('');
-    const [step, setStep] = useState<1 | 2 | 3>(1);
-    const [selectedDifficulty, setSelectedDifficulty] = useState<number | null>(null);
+    const [stepIndex, setStepIndex] = useState(0);
+    const [levelId, setLevelId] = useState<LevelId | null>(null);
+    const [repertoire, setRepertoireDraft] = useState<Map<string, 'w' | 'b'>>(new Map());
     const [isAnimating, setIsAnimating] = useState(false);
     const [apiKey, setApiKey] = useState('');
     const [showKey, setShowKey] = useState(false);
     const [defaultModel, setDefaultModel] = useState(DEFAULT_CHAT_MODEL);
     const [analysisModel, setAnalysisModel] = useState(DEFAULT_ANALYSIS_MODEL);
-    const { models: availableModels } = useGeminiModels(step === 3 ? apiKey : '');
+    // The repertoire step is skipped for beginners (no openings to choose yet)
+    const steps: Step[] = ['name', 'level', ...(levelId === 'beginner' ? [] : ['repertoire' as const]), 'ai'];
+    const step = steps[stepIndex];
+    const total = steps.length;
+    const next = () => setStepIndex(i => Math.min(i + 1, total - 1));
+    const { models: availableModels } = useGeminiModels(step === 'ai' ? apiKey : '');
 
     const handleNameContinue = () => {
-        if (name.trim()) setStep(2);
+        if (name.trim()) next();
     };
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === 'Enter' && name.trim()) handleNameContinue();
     };
 
-    const handleLevelSelect = (difficulty: number) => {
-        setSelectedDifficulty(difficulty);
+    const handleLevelContinue = () => {
+        if (levelId !== null) next();
     };
 
-    const handleLevelContinue = () => {
-        if (selectedDifficulty !== null) setStep(3);
+    const toggleRepertoire = (opening: string, owner: 'w' | 'b') => {
+        setRepertoireDraft(prev => {
+            const m = new Map(prev);
+            if (m.has(opening)) m.delete(opening); else m.set(opening, owner);
+            return m;
+        });
     };
 
     const handleComplete = (skipKey = false) => {
-        if (selectedDifficulty === null) return;
-        const level = EXPERIENCE_LEVELS.find(l => l.difficulty === selectedDifficulty)!;
+        if (levelId === null) return;
+        const level = EXPERIENCE_LEVELS.find(l => l.id === levelId)!;
+        const calibrate = level.rating === null;
         setIsAnimating(true);
         setPlayerName(name.trim());
-        setDefaultDifficulty(selectedDifficulty);
-        setInitialRating(level.rating);
+        setDefaultDifficulty(level.difficulty);
+        // Provisional rating until the calibration game is played
+        setInitialRating(level.rating ?? 1200);
+        setCalibrationPending(calibrate);
+        if (levelId !== 'beginner' && repertoire.size) {
+            setRepertoire([...repertoire].map(([n, owner]) => ({ name: n, owner })));
+        }
         setOnboardingComplete();
 
         if (!skipKey && apiKey.trim()) {
@@ -71,13 +96,14 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
             geminiService.init(apiKey.trim(), defaultModel, analysisModel);
         }
 
-        setTimeout(() => onComplete(), 300);
+        setTimeout(() => onComplete({ calibrate }), 300);
     };
 
-    const stepTitles: Record<1 | 2 | 3, { title: string; subtitle?: string }> = {
-        1: { title: t('whatsYourName') },
-        2: { title: t('expLevelQuestion'), subtitle: t('expLevelHonest') },
-        3: { title: t('aiKeyStep'), subtitle: t('aiKeyOptional') },
+    const stepTitles: Record<Step, { title: string; subtitle?: string }> = {
+        name: { title: t('whatsYourName') },
+        level: { title: t('expLevelQuestion'), subtitle: t('expLevelHonest') },
+        repertoire: { title: t('repertoireStep'), subtitle: t('repertoireStepDesc') },
+        ai: { title: t('aiKeyStep'), subtitle: t('aiKeyOptional') },
     };
 
     return (
@@ -93,26 +119,26 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
             <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-6 pb-6">
                 {/* Top bar: back + step indicator */}
                 <div className="flex h-16 items-center gap-2">
-                    {step > 1 ? (
-                        <IconButton icon="arrow_back" label={t('goBack')} onClick={() => setStep((step - 1) as 1 | 2)} className="-ml-2" />
+                    {stepIndex > 0 ? (
+                        <IconButton icon="arrow_back" label={t('goBack')} onClick={() => setStepIndex(i => i - 1)} className="-ml-2" />
                     ) : <div className="size-10" />}
-                    <div className="flex flex-1 items-center gap-1.5" aria-label={t('stepOf', { step, total: 3 })}>
-                        {[1, 2, 3].map(i => (
+                    <div className="flex flex-1 items-center gap-1.5" aria-label={t('stepOf', { step: stepIndex + 1, total })}>
+                        {steps.map((s, i) => (
                             <span
-                                key={i}
+                                key={s}
                                 className={cn(
                                     'h-1.5 flex-1 rounded-full transition-colors duration-500',
-                                    i <= step ? 'bg-primary' : 'bg-secondary-container',
+                                    i <= stepIndex ? 'bg-primary' : 'bg-secondary-container',
                                 )}
                             />
                         ))}
                     </div>
-                    <span className="w-10 text-right text-label-medium text-on-surface-variant">{step}/3</span>
+                    <span className="w-10 text-right text-label-medium text-on-surface-variant">{stepIndex + 1}/{total}</span>
                 </div>
 
                 {/* Hero */}
                 <div key={`hero-${step}`} className="flex animate-page-in flex-col gap-6 pt-6">
-                    {step === 1 && (
+                    {step === 'name' && (
                         <div className="flex flex-col gap-5">
                             <div className="relative w-fit">
                                 <div className="flex size-24 items-center justify-center rounded-xl bg-primary-container">
@@ -130,14 +156,14 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                     )}
 
                     <div>
-                        <h2 className={cn(step === 1 ? 'text-title-large' : 'text-headline-medium', 'text-on-surface')}>{stepTitles[step].title}</h2>
+                        <h2 className={cn(step === 'name' ? 'text-title-large' : 'text-headline-medium', 'text-on-surface')}>{stepTitles[step].title}</h2>
                         {stepTitles[step].subtitle && (
                             <p className="mt-1 text-body-medium text-on-surface-variant">{stepTitles[step].subtitle}</p>
                         )}
                     </div>
 
                     {/* Step 1 — Name */}
-                    {step === 1 && (
+                    {step === 'name' && (
                         <TextField
                             label={t('nameLabel')}
                             leadingIcon="person"
@@ -151,17 +177,18 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                     )}
 
                     {/* Step 2 — Experience level */}
-                    {step === 2 && (
+                    {step === 'level' && (
                         <div role="radiogroup" className="flex flex-col gap-2">
                             {EXPERIENCE_LEVELS.map((level) => {
-                                const selected = selectedDifficulty === level.difficulty;
+                                const selected = levelId === level.id;
                                 return (
                                     <button
-                                        key={level.difficulty}
+                                        key={level.id}
                                         type="button"
                                         role="radio"
                                         aria-checked={selected}
-                                        onClick={() => handleLevelSelect(level.difficulty)}
+                                        data-level={level.id}
+                                        onClick={() => setLevelId(level.id)}
                                         className={cn(
                                             'state-layer flex w-full items-center gap-4 rounded-lg p-4 text-left transition-colors duration-200',
                                             selected ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container text-on-surface',
@@ -173,7 +200,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                                         <div className="min-w-0 flex-1">
                                             <div className="flex items-center gap-2">
                                                 <span className="text-title-medium">{t(level.labelKey)}</span>
-                                                <span className="font-mono text-label-medium opacity-70">ELO {level.rating}</span>
+                                                <span className="font-mono text-label-medium opacity-70">ELO {level.rating ?? '?'}</span>
                                             </div>
                                             <p className={cn('text-body-medium', selected ? 'opacity-80' : 'text-on-surface-variant')}>{t(level.descKey)}</p>
                                         </div>
@@ -184,8 +211,13 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                         </div>
                     )}
 
-                    {/* Step 3 — API Key */}
-                    {step === 3 && (
+                    {/* Repertoire (not for beginners) */}
+                    {step === 'repertoire' && (
+                        <RepertoirePicker selected={new Set(repertoire.keys())} onToggle={toggleRepertoire} />
+                    )}
+
+                    {/* API Key */}
+                    {step === 'ai' && (
                         <div className="flex flex-col gap-4">
                             <TextField
                                 label={t('apiKeyLabel')}
@@ -247,17 +279,27 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
 
                 {/* Bottom actions */}
                 <div className="flex items-center justify-end gap-2 pt-8">
-                    {step === 1 && (
+                    {step === 'name' && (
                         <Button size="lg" trailingIcon="chevron_right" onClick={handleNameContinue} disabled={!name.trim()} className="pr-6">
                             {t('continue')}
                         </Button>
                     )}
-                    {step === 2 && (
-                        <Button size="lg" trailingIcon="chevron_right" onClick={handleLevelContinue} disabled={selectedDifficulty === null} className="pr-6">
+                    {step === 'level' && (
+                        <Button size="lg" trailingIcon="chevron_right" onClick={handleLevelContinue} disabled={levelId === null} className="pr-6">
                             {t('continue')}
                         </Button>
                     )}
-                    {step === 3 && (
+                    {step === 'repertoire' && (
+                        <>
+                            {repertoire.size === 0 && (
+                                <Button variant="text" size="lg" onClick={next} className="px-4">{t('aiKeySkip')}</Button>
+                            )}
+                            <Button size="lg" trailingIcon="chevron_right" onClick={next} disabled={repertoire.size === 0} className="pr-6">
+                                {repertoire.size ? t('repertoireContinue', { count: repertoire.size }) : t('continue')}
+                            </Button>
+                        </>
+                    )}
+                    {step === 'ai' && (
                         <>
                             <Button variant="text" size="lg" onClick={() => handleComplete(true)} className="px-4">
                                 {t('aiKeySkip')}

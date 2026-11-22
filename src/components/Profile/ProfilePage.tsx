@@ -34,6 +34,8 @@ import {
     type IconName,
 } from '@/components/m3';
 import { cn } from '@/lib/utils';
+import { OpeningStatsCard } from './OpeningStatsCard';
+import { RepertoireCard } from './RepertoireCard';
 
 interface Achievement {
     id: string;
@@ -463,6 +465,12 @@ export const ProfilePage: React.FC = () => {
                     </div>
                 )}
             </Card>
+
+            {/* Stats per opening */}
+            <OpeningStatsCard history={stats.gameHistory} />
+
+            {/* Opening repertoire */}
+            <RepertoireCard />
 
             {/* Rating Goal */}
             <Card variant="filled" className="flex flex-col gap-4 rounded-xl bg-surface-container p-5 [--field-bg:var(--md-sys-color-surface-container)]">

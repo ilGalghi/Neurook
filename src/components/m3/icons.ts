@@ -167,6 +167,14 @@ import wallpaperIcon from '@material-symbols/svg-400/rounded/wallpaper.svg?raw';
 import wallpaperIconFill from '@material-symbols/svg-400/rounded/wallpaper-fill.svg?raw';
 import translateIcon from '@material-symbols/svg-400/rounded/translate.svg?raw';
 import translateIconFill from '@material-symbols/svg-400/rounded/translate-fill.svg?raw';
+import bookmarkIcon from '@material-symbols/svg-400/rounded/bookmark.svg?raw';
+import bookmarkIconFill from '@material-symbols/svg-400/rounded/bookmark-fill.svg?raw';
+import bookmarkAddIcon from '@material-symbols/svg-400/rounded/bookmark_add.svg?raw';
+import bookmarkAddIconFill from '@material-symbols/svg-400/rounded/bookmark_add-fill.svg?raw';
+import eventRepeatIcon from '@material-symbols/svg-400/rounded/event_repeat.svg?raw';
+import eventRepeatIconFill from '@material-symbols/svg-400/rounded/event_repeat-fill.svg?raw';
+import hourglassEmptyIcon from '@material-symbols/svg-400/rounded/hourglass_empty.svg?raw';
+import hourglassEmptyIconFill from '@material-symbols/svg-400/rounded/hourglass_empty-fill.svg?raw';
 
 export const ICONS = {
     home: [home, homeFill],
@@ -251,6 +259,10 @@ export const ICONS = {
     recommend: [recommendIcon, recommendIconFill],
     wallpaper: [wallpaperIcon, wallpaperIconFill],
     translate: [translateIcon, translateIconFill],
+    bookmark: [bookmarkIcon, bookmarkIconFill],
+    bookmark_add: [bookmarkAddIcon, bookmarkAddIconFill],
+    event_repeat: [eventRepeatIcon, eventRepeatIconFill],
+    hourglass_empty: [hourglassEmptyIcon, hourglassEmptyIconFill],
 } as const;
 
 export type IconName = keyof typeof ICONS;

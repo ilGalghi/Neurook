@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import { storageService } from '@/lib/storage';
+import { newEntry, reviewEntry, type RepertoireEntry } from '@/lib/chess/repertoire';
 
 // Legacy key from the old app name (Caissa Node): keep it, or saved data is lost.
 const PLAYER_STATS_KEY = 'caissa_player_stats';
@@ -29,6 +30,23 @@ export interface GameHistoryEntry {
     playerColor: 'w' | 'b';
     lossPhase?: 'opening' | 'middlegame' | 'endgame' | 'tactical';
     reason?: string; // checkmate, stalemate, resign, etc.
+    /** Deepest named opening reached (canonical English name). */
+    opening?: string;
+    /** First game played to estimate the rating ("Guess my ELO"). */
+    calibration?: boolean;
+}
+
+export interface GameResultStats {
+    accuracy: number;
+    blunders: number;
+    lossPhase?: keyof GamePhaseLosses;
+    totalMoves?: number;
+    playerColor?: 'w' | 'b';
+    reason?: string;
+    sessionId?: string;
+    opening?: string;
+    /** Calibration game: set the rating to this estimate instead of the usual ELO update. */
+    estimatedRating?: number;
 }
 
 export interface PlayerStats {
@@ -53,6 +71,10 @@ export interface PlayerStats {
     gameHistory?: GameHistoryEntry[];
     defaultDifficulty?: number;
     ratingGoal?: number;
+    /** "Guess my ELO" chosen in onboarding and the calibration game not played yet. */
+    calibrationPending?: boolean;
+    /** Opening repertoire with spaced-repetition state. */
+    repertoire?: RepertoireEntry[];
 }
 
 const DEFAULT_STATS: PlayerStats = {
@@ -117,7 +139,12 @@ interface PlayerStatsContextType {
     isLoaded: boolean;
     setPlayerName: (name: string) => void;
     setAvatar: (avatarId: string, colorId: string) => void;
-    recordGameResult: (result: 'win' | 'loss' | 'draw', difficulty: number, gameStats?: { accuracy: number; blunders: number; lossPhase?: keyof GamePhaseLosses; totalMoves?: number; playerColor?: 'w' | 'b'; reason?: string; sessionId?: string }) => void;
+    recordGameResult: (result: 'win' | 'loss' | 'draw', difficulty: number, gameStats?: GameResultStats) => void;
+    setCalibrationPending: (pending: boolean) => void;
+    setRepertoire: (entries: { name: string; owner: 'w' | 'b' }[]) => void;
+    addToRepertoire: (name: string, owner: 'w' | 'b') => void;
+    removeFromRepertoire: (name: string) => void;
+    recordRepertoireReview: (name: string, perfect: boolean) => void;
     resetStats: () => void;
     setOnboardingComplete: () => void;
     setDefaultDifficulty: (difficulty: number) => void;
@@ -173,12 +200,13 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
     const recordGameResult = useCallback((
         result: 'win' | 'loss' | 'draw',
         difficulty: number,
-        gameStats?: { accuracy: number; blunders: number; lossPhase?: keyof GamePhaseLosses; totalMoves?: number; playerColor?: 'w' | 'b'; reason?: string; sessionId?: string }
+        gameStats?: GameResultStats
     ) => {
         console.log('Recording game result:', result, 'difficulty:', difficulty, 'gameStats:', gameStats);
         setStats(prev => {
             const opponentElo = difficultyToElo(difficulty);
-            const newRating = calculateNewRating(prev.currentRating, opponentElo, result);
+            const calibrated = gameStats?.estimatedRating !== undefined;
+            const newRating = calibrated ? gameStats!.estimatedRating! : calculateNewRating(prev.currentRating, opponentElo, result);
             
             let newStreak = prev.currentStreak;
             let newLongestStreak = prev.longestStreak;
@@ -232,7 +260,9 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
                 losses: prev.losses + (result === 'loss' ? 1 : 0),
                 draws: prev.draws + (result === 'draw' ? 1 : 0),
                 currentRating: newRating,
-                bestRating: Math.max(prev.bestRating, newRating),
+                // The provisional rating before calibration is not a real best
+                bestRating: calibrated ? newRating : Math.max(prev.bestRating, newRating),
+                calibrationPending: calibrated ? false : prev.calibrationPending,
                 currentStreak: newStreak,
                 longestStreak: newLongestStreak,
                 ratingHistory: newHistory,
@@ -253,6 +283,8 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
                         playerColor: gameStats?.playerColor || 'w',
                         lossPhase: gameStats?.lossPhase,
                         reason: gameStats?.reason,
+                        opening: gameStats?.opening,
+                        calibration: calibrated || undefined,
                     } as GameHistoryEntry
                 ].slice(-100) // Keep last 100 games
             };
@@ -292,8 +324,33 @@ export const PlayerStatsProvider: React.FC<{ children: ReactNode }> = ({ childre
         setStats(prev => ({ ...prev, ratingGoal: goal }));
     }, []);
 
+    const setCalibrationPending = useCallback((pending: boolean) => {
+        setStats(prev => ({ ...prev, calibrationPending: pending }));
+    }, []);
+
+    /** Replaces the repertoire, keeping the review state of openings already in it. */
+    const setRepertoire = useCallback((entries: { name: string; owner: 'w' | 'b' }[]) => {
+        setStats(prev => {
+            const old = new Map((prev.repertoire ?? []).map(e => [e.name, e]));
+            return { ...prev, repertoire: entries.map(e => old.get(e.name) ?? newEntry(e.name, e.owner)) };
+        });
+    }, []);
+
+    const addToRepertoire = useCallback((name: string, owner: 'w' | 'b') => {
+        setStats(prev => (prev.repertoire ?? []).some(e => e.name === name) ? prev
+            : { ...prev, repertoire: [...(prev.repertoire ?? []), newEntry(name, owner)] });
+    }, []);
+
+    const removeFromRepertoire = useCallback((name: string) => {
+        setStats(prev => ({ ...prev, repertoire: (prev.repertoire ?? []).filter(e => e.name !== name) }));
+    }, []);
+
+    const recordRepertoireReview = useCallback((name: string, perfect: boolean) => {
+        setStats(prev => ({ ...prev, repertoire: (prev.repertoire ?? []).map(e => e.name === name ? reviewEntry(e, perfect) : e) }));
+    }, []);
+
     return (
-        <PlayerStatsContext.Provider value={{ stats, isLoaded, setPlayerName, setAvatar, recordGameResult, resetStats, setOnboardingComplete, setDefaultDifficulty, setInitialRating, setRatingGoal }}>
+        <PlayerStatsContext.Provider value={{ stats, isLoaded, setPlayerName, setAvatar, recordGameResult, resetStats, setOnboardingComplete, setDefaultDifficulty, setInitialRating, setRatingGoal, setCalibrationPending, setRepertoire, addToRepertoire, removeFromRepertoire, recordRepertoireReview }}>
             {children}
         </PlayerStatsContext.Provider>
     );

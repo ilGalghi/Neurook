@@ -16,13 +16,15 @@ export interface GameSession {
     createdAt: number;
     updatedAt: number;
     reportData?: any[]; // MoveReportData[] — stored after game ends
+    /** "Guess my ELO" calibration game. */
+    calibration?: boolean;
 }
 
 interface GameSessionsContextType {
     sessions: GameSession[];
     currentSessionId: string | null;
     isLoaded: boolean;
-    createSession: (difficulty: number, playerColor?: 'w' | 'b') => GameSession;
+    createSession: (difficulty: number, playerColor?: 'w' | 'b', extra?: Partial<GameSession>) => GameSession;
     updateSession: (id: string, updates: Partial<GameSession>) => void;
     deleteSession: (id: string) => void;
     setCurrentSession: (id: string | null) => void;
@@ -65,8 +67,9 @@ export const GameSessionsProvider: React.FC<{ children: ReactNode }> = ({ childr
     }, [sessions, isLoaded]);
 
     // Create a new game session
-    const createSession = useCallback((difficulty: number, playerColor: 'w' | 'b' = 'w'): GameSession => {
+    const createSession = useCallback((difficulty: number, playerColor: 'w' | 'b' = 'w', extra?: Partial<GameSession>): GameSession => {
         const newSession: GameSession = {
+            ...extra,
             id: generateId(),
             fen: INITIAL_FEN,
             pgn: '',

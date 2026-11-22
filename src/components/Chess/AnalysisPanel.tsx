@@ -7,6 +7,7 @@ import { aiErrorMessage } from '@/lib/ai/errors';
 import { Button, Icon, LinearProgress, Markdown } from '@/components/m3';
 import { getPlayerEval, winPctFromCp } from '@/lib/chess/eval';
 import { cn } from '@/lib/utils';
+import { localOpeningName } from '@/lib/chess/openingNames';
 
 export interface LastMoveInfo {
     san: string;
@@ -188,7 +189,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
                     {openingName && (
                         <>
                             <dt className="text-on-surface-variant">{t('posOpening')}</dt>
-                            <dd className="truncate">{openingName}</dd>
+                            <dd className="truncate">{localOpeningName(openingName)}</dd>
                         </>
                     )}
                 </dl>
