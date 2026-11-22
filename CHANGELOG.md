@@ -25,6 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stringhe hardcoded in inglese tradotte (chat tutor, tempi relativi delle partite, dialog avatar, livelli di difficoltà).
 - Il rilevamento delle aperture non aggiorna più lo stato durante il render (spostato in un effect).
 
+### Security / Dependencies
+- **0 vulnerabilità** su `npm audit` (prima 22, di cui 1 critica e 6 alte).
+- **Electron 39 → 45** (il binario ora si scarica al primo avvio, nessun postinstall da approvare).
+- **Traduzioni incluse nel bundle** (`src/locales`) al posto di `i18next-http-backend`: nessuna richiesta di rete, funzionano offline e sono pronte al primo render.
+- Rimosse dipendenze inutilizzate: `electron-builder`, `@capacitor/assets` (si usa on-demand con `npx @capacitor/assets generate`), `concurrently`, `autoprefixer` (superfluo con Tailwind v4), `i18next-http-backend`.
+- `allowScripts` in `package.json`: approvato solo `esbuild`.
+
 ## [0.0.18] - 2026-04-25
 
 ### Added

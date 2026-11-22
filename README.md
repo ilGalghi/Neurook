@@ -82,7 +82,7 @@ Caissa-Node/
 │   ├── components/
 │   │   ├── AI/         # AI Chat interface
 │   │   ├── Chess/      # Chessboard & Analysis
-│   │   └── ui/         # UI components
+│   │   └── m3/         # Material 3 components
 │   ├── hooks/          # Custom React hooks
 │   ├── lib/            # Utilities & services
 │   └── locales/        # Translation files

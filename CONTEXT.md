@@ -42,7 +42,6 @@ The application allows users to play against the **Stockfish** chess engine (run
   - **`locales/`**: i18n translation files.
 - **`public/`**: Static assets.
   - `stockfish/`: Contains the Stockfish WASM binaries/scripts.
-  - `locales/`: Translation JSONs.
 
 ## 4. Architecture & Data Flow
 1.  **Electron Main Process**: Launches the browser window and loads the Vite app.
