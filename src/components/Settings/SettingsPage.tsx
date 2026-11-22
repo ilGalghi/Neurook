@@ -26,6 +26,7 @@ import {
     type IconName,
 } from '@/components/m3';
 import { cn } from '@/lib/utils';
+import { LANGUAGES, LANGUAGE_NAMES, getLanguagePref, setLanguagePref, systemLanguage, type LanguagePref } from '@/i18n';
 
 
 // Versione dell'app, iniettata da Vite a partire da package.json
@@ -70,7 +71,7 @@ const BlockLabel = ({ title, desc }: { title: React.ReactNode; desc?: React.Reac
 );
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setShowBestMove, hintStrength, setHintStrength, annotationsEnabled, setAnnotationsEnabled, annotationMode, setAnnotationMode, onOpenHelp }) => {
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
     const { mode: theme, setMode: setTheme, seed, setSeed, systemAccent, boardTheme, setBoardTheme, isDark } = useTheme();
     const [soundEnabled, setSoundEnabled] = useState(!audioService.isMuted());
     const [hapticsEnabled, setHapticsEnabled] = useState(hapticsService.isEnabled());
@@ -116,8 +117,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
         hapticsService.setEnabled(hapticsEnabled);
     }, [hapticsEnabled]);
 
-    const changeLanguage = (value: string) => {
-        i18n.changeLanguage(value);
+    const [languagePref, setLanguagePrefState] = useState<LanguagePref>(getLanguagePref);
+    const changeLanguage = (value: LanguagePref) => {
+        setLanguagePrefState(value);
+        setLanguagePref(value);
     };
 
     // Material You swatches: each shows primary / secondary / tertiary of its scheme
@@ -237,14 +240,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
             {/* Language */}
             <Section title={t('language')} icon="language">
                 <Block>
-                    <SegmentedButton
-                        value={i18n.language.startsWith('it') ? 'it' : 'en'}
-                        onChange={changeLanguage}
-                        options={[
-                            { value: 'en', label: '🇬🇧 English' },
-                            { value: 'it', label: '🇮🇹 Italiano' },
-                        ]}
-                    />
+                    <SelectField
+                        label={t('language')}
+                        supportingText={t('languageDesc')}
+                        leadingIcon="translate"
+                        value={languagePref}
+                        onChange={(e) => changeLanguage(e.target.value as LanguagePref)}
+                    >
+                        <option value="system">{t('languageSystem', { lang: LANGUAGE_NAMES[systemLanguage()] })}</option>
+                        {LANGUAGES.map(code => (
+                            <option key={code} value={code}>{LANGUAGE_NAMES[code]}</option>
+                        ))}
+                    </SelectField>
                 </Block>
             </Section>
 

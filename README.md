@@ -14,7 +14,7 @@ A modern chess app with an on-device Stockfish engine, opening/endgame theory an
 - **AI tutor (Google Gemini, optional)** – answers grounded on Stockfish data; moves you mention are checked with the engine.
 - **Home** – continue your game, rating trend, recent form, rating goal, opening and endgame of the day.
 - **Profile** – rating history, statistics, losses by phase, stats by colour, achievements, saved AI coach reports.
-- **Material You** – wallpaper colours on Android 12+, dynamic colour palettes, light/dark theme, board themes, Italian & English.
+- **Material You** – wallpaper colours on Android 12+, dynamic colour palettes, light/dark theme, board themes, Italian, English & Spanish (follows the device language).
 
 ## 🚀 Getting started
 

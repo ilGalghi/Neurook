@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { appLanguage } from '@/i18n';
 import type { ExplorerResult, MainOpeningState, OpeningsDb } from '@/lib/chess/openingExplorer';
 import { mainLineFrom, openingFamily } from '@/lib/chess/openingExplorer';
 import { analyzeEndgames, type EndgameEntry } from '@/lib/chess/endgames';
@@ -51,7 +52,7 @@ const LineMoves = ({ moves, progress }: { moves: string[]; progress: number }) =
 const useIdea = (name: string) => {
     const { i18n } = useTranslation();
     const idea = OPENING_IDEAS[name] ?? OPENING_IDEAS[openingFamily(name)];
-    return idea ? (i18n.language.startsWith('it') ? idea.it : idea.en) : null;
+    return idea ? idea[appLanguage(i18n.language)] : null;
 };
 
 /** Expanded content: animated line + explanation. */
@@ -236,7 +237,7 @@ export const TheoryPanel = ({ explorer, fen, playerColor, plies, rating, history
     const [expanded, setExpanded] = useState<string | null>(null);
     const [bookPick, setBookPick] = useState<string | null>(null);
     const { i18n } = useTranslation();
-    const lang = i18n.language.startsWith('it') ? 'it' : 'en';
+    const lang = appLanguage(i18n.language);
     const ideaFor = (name?: string) => {
         if (!name) return null;
         const idea = OPENING_IDEAS[name] ?? OPENING_IDEAS[openingFamily(name)];

@@ -50,6 +50,14 @@ const mergeModels = (models: GeminiModelOption[]) => {
 
 export type AiErrorCode = 'no_key' | 'invalid_key' | 'quota' | 'overloaded' | 'model' | 'network' | 'blocked' | 'unknown';
 
+/** Language instruction for the model, with local chess terminology when asked. */
+const answerLanguage = (language: string, withTerms = false): string => {
+    const code = language.split('-')[0];
+    if (code === 'it') return withTerms ? 'ITALIAN, using Italian chess terminology (e.g. Re, Donna, Torre, Alfiere, Cavallo, pedone; arrocco)' : 'ITALIAN';
+    if (code === 'es') return withTerms ? 'SPANISH, using Spanish chess terminology (e.g. Rey, Dama, Torre, Alfil, Caballo, peón; enroque)' : 'SPANISH';
+    return 'ENGLISH';
+};
+
 export class AiError extends Error {
     code: AiErrorCode;
     constructor(code: AiErrorCode, message?: string) {
@@ -388,7 +396,6 @@ export class GeminiService {
     }
 
     private systemPrompt(language: string, playerColor: 'w' | 'b'): string {
-        const isItalian = language.startsWith('it');
         return [
             `You are an expert chess coach inside the app "Neurook". The user plays ${playerColor === 'w' ? 'White' : 'Black'} against the Stockfish engine.`,
             'Be clear, concise, constructive and honest. Explain ideas (piece activity, king safety, pawn structure, tactics), not just moves.',
@@ -399,7 +406,7 @@ export class GeminiService {
             '- Write moves in standard algebraic notation (SAN) and put them in **bold**, e.g. **Nf3**.',
             '- Evaluations are in pawns from the player\'s perspective (+ = good for the player).',
             '- Never recommend other chess websites or apps.',
-            `- Answer STRICTLY in ${isItalian ? 'ITALIAN, using Italian chess terminology (e.g. Re, Donna, Torre, Alfiere, Cavallo, pedone; arrocco)' : 'ENGLISH'}.`,
+            `- Answer STRICTLY in ${answerLanguage(language, true)}.`,
         ].join('\n');
     }
 
@@ -635,7 +642,6 @@ Answer using the data above; refer to concrete moves of the game. Be concise.`;
             reason?: string;
         }>;
     }, language = 'en'): Promise<string> {
-        const isItalian = language.startsWith('it');
         const recentGames = (stats.gameHistory || []).slice(-30);
         const gameSummaries = recentGames.map((g, i) => {
             const eloLabel = g.difficulty === 24 ? 'MAX' : `~${Math.floor(800 + (g.difficulty / 20) * 1700)}`;
@@ -664,7 +670,7 @@ Write a coaching report with these sections:
 Rules: under 400 words, use **bold** for key terms, cite actual numbers, be encouraging but honest. Ratings are rating points. Never mention other chess sites or apps.`;
         return this.generate(prompt, {
             kind: 'analysis',
-            system: `You are an expert chess coach. Answer STRICTLY in ${isItalian ? 'ITALIAN' : 'ENGLISH'}.`,
+            system: `You are an expert chess coach. Answer STRICTLY in ${answerLanguage(language)}.`,
             temperature: 0.5,
         });
     }

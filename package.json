@@ -2,7 +2,7 @@
   "name": "neurook",
   "private": true,
   "license": "AGPL-3.0-only",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "main": "dist-electron/main.js",
   "type": "module",
   "scripts": {

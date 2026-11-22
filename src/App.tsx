@@ -317,10 +317,7 @@ function App() {
     setGameTab('tutor');
 
     // Prepare the analysis request
-    const isItalian = i18n.language.startsWith('it');
-    const question = isItalian
-        ? "Analizza questa partita. Chi ha giocato meglio? Quali sono stati i momenti chiave?"
-        : "Analyze this game. Who played better? What were the key moments?";
+    const question = t('analyzeGameQuestion');
 
     // Scroll to AI Tutor
     setTimeout(() => {
@@ -359,70 +356,19 @@ function App() {
     moveSan: string,
     evalDeltaCp: number
   ) => {
-    const isIt = i18n.language.startsWith('it');
     const pawns = (Math.abs(evalDeltaCp) / 100).toFixed(1);
-    const loss = `−${pawns} ${isIt ? 'pedoni' : 'pawns'}`;
-    const gain = `+${pawns} ${isIt ? 'pedoni' : 'pawns'}`;
-
-    type AnnotationInfo = { toast: string; variant: SnackbarTone; chat: string };
-    const info: Record<string, AnnotationInfo> = {
-      '??': {
-        toast: isIt
-          ? `${moveSan} ?? | Blunder: ${loss}`
-          : `${moveSan} ?? | Blunder: ${loss}`,
-        variant: 'error',
-        chat: isIt
-          ? `⚠️ **${moveSan} ??** — *Blunder!* Hai perso circa **${pawns} pedoni** di vantaggio.`
-          : `⚠️ **${moveSan} ??** — *Blunder!* You lost about **${pawns} pawns** of advantage.`,
-      },
-      '?': {
-        toast: isIt
-          ? `${moveSan} ? | Imprecisione: ${loss}`
-          : `${moveSan} ? | Mistake: ${loss}`,
-        variant: 'warning',
-        chat: isIt
-          ? `🔶 **${moveSan} ?** — *Imprecisione.* Hai perso circa **${pawns} pedoni** di vantaggio.`
-          : `🔶 **${moveSan} ?** — *Mistake.* You lost about **${pawns} pawns** of advantage.`,
-      },
-      '?!': {
-        toast: isIt
-          ? `${moveSan} ?! | Mossa dubbia: ${loss}`
-          : `${moveSan} ?! | Dubious move: ${loss}`,
-        variant: 'warning',
-        chat: isIt
-          ? `🔸 **${moveSan} ?!** — *Mossa dubbia.* Piccola perdita di circa **${pawns} pedoni**.`
-          : `🔸 **${moveSan} ?!** — *Dubious move.* Small loss of about **${pawns} pawns**.`,
-      },
-      '!?': {
-        toast: isIt
-          ? `${moveSan} !? | Mossa interessante: ${gain}`
-          : `${moveSan} !? | Interesting move: ${gain}`,
-        variant: 'default',
-        chat: isIt
-          ? `🔷 **${moveSan} !?** — *Mossa interessante!* Piccolo guadagno di circa **${pawns} pedoni**.`
-          : `🔷 **${moveSan} !?** — *Interesting move!* Small gain of about **${pawns} pawns**.`,
-      },
-      '!': {
-        toast: isIt
-          ? `${moveSan} ! | Buona mossa: ${gain}`
-          : `${moveSan} ! | Good move: ${gain}`,
-        variant: 'default',
-        chat: isIt
-          ? `👍 **${moveSan} !** — *Buona mossa!* Hai guadagnato circa **${pawns} pedoni** di vantaggio.`
-          : `👍 **${moveSan} !** — *Good move!* You gained about **${pawns} pawns** of advantage.`,
-      },
-      '!!': {
-        toast: isIt
-          ? `${moveSan} !! | Brillante: ${gain}`
-          : `${moveSan} !! | Brilliant: ${gain}`,
-        variant: 'success',
-        chat: isIt
-          ? `✨ **${moveSan} !!** — *Mossa brillante!* Hai guadagnato circa **${pawns} pedoni** di vantaggio.`
-          : `✨ **${moveSan} !!** — *Brilliant move!* You gained about **${pawns} pawns** of advantage.`,
-      },
+    const kinds: Record<typeof annotation, { key: string; variant: SnackbarTone }> = {
+      '??': { key: 'blunder', variant: 'error' },
+      '?': { key: 'mistake', variant: 'warning' },
+      '?!': { key: 'dubious', variant: 'warning' },
+      '!?': { key: 'interesting', variant: 'default' },
+      '!': { key: 'good', variant: 'default' },
+      '!!': { key: 'brilliant', variant: 'success' },
     };
-
-    const { toast, variant, chat } = info[annotation];
+    const { key, variant } = kinds[annotation];
+    const vars = { move: moveSan, pawns };
+    const toast = t(`annToast_${key}`, vars);
+    const chat = t(`annChat_${key}`, vars);
     showSnackbar(toast, variant);
     setChatMessages(prev => [...prev, { role: 'ai', content: chat }]);
   };

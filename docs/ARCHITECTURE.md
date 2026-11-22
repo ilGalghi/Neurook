@@ -17,7 +17,7 @@ Neurook is a single **React 19 + TypeScript** web app built with **Vite**, shipp
 | Engine | Stockfish 18 Lite single-threaded WASM (`public/stockfish/`, from nmrugg's `stockfish`, GPLv3) |
 | AI | Google Gemini via `@google/genai` (loaded on demand) |
 | Charts | `recharts` |
-| i18n | `i18next` + `react-i18next`, translations bundled (`src/locales/{it,en}`) |
+| i18n | `i18next` + `react-i18next`, translations bundled (`src/locales/{it,en,es}`); follows the device language unless one is picked in Settings |
 | Mobile | Capacitor 8 (`@capacitor/app`) + local plugin `native/neurook-native` (system haptics, Material You colors) |
 
 ## Structure
@@ -42,7 +42,7 @@ src/
 │   ├── engine/             # analysisEngine.ts: second Stockfish instance for the AI and the report
 │   ├── theme/              # M3 theme, ripple
 │   └── audio.ts, haptics.ts, native.ts, storage.ts, exportPgn.ts, notify.ts, backHandler.ts
-└── locales/                # it / en
+└── locales/                # it / en / es
 native/neurook-native/      # Android Capacitor plugin (Java)
 scripts/                    # generate-openings.py, add-icon.py, make-icons.py, android-icons.py, open-android.mjs
 docs/                       # Documentation
@@ -69,7 +69,7 @@ docs/                       # Documentation
 
 ## Conventions
 
-- **Text**: always through `t()` (IT/EN), never hardcoded strings.
+- **Text**: always through `t()` (IT/EN/ES), never hardcoded strings.
 - **Style**: M3 tokens only (`bg-surface-container`, `text-on-surface-variant`, `text-title-medium`, `rounded-xl`, `shadow-elevation-1`…), no fixed colors; interactive elements get the `state-layer` class.
 - **Components**: reuse `@/components/m3`; add new icons with `python3 scripts/add-icon.py <name>`.
 - **Imports** with the `@/` alias.

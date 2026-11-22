@@ -475,5 +475,20 @@
     "homeForBlack": "for Black",
     "homeTryOpening": "Try it as {{color}}",
     "homeHistoryDesc": "Review finished games and their reports",
-    "downloadPgn": "Download PGN"
+    "downloadPgn": "Download PGN",
+    "languageSystem": "System ({{lang}})",
+    "languageDesc": "\"System\" follows your device language",
+    "analyzeGameQuestion": "Analyze this game. Who played better? What were the key moments?",
+    "annToast_blunder": "{{move}} ?? | Blunder: −{{pawns}} pawns",
+    "annToast_mistake": "{{move}} ? | Mistake: −{{pawns}} pawns",
+    "annToast_dubious": "{{move}} ?! | Dubious move: −{{pawns}} pawns",
+    "annToast_interesting": "{{move}} !? | Interesting move: +{{pawns}} pawns",
+    "annToast_good": "{{move}} ! | Good move: +{{pawns}} pawns",
+    "annToast_brilliant": "{{move}} !! | Brilliant: +{{pawns}} pawns",
+    "annChat_blunder": "⚠️ **{{move}} ??** — *Blunder!* You lost about **{{pawns}} pawns** of advantage.",
+    "annChat_mistake": "🔶 **{{move}} ?** — *Mistake.* You lost about **{{pawns}} pawns** of advantage.",
+    "annChat_dubious": "🔸 **{{move}} ?!** — *Dubious move.* Small loss of about **{{pawns}} pawns**.",
+    "annChat_interesting": "🔷 **{{move}} !?** — *Interesting move!* Small gain of about **{{pawns}} pawns**.",
+    "annChat_good": "👍 **{{move}} !** — *Good move!* You gained about **{{pawns}} pawns** of advantage.",
+    "annChat_brilliant": "✨ **{{move}} !!** — *Brilliant move!* You gained about **{{pawns}} pawns** of advantage."
 }

@@ -165,6 +165,8 @@ import recommendIcon from '@material-symbols/svg-400/rounded/recommend.svg?raw';
 import recommendIconFill from '@material-symbols/svg-400/rounded/recommend-fill.svg?raw';
 import wallpaperIcon from '@material-symbols/svg-400/rounded/wallpaper.svg?raw';
 import wallpaperIconFill from '@material-symbols/svg-400/rounded/wallpaper-fill.svg?raw';
+import translateIcon from '@material-symbols/svg-400/rounded/translate.svg?raw';
+import translateIconFill from '@material-symbols/svg-400/rounded/translate-fill.svg?raw';
 
 export const ICONS = {
     home: [home, homeFill],
@@ -248,6 +250,7 @@ export const ICONS = {
     shield: [shieldIcon, shieldIconFill],
     recommend: [recommendIcon, recommendIconFill],
     wallpaper: [wallpaperIcon, wallpaperIconFill],
+    translate: [translateIcon, translateIconFill],
 } as const;
 
 export type IconName = keyof typeof ICONS;

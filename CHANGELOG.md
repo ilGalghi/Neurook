@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-11-22
+
+### Added
+- **Spanish**: the whole interface, the opening explanations (all 58 main lines), the move-annotation messages and the AI tutor's answers (with Spanish chess terminology: Rey, Dama, Torre, Alfil, Caballo) are now available in Spanish.
+- **"System" language** (default): the app follows the device language and keeps following it if you change it later. Supported languages are Italian, English and Spanish; any other device language falls back to English.
+
+### Changed
+- **Language picker is now a drop-down** in Settings: System (with the detected language shown), Italiano, English, Español. Picking a language fixes it until you switch back to System.
+- Move-annotation messages (toast and chat) and the "Analyze game" question moved from hardcoded IT/EN strings to the translation files.
+
+### Fixed
+- **Language frozen at the first launch**: the detected language was saved as if it had been chosen, so changing the phone's language later had no effect. The detected language is no longer saved; existing installs go back to following the device once.
+
 ## [0.4.4] - 2026-11-22
 
 ### Changed

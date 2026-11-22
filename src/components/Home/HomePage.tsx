@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { appLanguage } from '@/i18n';
 import type { TFunction } from 'i18next';
 import { AreaChart, Area, ResponsiveContainer, YAxis } from 'recharts';
 import { usePlayerStats } from '@/hooks/usePlayerStats';
@@ -61,7 +62,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
     const { stats } = usePlayerStats();
     const { sessions, deleteSession } = useGameSessions();
     const { colors } = useTheme();
-    const lang = i18n.language.startsWith('it') ? 'it' : 'en';
+    const lang = appLanguage(i18n.language);
 
     // Opening of the day (database loaded lazily)
     const [mainOpenings, setMainOpenings] = useState<MainOpening[] | null>(null);

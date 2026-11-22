@@ -475,5 +475,20 @@
     "homeForBlack": "col Nero",
     "homeTryOpening": "Provala col {{color}}",
     "homeHistoryDesc": "Riguarda le partite concluse e i loro riepiloghi",
-    "downloadPgn": "Scarica PGN"
+    "downloadPgn": "Scarica PGN",
+    "languageSystem": "Sistema ({{lang}})",
+    "languageDesc": "\"Sistema\" segue la lingua del dispositivo",
+    "analyzeGameQuestion": "Analizza questa partita. Chi ha giocato meglio? Quali sono stati i momenti chiave?",
+    "annToast_blunder": "{{move}} ?? | Blunder: −{{pawns}} pedoni",
+    "annToast_mistake": "{{move}} ? | Imprecisione: −{{pawns}} pedoni",
+    "annToast_dubious": "{{move}} ?! | Mossa dubbia: −{{pawns}} pedoni",
+    "annToast_interesting": "{{move}} !? | Mossa interessante: +{{pawns}} pedoni",
+    "annToast_good": "{{move}} ! | Buona mossa: +{{pawns}} pedoni",
+    "annToast_brilliant": "{{move}} !! | Brillante: +{{pawns}} pedoni",
+    "annChat_blunder": "⚠️ **{{move}} ??** — *Blunder!* Hai perso circa **{{pawns}} pedoni** di vantaggio.",
+    "annChat_mistake": "🔶 **{{move}} ?** — *Imprecisione.* Hai perso circa **{{pawns}} pedoni** di vantaggio.",
+    "annChat_dubious": "🔸 **{{move}} ?!** — *Mossa dubbia.* Piccola perdita di circa **{{pawns}} pedoni**.",
+    "annChat_interesting": "🔷 **{{move}} !?** — *Mossa interessante!* Piccolo guadagno di circa **{{pawns}} pedoni**.",
+    "annChat_good": "👍 **{{move}} !** — *Buona mossa!* Hai guadagnato circa **{{pawns}} pedoni** di vantaggio.",
+    "annChat_brilliant": "✨ **{{move}} !!** — *Mossa brillante!* Hai guadagnato circa **{{pawns}} pedoni** di vantaggio."
 }
