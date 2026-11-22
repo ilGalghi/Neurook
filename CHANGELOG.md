@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Repository riorganizzata**:
+  - la documentazione è in `docs/`:
+    - `ARCHITECTURE.md` unisce e aggiorna i vecchi `CONTEXT.md` e `GEMINI.md`;
+    - `ANDROID.md` sostituisce `TO_CAPACITOR.md`, che descriveva una migrazione ormai completata;
+    - `TODO.md` unisce `TODO.md` e `proposte.md`, senza le voci già realizzate;
+    - lo screenshot è in `docs/images/`;
+  - in root restano solo codice, configurazione, README, CHANGELOG e licenza.
+- `dist-electron/` non è più versionata (output di build, ora in `.gitignore` e ignorata da ESLint).
+- Le icone Android/iOS esportate (`public/logo/android`, `public/logo/ios`), non usate dall'app ma copiate in ogni build, sono state spostate in `assets/exported-icons/`.
+- README riscritto: funzioni attuali, script, indice della documentazione, licenze dei dati. Nuovi script `npm run android:sync` e `npm run android:open`.
+
 ## [0.3.2] - 2026-11-22
 
 ### Added

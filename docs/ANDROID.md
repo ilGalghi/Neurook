@@ -1,0 +1,47 @@
+# Android (Capacitor) — build e pubblicazione
+
+Caissa Node è una web app React impacchettata per Android con [Capacitor](https://capacitorjs.com/) (`appId: com.ilgalghi.caissa`, vedi `capacitor.config.ts`). La cartella `android/` è generata da Capacitor e **non è nel repository** (è in `.gitignore`).
+
+## Prerequisiti
+
+- Node.js 20+
+- Android Studio (Android SDK, Platform Tools) e JDK 17+
+
+## Prima configurazione
+
+```bash
+npm install
+npm run build                 # produce dist/ (e dist-electron/, ignorata da Capacitor)
+npx cap add android           # crea la cartella android/ (solo la prima volta)
+npx @capacitor/assets generate --android   # icone e splash da assets/
+```
+
+`@capacitor/assets` non è tra le dipendenze: si usa al volo con `npx` e legge le immagini sorgente in `assets/` (`icon-foreground.png`, `icon-background.png`, `icon-monochrome.png`, `splash.png`, `splash-dark.png`).
+
+## Ciclo di sviluppo
+
+```bash
+npm run android:sync          # build + copia dist/ in android/
+npm run android:open          # apre il progetto in Android Studio
+```
+
+Da Android Studio: collega un telefono (debug USB) o avvia un emulatore e premi **Run**.
+
+## Note tecniche
+
+- **Stockfish 18 Lite** (`public/stockfish/`, ~7 MB) gira in un Web Worker WebAssembly single-thread: non servono header COOP/COEP e funziona offline.
+- I percorsi degli asset sono relativi (`base: './'` in `vite.config.ts`), quindi funzionano sia in Capacitor sia in Electron.
+- **Tasto Indietro**: gestito con `@capacitor/app` (`src/lib/backHandler.ts`): chiude dialog e schermate a tutto schermo, poi torna alla Home, poi mette l'app in background.
+- **Vibrazione**: `@capacitor/haptics`; nel manifest serve `android.permission.VIBRATE`.
+- **Rete**: serve `android.permission.INTERNET` solo per le funzioni AI (Gemini).
+- **PGN**: su Android l'export copia negli appunti (i download di file nella WebView sono scomodi).
+- **Dati**: profilo, partite e impostazioni sono in `localStorage` della WebView; vedi il TODO su `@capacitor/preferences`.
+
+## Checklist Play Store
+
+1. Aggiornare `versionCode` / `versionName` in `android/app/build.gradle` (allineati a `package.json`).
+2. Creare un keystore di upload e configurare la firma (Android Studio → *Build → Generate Signed Bundle*).
+3. Generare l'**AAB** di release.
+4. Pubblicare la [privacy policy](privacy-policy.md) su un URL pubblico e inserirlo nella scheda.
+5. **Sicurezza dei dati**: nessun dato raccolto dallo sviluppatore; le richieste AI (posizione, domande, statistiche) vanno direttamente a Google con la chiave dell'utente.
+6. Testare su dispositivo reale: Android 15 edge-to-edge, tasto Indietro, suoni dopo il background, rotazione.
