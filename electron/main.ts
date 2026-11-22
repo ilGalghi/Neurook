@@ -48,6 +48,9 @@ function createWindow() {
     win = new BrowserWindow({
         width: 1280,
         height: 800,
+        // Smallest size the layout is designed for (a small phone in portrait)
+        minWidth: 360,
+        minHeight: 600,
         icon: path.join(publicDir, 'logo/web/icon-512.png'),
         webPreferences: {
             // CommonJS preload (see vite.config.ts) exposing a minimal IPC bridge

@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.2] - 2026-11-22
+
+### Fixed
+- **Desktop window could be shrunk until it disappeared**: the Electron window now has a minimum size of 360×600, the smallest layout the app is designed for (a small phone in portrait).
+
 ## [0.5.1] - 2026-11-22
 
 ### Fixed
