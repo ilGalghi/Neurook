@@ -43,6 +43,16 @@ export function buildPgn(moves: string, meta: PgnMeta = {}): string {
 export const isAndroid = (): boolean =>
     (window as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.() === 'android';
 
+/** Copies a PGN to the clipboard and shows a localized confirmation. */
+export async function copyPgnWithFeedback(pgn: string): Promise<void> {
+    try {
+        await navigator.clipboard.writeText(pgn);
+        notify(i18n.t('pgnCopiedFull'), 'success');
+    } catch {
+        notify(i18n.t('pgnExportError'), 'error');
+    }
+}
+
 /** Exports a PGN (copy / share / download) and shows a localized confirmation. */
 export async function exportPgnWithFeedback(pgn: string, filename?: string): Promise<void> {
     try {

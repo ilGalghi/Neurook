@@ -23,11 +23,11 @@ import { DEFAULT_HINT_STRENGTH } from '@/lib/chess/hintStrength'
 import type { ChatMessage } from '@/components/AI/ChatInterface'
 import { geminiService } from '@/lib/ai/gemini'
 import { hapticsService } from '@/lib/haptics'
-import { buildPgn, exportPgnWithFeedback, isAndroid } from '@/lib/exportPgn'
+import { buildPgn } from '@/lib/exportPgn'
+import { PgnActions } from '@/components/PgnActions'
 import {
   CircularProgress,
   Fab,
-  IconButton,
   NavigationBar,
   NavigationRail,
   Snackbar,
@@ -427,15 +427,12 @@ function App() {
     setChatMessages(prev => [...prev, { role: 'ai', content: chat }]);
   };
 
-  const handleExportCurrentPgn = async () => {
-    const pgn = buildPgn(formatPGN(moveHistory), {
+  const currentPgn = () => buildPgn(formatPGN(moveHistory), {
       playerName: stats.playerName,
       playerColor: currentSession?.playerColor,
       difficulty: currentSession?.difficulty,
       result: gameStatus.isOver ? (gameStatus.winner === null ? 'draw' : gameStatus.winner === (currentSession?.playerColor === 'w' ? 'white' : 'black') ? 'win' : 'loss') : undefined,
     });
-    await exportPgnWithFeedback(pgn);
-  };
 
   /* ── Side panel of the game screen: analysis / AI tutor / move list ── */
   const renderGamePanel = ({ analysis: analysisPanel, theory: theoryPanel }: { analysis: ReactNode; theory: ReactNode }) => {
@@ -469,11 +466,9 @@ function App() {
             <div className="flex items-center justify-between px-4 pb-1 pt-3">
               <h3 className="text-title-small text-on-surface-variant">{t('history')}</h3>
               {moveHistory.length > 0 && (
-                <IconButton
-                  icon={isAndroid() ? 'content_copy' : 'download'}
-                  label={isAndroid() ? t('copyPgn', 'Copia PGN') : t('exportPgn', 'Esporta PGN')}
-                  onClick={handleExportCurrentPgn}
-                />
+                <div className="flex items-center">
+                  <PgnActions getPgn={currentPgn} />
+                </div>
               )}
             </div>
             {moveHistory.length === 0 ? (

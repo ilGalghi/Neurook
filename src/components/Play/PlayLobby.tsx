@@ -1,6 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useGameSessions } from '@/hooks/useGameSessions';
+import { usePlayerStats } from '@/hooks/usePlayerStats';
+import { buildPgn } from '@/lib/exportPgn';
+import { PgnActions } from '@/components/PgnActions';
 import { Card, Icon, IconButton } from '@/components/m3';
 import { MiniBoard } from '@/components/Home/MiniBoard';
 import { NewGameForm } from '@/components/Home/NewGameDialog';
@@ -30,6 +33,7 @@ const relative = (ts: number, t: TFunction) => {
 export const PlayLobby = ({ difficulty, onDifficultyChange, onStart, onResume }: PlayLobbyProps) => {
     const { t } = useTranslation();
     const { sessions, deleteSession } = useGameSessions();
+    const { stats } = usePlayerStats();
     const ongoing = sessions.filter(s => !s.isComplete);
 
     return (
@@ -60,7 +64,7 @@ export const PlayLobby = ({ difficulty, onDifficultyChange, onStart, onResume }:
                                         className="state-layer flex min-w-0 flex-1 items-center gap-4 px-4 py-3 text-left"
                                     >
                                         <div className="size-14 shrink-0 overflow-hidden rounded-sm">
-                                            <MiniBoard fen={s.fen} />
+                                            <MiniBoard fen={s.fen} orientation={s.playerColor} />
                                         </div>
                                         <div className="min-w-0 flex-1">
                                             <p className="truncate text-body-large text-on-surface">{difficultyLabel(s.difficulty, t)}</p>
@@ -71,6 +75,7 @@ export const PlayLobby = ({ difficulty, onDifficultyChange, onStart, onResume }:
                                         </div>
                                         <Icon name="play_arrow" filled className="text-primary" />
                                     </button>
+                                    <PgnActions getPgn={() => buildPgn(s.pgn, { playerName: stats.playerName, playerColor: s.playerColor, difficulty: s.difficulty })} />
                                     <IconButton icon="delete" label={t('deleteGame')} onClick={() => deleteSession(s.id)} />
                                 </div>
                             </div>

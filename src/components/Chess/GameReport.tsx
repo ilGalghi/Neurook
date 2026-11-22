@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStats } from '@/hooks/usePlayerStats';
-import { buildPgn, exportPgnWithFeedback, isAndroid } from '@/lib/exportPgn';
+import { buildPgn } from '@/lib/exportPgn';
+import { PgnActions } from '@/components/PgnActions';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
     ResponsiveContainer, ReferenceLine
@@ -160,10 +161,7 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
 
     if (!isOpen || moves.length === 0) return null;
 
-    const handleExportPgn = () => exportPgnWithFeedback(
-        buildPgn(pgnMoves, { playerName: playerStats.playerName, playerColor, difficulty, result }),
-        `caissa-${Date.now()}.pgn`,
-    );
+    const reportPgn = () => buildPgn(pgnMoves, { playerName: playerStats.playerName, playerColor, difficulty, result });
 
     const resultLabel = result === 'win' ? t('victory') : result === 'loss' ? t('defeat') : t('draw');
     const resultTone = result === 'win' ? 'bg-success-container text-on-success-container' : result === 'loss' ? 'bg-error-container text-on-error-container' : 'bg-warning-container text-on-warning-container';
@@ -363,11 +361,9 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
             onClose={onClose}
             title={t('gameReport')}
             actions={
-                <IconButton
-                    icon={isAndroid() ? 'content_copy' : 'download'}
-                    label={isAndroid() ? t('copyPgn', 'Copia PGN') : t('exportPgn', 'Esporta PGN')}
-                    onClick={handleExportPgn}
-                />
+                <div className="flex items-center">
+                    <PgnActions getPgn={reportPgn} filename={`caissa-${Date.now()}.pgn`} />
+                </div>
             }
         >
             <div className="flex flex-col gap-4 px-4 pb-6 sm:px-6">

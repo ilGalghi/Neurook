@@ -473,5 +473,6 @@
     "homeForWhite": "col Bianco",
     "homeForBlack": "col Nero",
     "homeTryOpening": "Provala col {{color}}",
-    "homeHistoryDesc": "Riguarda le partite concluse e i loro riepiloghi"
+    "homeHistoryDesc": "Riguarda le partite concluse e i loro riepiloghi",
+    "downloadPgn": "Scarica PGN"
 }

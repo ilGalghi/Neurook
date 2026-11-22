@@ -473,5 +473,6 @@
     "homeForWhite": "for White",
     "homeForBlack": "for Black",
     "homeTryOpening": "Try it as {{color}}",
-    "homeHistoryDesc": "Review finished games and their reports"
+    "homeHistoryDesc": "Review finished games and their reports",
+    "downloadPgn": "Download PGN"
 }

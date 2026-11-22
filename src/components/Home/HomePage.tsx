@@ -4,7 +4,8 @@ import type { TFunction } from 'i18next';
 import { AreaChart, Area, ResponsiveContainer, YAxis } from 'recharts';
 import { usePlayerStats } from '@/hooks/usePlayerStats';
 import { useGameSessions, type GameSession } from '@/hooks/useGameSessions';
-import { buildPgn, exportPgnWithFeedback, isAndroid } from '@/lib/exportPgn';
+import { buildPgn } from '@/lib/exportPgn';
+import { PgnActions } from '@/components/PgnActions';
 import { Badge, Button, Card, ClickableCard, Icon, IconButton, ListItem, Divider, LinearProgress } from '@/components/m3';
 import { MiniBoard } from './MiniBoard';
 import { AvatarDisplay } from '@/components/Profile/AvatarPicker';
@@ -69,16 +70,12 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
     const endgameIds = Object.keys(ENDGAME_DEMOS).filter(id => ENDGAME_DEMOS[id].moves.length > 0);
     const endgameOfDay = endgameIds[(dayIndex() + 3) % endgameIds.length];
 
-    const handleExportSession = async (e: React.MouseEvent, session: GameSession) => {
-        e.stopPropagation();
-        const pgn = buildPgn(session.pgn, {
-            playerName: stats.playerName,
-            playerColor: session.playerColor,
-            difficulty: session.difficulty,
-            result: session.result,
-        });
-        await exportPgnWithFeedback(pgn);
-    };
+    const sessionPgn = (session: GameSession) => buildPgn(session.pgn, {
+        playerName: stats.playerName,
+        playerColor: session.playerColor,
+        difficulty: session.difficulty,
+        result: session.result,
+    });
 
     const playerName = stats.playerName || t('guest');
     const ongoingGames = useMemo(() => sessions.filter(s => !s.isComplete).sort((a, b) => b.updatedAt - a.updatedAt), [sessions]);
@@ -315,13 +312,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
                                     </div>
                                 </button>
                                 <div className="flex items-center justify-end gap-0.5 px-1 pb-1">
-                                    <IconButton
-                                        icon={isAndroid() ? 'content_copy' : 'download'}
-                                        size="sm"
-                                        iconSize={18}
-                                        onClick={(e) => handleExportSession(e, session)}
-                                        label={isAndroid() ? t('copyPgn', 'Copia PGN') : t('exportPgn', 'Esporta PGN')}
-                                    />
+                                    <PgnActions small getPgn={() => sessionPgn(session)} />
                                     <IconButton icon="delete" size="sm" iconSize={18} onClick={(e) => { e.stopPropagation(); deleteSession(session.id); }} label={t('deleteGame')} />
                                 </div>
                             </Card>
