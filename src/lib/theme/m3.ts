@@ -32,6 +32,9 @@ export const SEED_COLORS: { id: string; hex: string; labelKey: string }[] = [
 
 export const DEFAULT_SEED = SEED_COLORS[0].hex;
 
+/** Seed value meaning "use the Material You wallpaper colors" (Android 12+). */
+export const SYSTEM_SEED = 'system';
+
 /** Dynamic color roles exported as CSS variables. */
 const ROLES = {
     primary: MaterialDynamicColors.primary,

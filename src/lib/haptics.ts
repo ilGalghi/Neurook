@@ -1,71 +1,52 @@
-import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+import { CaissaNative, hasNative, type HapticType } from './native';
 
-
+/**
+ * System haptics (Android View.performHapticFeedback via the CaissaNative plugin):
+ * short, crisp clicks tuned by the device instead of raw vibration.
+ * Respects the system "touch feedback" setting. No-op elsewhere.
+ */
 export class HapticsService {
   private enabled: boolean = false;
+  private lastTap = 0;
 
   constructor() {
     this.enabled = localStorage.getItem('chess_haptics') === 'true';
   }
 
   isSupported() {
-    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    return hasNative();
   }
 
-  private async impact(style: ImpactStyle) {
+  private play(type: HapticType) {
     if (!this.enabled || !this.isSupported()) return;
-    try {
-      await Haptics.impact({ style });
-    } catch (e) {
-      console.warn('[Haptics]', e);
-    }
+    CaissaNative.haptic({ type }).catch(e => console.warn('[Haptics]', e));
   }
 
-  private async notification(type: NotificationType) {
-    if (!this.enabled || !this.isSupported()) return;
-    try {
-      await Haptics.notification({ type });
-    } catch (e) {
-      console.warn('[Haptics]', e);
-    }
+  /** UI tap — lightest; throttled so fast taps don't buzz continuously */
+  vibrateTouch() {
+    const now = Date.now();
+    if (now - this.lastTap < 80) return;
+    this.lastTap = now;
+    this.play('tap');
   }
 
-  /** UI tap — subtle */
-  async vibrateTouch() {
-    await this.impact(ImpactStyle.Light);
-  }
+  /** Piece picked up */
+  vibratePiecePickup() { this.play('pickup'); }
 
-  /** Piece picked up — start selection feedback */
-  async vibratePiecePickup() {
-    if (!this.enabled || !this.isSupported()) return;
-    try { await Haptics.selectionStart(); } catch (e) { console.warn('[Haptics]', e); }
-  }
+  /** Piece dropped back / selection end */
+  vibratePieceDrop() { this.play('tick'); }
 
-  /** Piece dropped — end selection feedback */
-  async vibratePieceDrop() {
-    if (!this.enabled || !this.isSupported()) return;
-    try { await Haptics.selectionEnd(); } catch (e) { console.warn('[Haptics]', e); }
-  }
+  /** Piece moved — light tick */
+  vibrateMove() { this.play('tick'); }
 
-  /** Piece moved — light click */
-  async vibrateMove() {
-    await this.impact(ImpactStyle.Light);
-  }
+  /** Piece captured — firmer click */
+  vibrateCapture() { this.play('capture'); }
 
-  /** Piece captured — medium thud */
-  async vibrateCapture() {
-    await this.impact(ImpactStyle.Medium);
-  }
+  /** Check, game over */
+  vibrateNotify() { this.play('reject'); }
 
-  /** Game event (check, game over) — notification pattern */
-  async vibrateNotify() {
-    await this.notification(NotificationType.Warning);
-  }
-
-  /** Success event (win) */
-  async vibrateSuccess() {
-    await this.notification(NotificationType.Success);
-  }
+  /** Win */
+  vibrateSuccess() { this.play('confirm'); }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;

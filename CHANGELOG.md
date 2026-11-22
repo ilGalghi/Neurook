@@ -5,9 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.3] - 2026-11-22
+
+Prima prova su telefono reale: correzioni per Android.
+
+### Added
+- **Colori Material You di sistema**: su Android 12+ la palette predefinita è "Sistema (sfondo)" e usa il colore dello sfondo del telefono, come le app di sistema. Viene riletto quando si torna all'app, quindi segue i cambi di sfondo. Le palette fisse restano selezionabili nelle Impostazioni.
+- **Plugin nativo `caissa-native`** (`native/caissa-native/`): piccolo plugin Capacitor in Java per l'aptica di sistema e i colori dello sfondo.
 
 ### Changed
+- **Feedback aptico vero**: `@capacitor/haptics` su Android faceva vibrare il motore con forme d'onda fisse (fino a 100 ms), percepite come vibrazioni forti. Ora si usa il feedback aptico di sistema (`performHapticFeedback`), corto e calibrato dal produttore:
+  - tick leggero quando si muove un pezzo;
+  - click più deciso per le catture;
+  - "drag start" quando si solleva un pezzo;
+  - "reject" per scacco e fine partita, "confirm" per la vittoria;
+  - tocco leggero sui pulsanti, limitato a uno ogni 80 ms.
+  Rispetta l'impostazione di sistema "Feedback al tocco". `@capacitor/haptics` è stato rimosso.
+- **Scacchiera più in basso su telefono**: il blocco della scacchiera (avversario, scacchiera, giocatore, comandi) occupa la prima schermata ed è spostato verso il basso, a portata di pollice come su Lichess. Le schede Analisi/Teoria/Tutor/Mosse si raggiungono scorrendo. Su desktop non cambia nulla.
+- **Icona dell'app**: le icone generate da `@capacitor/assets` aggiungevano un margine extra (cavallo piccolo). Il nuovo `scripts/android-icons.py` genera icone adattive a tutta superficie, il livello monocromatico per le icone a tema di Android 13+ e le icone legacy.
+
+### Repository
 - **Repository riorganizzata**:
   - la documentazione è in `docs/`:
     - `ARCHITECTURE.md` unisce e aggiorna i vecchi `CONTEXT.md` e `GEMINI.md`;

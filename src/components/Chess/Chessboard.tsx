@@ -1004,7 +1004,10 @@ export const Chessboard = ({
 
     return (
         <div className="flex w-full flex-col gap-4 lg:h-full lg:flex-row lg:gap-6">
-            <div className="flex min-w-0 flex-1 flex-col items-center lg:min-h-0 lg:justify-center">
+            {/* On phones the board block fills the first screen and sits low (like Lichess),
+                within thumb reach; the analysis tabs follow below. */}
+            <div className="flex min-w-0 flex-1 flex-col items-center max-md:min-h-[calc(100cqh-2rem)] md:max-lg:min-h-[calc(100cqh-3rem)] lg:min-h-0 lg:justify-center">
+                <div className="flex-[3] lg:hidden" aria-hidden />
                 <div
                     className="flex w-full max-w-[640px] flex-col gap-2 lg:max-w-[min(720px,calc(100dvh-220px-var(--extra-rows)))]"
                     style={{ '--extra-rows': `${(reviewIndex !== null ? 56 : 0) + (gameOverReason && onShowReport ? 48 : 0)}px` } as React.CSSProperties}
@@ -1155,6 +1158,7 @@ export const Chessboard = ({
                         )}
                     </div>
                 </div>
+                <div className="flex-1 lg:hidden" aria-hidden />
             </div>
 
             {renderSidePanel ? renderSidePanel({

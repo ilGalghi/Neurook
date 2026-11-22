@@ -14,7 +14,7 @@ A modern chess app with an on-device Stockfish engine, opening/endgame theory an
 - **AI tutor (Google Gemini, optional)** – answers grounded on Stockfish data; moves you mention are checked with the engine.
 - **Home** – continue your game, rating trend, recent form, rating goal, opening and endgame of the day.
 - **Profile** – rating history, statistics, losses by phase, stats by colour, achievements, saved AI coach reports.
-- **Material You** – dynamic colour palettes, light/dark theme, board themes, Italian & English.
+- **Material You** – wallpaper colours on Android 12+, dynamic colour palettes, light/dark theme, board themes, Italian & English.
 
 ## 🚀 Getting started
 
@@ -53,6 +53,7 @@ npm run dev        # Vite dev server + Electron window
 ├── src/          # React app (components, hooks, lib, locales)
 ├── public/       # Static files served as-is (Stockfish WASM, sounds, web icons)
 ├── electron/     # Electron main process and preload
+├── native/       # Local Capacitor plugin (Android haptics, Material You colors)
 ├── assets/       # Source images for app icons / splash (Capacitor assets)
 ├── scripts/      # Maintenance scripts (openings data, icons)
 └── docs/         # Documentation

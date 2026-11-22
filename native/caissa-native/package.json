@@ -1,0 +1,13 @@
+{
+  "name": "caissa-native",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Caissa Node Android plugin: system haptic feedback and Material You system colors",
+  "license": "GPL-3.0",
+  "files": ["android/src/main/", "android/build.gradle"],
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}

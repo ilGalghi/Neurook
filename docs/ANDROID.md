@@ -13,10 +13,11 @@ Caissa Node è una web app React impacchettata per Android con [Capacitor](https
 npm install
 npm run build                 # produce dist/ (e dist-electron/, ignorata da Capacitor)
 npx cap add android           # crea la cartella android/ (solo la prima volta)
-npx @capacitor/assets generate --android   # icone e splash da assets/
+npx @capacitor/assets generate --android --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#111411'   # splash
+python3 scripts/android-icons.py   # icone del launcher (dopo @capacitor/assets, che le sovrascrive)
 ```
 
-`@capacitor/assets` non è tra le dipendenze: si usa al volo con `npx` e legge le immagini sorgente in `assets/` (`icon-foreground.png`, `icon-background.png`, `icon-monochrome.png`, `splash.png`, `splash-dark.png`).
+Le immagini sorgente sono in `assets/`. `@capacitor/assets` non è tra le dipendenze (si usa con `npx`) e serve solo per lo splash: le sue icone adattive aggiungono un margine extra che rimpicciolisce il cavallo. `scripts/android-icons.py` (richiede Pillow) genera invece icone adattive a tutta superficie, il livello **monocromatico** per le icone a tema di Android 13+ e le icone legacy.
 
 ## Ciclo di sviluppo
 
@@ -39,7 +40,10 @@ Da Android Studio: collega un telefono (debug USB) o avvia un emulatore e premi 
 - **Stockfish 18 Lite** (`public/stockfish/`, ~7 MB) gira in un Web Worker WebAssembly single-thread: non servono header COOP/COEP e funziona offline.
 - I percorsi degli asset sono relativi (`base: './'` in `vite.config.ts`), quindi funzionano sia in Capacitor sia in Electron.
 - **Tasto Indietro**: gestito con `@capacitor/app` (`src/lib/backHandler.ts`): chiude dialog e schermate a tutto schermo, poi torna alla Home, poi mette l'app in background.
-- **Vibrazione**: `@capacitor/haptics`; nel manifest serve `android.permission.VIBRATE`.
+- **Plugin nativo `caissa-native`** (`native/caissa-native/`, installato come dipendenza `file:`): piccolo plugin Capacitor dell'app.
+  - `haptic()` usa il feedback aptico di sistema (`View.performHapticFeedback`: tick, click, conferma, rifiuto) invece di far vibrare il motore. È calibrato dal produttore e rispetta l'impostazione di sistema "Feedback al tocco".
+  - `getSystemColors()` legge il colore dello sfondo (Material You, Android 12+), usato dalla palette "Sistema".
+- **Gradle da terminale** richiede JDK 21: `JAVA_HOME=~/.jdks/jbr-21* ./gradlew assembleDebug` (il JBR integrato nello snap di Android Studio è Java 25, non supportato da Gradle 8.14).
 - **Rete**: serve `android.permission.INTERNET` solo per le funzioni AI (Gemini).
 - **PGN**: su Android l'export copia negli appunti (i download di file nella WebView sono scomodi).
 - **Dati**: profilo, partite e impostazioni sono in `localStorage` della WebView; vedi il TODO su `@capacitor/preferences`.

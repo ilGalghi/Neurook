@@ -531,7 +531,7 @@ function App() {
           <div
             id="chess-container"
             className={cn(
-              'absolute inset-0 overflow-y-auto p-4 md:p-6 lg:overflow-hidden',
+              'absolute inset-0 overflow-y-auto p-4 [container-type:size] md:p-6 lg:overflow-hidden',
               view !== 'chess' && 'hidden',
               isWide && 'md:rounded-tl-xl md:bg-surface-container-lowest',
               !currentSession && 'lg:overflow-y-auto',

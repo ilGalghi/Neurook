@@ -9,7 +9,7 @@ import { useGeminiModels } from '@/lib/ai/useGeminiModels';
 import { aiErrorMessage } from '@/lib/ai/errors';
 import { ENGINE_NAME } from '@/hooks/useStockfish';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { BOARD_THEMES, SEED_COLORS, generateTheme, getBoardColors } from '@/lib/theme/m3';
+import { BOARD_THEMES, DEFAULT_SEED, SEED_COLORS, SYSTEM_SEED, generateTheme, getBoardColors } from '@/lib/theme/m3';
 import { hexFromArgb } from '@material/material-color-utilities';
 import {
     Badge,
@@ -71,7 +71,7 @@ const BlockLabel = ({ title, desc }: { title: React.ReactNode; desc?: React.Reac
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setShowBestMove, hintStrength, setHintStrength, annotationsEnabled, setAnnotationsEnabled, annotationMode, setAnnotationMode, onOpenHelp }) => {
     const { t, i18n } = useTranslation();
-    const { mode: theme, setMode: setTheme, seed, setSeed, boardTheme, setBoardTheme, isDark } = useTheme();
+    const { mode: theme, setMode: setTheme, seed, setSeed, systemAccent, boardTheme, setBoardTheme, isDark } = useTheme();
     const [soundEnabled, setSoundEnabled] = useState(!audioService.isMuted());
     const [hapticsEnabled, setHapticsEnabled] = useState(hapticsService.isEnabled());
     const isHapticsSupported = hapticsService.isSupported();
@@ -121,8 +121,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
     };
 
     // Material You swatches: each shows primary / secondary / tertiary of its scheme
-    const swatches = useMemo(() => SEED_COLORS.map(s => {
-        const { scheme } = generateTheme(s.hex, isDark);
+    // First swatch (Android 12+): the wallpaper colors, like system apps
+    const swatches = useMemo(() => [
+        ...(systemAccent ? [{ id: 'system', hex: SYSTEM_SEED, labelKey: 'seedSystem', source: systemAccent }] : []),
+        ...SEED_COLORS.map(s => ({ ...s, source: s.hex })),
+    ].map(s => {
+        const { scheme } = generateTheme(s.source, isDark);
         // Same tones Android uses in its wallpaper color picker
         return {
             ...s,
@@ -130,8 +134,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
             secondary: hexFromArgb(scheme.secondaryPalette.tone(70)),
             tertiary: hexFromArgb(scheme.tertiaryPalette.tone(60)),
         };
-    }), [isDark]);
-    const currentTheme = useMemo(() => generateTheme(seed, isDark), [seed, isDark]);
+    }), [isDark, systemAccent]);
+    const effectiveSeed = seed === SYSTEM_SEED ? (systemAccent ?? DEFAULT_SEED) : seed;
+    const currentTheme = useMemo(() => generateTheme(effectiveSeed, isDark), [effectiveSeed, isDark]);
 
     const hintLevel = getHintStrengthLevel(hintStrength);
 
@@ -181,6 +186,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                                         <span className="absolute bottom-0 left-0 h-1/2 w-1/2" style={{ background: s.secondary }} />
                                         <span className="absolute bottom-0 right-0 h-1/2 w-1/2" style={{ background: s.tertiary }} />
                                     </span>
+                                    {s.id === 'system' && !selected && (
+                                        <span className="absolute flex size-6 items-center justify-center rounded-full bg-surface-container-highest/90 text-on-surface">
+                                            <Icon name="wallpaper" size={16} />
+                                        </span>
+                                    )}
                                     {selected && (
                                         <span className="absolute flex size-6 items-center justify-center rounded-full bg-primary text-on-primary">
                                             <Icon name="check" size={16} />

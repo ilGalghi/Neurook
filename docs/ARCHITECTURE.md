@@ -11,14 +11,14 @@ Caissa Node (CaissaChess su Android) è una singola web app **React 19 + TypeScr
 | Area | Tecnologia |
 |------|------------|
 | UI | React 19, Tailwind CSS v4, design system Material 3 / Material You in `src/components/m3` |
-| Colori | Generati a runtime da un colore seme con `@material/material-color-utilities` (`src/lib/theme`) |
+| Colori | Generati a runtime da un colore seme con `@material/material-color-utilities` (`src/lib/theme`); su Android 12+ il seme predefinito è il colore dello sfondo |
 | Icone / font | Material Symbols Rounded (SVG, `@material-symbols/svg-400`), Roboto Flex / Roboto Mono (`@fontsource-variable`) |
 | Scacchi | `chess.js` (regole, FEN/PGN), `react-chessboard` (scacchiera) |
 | Motore | Stockfish 18 Lite WASM single-thread (`public/stockfish/`, da `stockfish` di nmrugg, GPLv3) |
 | AI | Google Gemini con `@google/genai` (caricato on-demand) |
 | Grafici | `recharts` |
 | i18n | `i18next` + `react-i18next`, traduzioni incluse nel bundle (`src/locales/{it,en}`) |
-| Mobile | Capacitor 8 (`@capacitor/app`, `@capacitor/haptics`) |
+| Mobile | Capacitor 8 (`@capacitor/app`) + plugin locale `native/caissa-native` (aptica di sistema, colori Material You) |
 
 ## Struttura
 
@@ -41,9 +41,10 @@ src/
 │   ├── chess/              # eval (forza motore, classificazione mosse), aperture, finali, statistiche
 │   ├── engine/             # analysisEngine.ts: seconda istanza Stockfish per l'AI e il riepilogo
 │   ├── theme/              # Tema M3, ripple
-│   └── audio.ts, haptics.ts, storage.ts, exportPgn.ts, notify.ts, backHandler.ts
+│   └── audio.ts, haptics.ts, native.ts, storage.ts, exportPgn.ts, notify.ts, backHandler.ts
 └── locales/                # it / en
-scripts/                    # generate-openings.py, add-icon.py
+native/caissa-native/       # Plugin Capacitor Android (Java)
+scripts/                    # generate-openings.py, add-icon.py, android-icons.py, open-android.mjs
 docs/                       # Documentazione
 ```
 
