@@ -112,7 +112,7 @@ export const useStockfish = () => {
             if (watchdogRef.current) clearTimeout(watchdogRef.current);
             if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
     }, []);
 
     function flushQueue() {
@@ -136,7 +136,7 @@ export const useStockfish = () => {
             return;
         }
         workerRef.current?.postMessage(cmd);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
     }, []);
 
     const stop = useCallback(() => {
