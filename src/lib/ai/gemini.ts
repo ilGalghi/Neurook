@@ -1,12 +1,21 @@
 import type { GoogleGenAI } from '@google/genai';
-import { Chess } from 'chess.js';
+import { Chess, type Square } from 'chess.js';
+import { quickEvaluate } from '@/lib/engine/analysisEngine';
 
 /* ──────────────────────────────── Models ──────────────────────────────── */
 
-/** Stable aliases maintained by Google: they always point to the current model. */
-export const DEFAULT_CHAT_MODEL = 'gemini-flash-latest';
+/**
+ * Stable aliases maintained by Google: they always point to the current model.
+ * Chat uses Flash-Lite (fast, generous free quota); analysis uses Flash.
+ */
+export const DEFAULT_CHAT_MODEL = 'gemini-flash-lite-latest';
 export const DEFAULT_ANALYSIS_MODEL = 'gemini-flash-latest';
-const LAST_RESORT_MODEL = 'gemini-flash-lite-latest';
+/** Tried in order when a model is overloaded, out of quota or unavailable. */
+const FALLBACK_CHAIN = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
+
+/** Only text-generation models are useful here (no image, audio, TTS, live, agents…). */
+const NON_TEXT_MODEL = /image|banana|tts|audio|live|embedding|transcribe|robotics|computer-use|native|omni|lyria|genie|veo|imagen|antigravity|deep-research|customtools|decision|aqa|learnlm/i;
+export const isTextModel = (id: string) => /^(gemini|gemma)/.test(id) && !NON_TEXT_MODEL.test(id);
 
 export interface GeminiModelOption {
     value: string;
@@ -15,9 +24,11 @@ export interface GeminiModelOption {
 
 /** Used until the live list is fetched with the user's key. */
 export const FALLBACK_MODELS: GeminiModelOption[] = [
-    { value: 'gemini-flash-latest', label: 'Gemini Flash (latest)' },
     { value: 'gemini-flash-lite-latest', label: 'Gemini Flash-Lite (latest)' },
+    { value: 'gemini-flash-latest', label: 'Gemini Flash (latest)' },
     { value: 'gemini-pro-latest', label: 'Gemini Pro (latest)' },
+    { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
+    { value: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite' },
 ];
 
 const MODELS_CACHE_KEY = 'GEMINI_MODELS_CACHE';
@@ -25,7 +36,7 @@ const MODELS_CACHE_KEY = 'GEMINI_MODELS_CACHE';
 export const getCachedModels = (): GeminiModelOption[] => {
     try {
         const cached = JSON.parse(localStorage.getItem(MODELS_CACHE_KEY) || 'null');
-        if (Array.isArray(cached) && cached.length) return mergeModels(cached);
+        if (Array.isArray(cached) && cached.length) return mergeModels(cached.filter((m: GeminiModelOption) => isTextModel(m.value)));
     } catch { /* ignore */ }
     return FALLBACK_MODELS;
 };
@@ -145,9 +156,41 @@ export function describeMove(fen: string, san: string): string {
         if (move.promotion) desc += `, promoting to ${PIECE_NAMES[move.promotion]}`;
         if (move.san.includes('#')) desc += ', CHECKMATE';
         else if (move.san.includes('+')) desc += ', giving check';
-        return desc;
+        return desc + moveConsequences(fen, move.san);
     } catch {
         return san;
+    }
+}
+
+/**
+ * Concrete consequences of a move, computed (not guessed): who gives check
+ * (incl. discovered checks) and which enemy pieces the moved piece attacks.
+ */
+function moveConsequences(fen: string, san: string): string {
+    try {
+        const chess = new Chess(fen);
+        const move = chess.move(san);
+        const mover = move.color;
+        const enemy = mover === 'w' ? 'b' : 'w';
+        const notes: string[] = [];
+        if (chess.inCheck()) {
+            const kingSq = chess.board().flat().find(p => p && p.type === 'k' && p.color === enemy)?.square;
+            if (kingSq) {
+                const checkers = chess.attackers(kingSq as Square, mover).map(sq => `${PIECE_NAMES[chess.get(sq as Square)!.type]} ${sq}`);
+                const discovered = checkers.some(c => !c.endsWith(move.to));
+                notes.push(`check by ${checkers.join(' and ')}${discovered ? ' (discovered check)' : ''}`);
+            }
+        }
+        // Enemy pieces the moved piece now attacks
+        const attacked: string[] = [];
+        for (const p of chess.board().flat()) {
+            if (!p || p.color !== enemy || p.type === 'k') continue;
+            if (chess.attackers(p.square as Square, mover).includes(move.to)) attacked.push(`${PIECE_NAMES[p.type]} ${p.square}`);
+        }
+        if (attacked.length) notes.push(`the moved piece now attacks ${attacked.join(', ')}`);
+        return notes.length ? ` [${notes.join('; ')}]` : ' [the moved piece attacks no enemy piece]';
+    } catch {
+        return '';
     }
 }
 
@@ -200,7 +243,7 @@ export function describeEngine(fen: string, ev: EngineSnapshot | null | undefine
         lines.push(`Engine evaluation (player's perspective): ${m > 0 ? `the player can force mate in ${Math.abs(m)}` : `the opponent can force mate in ${Math.abs(m)}`}`);
     } else if (ev.cp !== undefined) {
         const pawns = (ev.cp * sign) / 100;
-        lines.push(`Engine evaluation (player's perspective): ${pawns >= 0 ? '+' : ''}${pawns.toFixed(2)} pawns`);
+        lines.push(`Engine evaluation (player's perspective): ${pawns >= 0 ? '+' : ''}${pawns.toFixed(2)} pawns — ${evalInWords(pawns)}`);
     }
     if (ev.depth) lines.push(`Search depth: ${ev.depth}`);
     const pv = uciLineToSan(fen, ev.pvh || ev.bestMove);
@@ -209,6 +252,31 @@ export function describeEngine(fen: string, ev: EngineSnapshot | null | undefine
         if (pv.length > 1) lines.push(`Engine main line: ${formatLine(fen, pv)}`);
     }
     return lines.join('\n');
+}
+
+/** Plain-words reading of an evaluation from the player's perspective. */
+const evalInWords = (pawns: number) => Math.abs(pawns) < 0.3 ? 'roughly equal'
+    : pawns > 0 ? `the PLAYER is better by about ${pawns.toFixed(1)} pawns`
+    : `the OPPONENT is better by about ${Math.abs(pawns).toFixed(1)} pawns (the player is worse)`;
+
+const IT_PIECES: Record<string, string> = { C: 'N', A: 'B', D: 'Q', T: 'R', R: 'K' };
+
+/** Legal moves written in the user's text (English or Italian piece letters). */
+export function findMentionedMoves(fen: string, text: string, max = 2): string[] {
+    const found: string[] = [];
+    const tokens = text.match(/\b(O-O(?:-O)?|0-0(?:-0)?|[KQRBNCADT]?[a-h]?[1-8]?x?[a-h][1-8](?:=?[QRBNDTAC])?)[+#]?/g) || [];
+    for (const raw of tokens) {
+        const candidates = [raw.replace(/0/g, 'O')];
+        if (/^[CADTR]/.test(raw)) candidates.push(IT_PIECES[raw[0]] + raw.slice(1));
+        for (const c of candidates) {
+            try {
+                const m = new Chess(fen).move(c);
+                if (m && !found.includes(m.san)) { found.push(m.san); break; }
+            } catch { /* not a legal move here */ }
+        }
+        if (found.length >= max) break;
+    }
+    return found;
 }
 
 const legalMovesLine = (fen: string) => {
@@ -230,7 +298,8 @@ export interface ChatTurn {
 /** The Gemini SDK is loaded on demand, keeping it out of the startup bundle. */
 const createClient = async (apiKey: string): Promise<GoogleGenAI> => {
     const { GoogleGenAI } = await import('@google/genai');
-    return new GoogleGenAI({ apiKey });
+    // v1beta: model aliases (gemini-*-latest) and recent models are not exposed on v1.
+    return new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
 };
 
 export class GeminiService {
@@ -276,11 +345,12 @@ export class GeminiService {
             for await (const m of pager) {
                 const id = (m.name || '').replace(/^models\//, '');
                 const actions = m.supportedActions || [];
-                if (!id.startsWith('gemini') || !actions.includes('generateContent')) continue;
-                if (/embedding|tts|image|audio|live|robotics|computer-use|native/i.test(id)) continue;
+                if (!actions.includes('generateContent') || !isTextModel(id)) continue;
                 found.push({ value: id, label: m.displayName || id });
             }
-            found.sort((a, b) => b.value.localeCompare(a.value, undefined, { numeric: true }));
+            // Gemini first (newest first), Gemma last
+            found.sort((a, b) => (a.value.startsWith('gemma') ? 1 : 0) - (b.value.startsWith('gemma') ? 1 : 0)
+                || b.value.localeCompare(a.value, undefined, { numeric: true }));
             localStorage.setItem(MODELS_CACHE_KEY, JSON.stringify(found));
             return mergeModels(found);
         } catch (e) {
@@ -295,7 +365,7 @@ export class GeminiService {
     private async generate(prompt: string, opts: { kind: 'chat' | 'analysis'; system: string; temperature?: number }): Promise<string> {
         const ai = await this.getClient();
         const primary = opts.kind === 'analysis' ? this.analysisModel : this.chatModel;
-        const candidates = [...new Set([primary, opts.kind === 'analysis' ? this.chatModel : this.analysisModel, LAST_RESORT_MODEL])];
+        const candidates = [...new Set([primary, ...(opts.kind === 'analysis' ? FALLBACK_CHAIN : [this.chatModel, ...FALLBACK_CHAIN.slice(1)])])];
         let lastError: AiError | null = null;
         for (const model of candidates) {
             try {
@@ -452,6 +522,25 @@ Keep it to 3–5 sentences.`;
             .map(m => `${m.role === 'user' ? 'User' : 'Coach'}: ${m.content}`)
             .join('\n');
 
+        // Moves the user asks about: verify them with a real engine search instead of letting the model guess.
+        const mentioned = findMentionedMoves(context.fen, message);
+        const checks: string[] = [];
+        for (const san of mentioned) {
+            try {
+                const after = new Chess(context.fen);
+                after.move(san);
+                const ev = await quickEvaluate(after.fen(), 14, 1500);
+                // engine score is from the side to move after the move = the other side
+                const stm = after.turn();
+                const sign = stm === context.playerColor ? 1 : -1;
+                const verdict = ev.mate !== undefined
+                    ? (ev.mate * sign > 0 ? `the player can force mate in ${Math.abs(ev.mate)}` : `the opponent can force mate in ${Math.abs(ev.mate)}`)
+                    : evalInWords(((ev.cp ?? 0) * sign) / 100);
+                const pv = uciLineToSan(after.fen(), ev.pv, 6);
+                checks.push(`- ${san}: ${describeMove(context.fen, san)}. Engine after ${san}: ${verdict}${pv.length ? `; best continuation ${formatLine(after.fen(), pv)}` : ''}${pv[0] ? ` (reply ${pv[0]}: ${describeMove(after.fen(), pv[0])})` : ''}.`);
+            } catch { /* engine unavailable: skip */ }
+        }
+
         const status = context.gameStatus?.isOver
             ? `GAME OVER — result: ${context.gameStatus.winner ? (context.gameStatus.winner === 'white' ? 'White won' : 'Black won') : 'draw'} (${context.gameStatus.reason}).`
             : 'Game in progress.';
@@ -466,7 +555,7 @@ FEN: ${context.fen}
 ${legalMovesLine(context.fen)}
 
 ${describeEngine(context.fen, context.evalData, context.playerColor)}
-${conversation ? `\nRecent conversation:\n${conversation}\n` : ''}
+${checks.length ? `\nEngine check of the moves mentioned by the user (trust these over your own calculation):\n${checks.join('\n')}\n` : ''}${conversation ? `\nRecent conversation:\n${conversation}\n` : ''}
 User question: "${message}"
 
 Answer the question directly and helpfully using the data above. If the user asks about the whole game, summarize the key turning points from the PGN.`;

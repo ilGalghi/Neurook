@@ -155,6 +155,14 @@ import schoolIconFill from '@material-symbols/svg-400/rounded/school-fill.svg?ra
 
 import autorenewIcon from '@material-symbols/svg-400/rounded/autorenew.svg?raw';
 import autorenewIconFill from '@material-symbols/svg-400/rounded/autorenew-fill.svg?raw';
+import pauseIcon from '@material-symbols/svg-400/rounded/pause.svg?raw';
+import pauseIconFill from '@material-symbols/svg-400/rounded/pause-fill.svg?raw';
+import swordsIcon from '@material-symbols/svg-400/rounded/swords.svg?raw';
+import swordsIconFill from '@material-symbols/svg-400/rounded/swords-fill.svg?raw';
+import shieldIcon from '@material-symbols/svg-400/rounded/shield.svg?raw';
+import shieldIconFill from '@material-symbols/svg-400/rounded/shield-fill.svg?raw';
+import recommendIcon from '@material-symbols/svg-400/rounded/recommend.svg?raw';
+import recommendIconFill from '@material-symbols/svg-400/rounded/recommend-fill.svg?raw';
 
 export const ICONS = {
     home: [home, homeFill],
@@ -233,6 +241,10 @@ export const ICONS = {
     menu_book: [menuBookIcon, menuBookIconFill],
     school: [schoolIcon, schoolIconFill],
     autorenew: [autorenewIcon, autorenewIconFill],
+    pause: [pauseIcon, pauseIconFill],
+    swords: [swordsIcon, swordsIconFill],
+    shield: [shieldIcon, shieldIconFill],
+    recommend: [recommendIcon, recommendIconFill],
 } as const;
 
 export type IconName = keyof typeof ICONS;

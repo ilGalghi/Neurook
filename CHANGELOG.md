@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-11-22
+
+### Added
+- **Mini scacchiere animate nella Teoria** — ogni apertura (toccando la riga) e ogni finale mostra una piccola scacchiera che riproduce la linea mossa per mossa, come una GIF: casella di partenza/arrivo evidenziate, mossa corrente, play/pausa e ricomincia; si mette in pausa da sola quando non è visibile. Le aperture hanno una **spiegazione dell'idea** (IT/EN) per tutte le 58 linee principali.
+- **Finali con dimostrazione** — Donna/Torre/due Alfieri/Alfiere e Cavallo contro Re, Re e pedone, Donna contro Torre, Donna contro pedone in settima e la **posizione di Lucena** (con il "ponte") hanno una linea dimostrativa generata da Stockfish 18 contro se stesso (profondità 18); gli altri finali mostrano una posizione d'esempio.
+- **Attacco suggerito / Difesa suggerita** — in cima alla Teoria una card con l'apertura consigliata per il tuo colore e il tuo rating (es. Italiana o Sistema Londra sotto 1400, Spagnola e Catalana più in alto; Caro-Kann, Gambetto di Donna rifiutato, Nimzo-Indiana… con il Nero), scelta tra quelle ancora possibili, con animazione, spiegazione e pulsante "Prossimo passo" che mostra la mossa sulla scacchiera.
+- **Schemi ancora possibili** — quando la partita esce dalle linee esatte (es. 1.e3 o 1.d3) le aperture restano elencate se i pezzi del lato che le gioca sono ancora compatibili con lo schema finale (pezzi già sulle case giuste, pedoni ancora in avanzamento sulla stessa colonna, al massimo due spinte di pedone "extra"), con le mosse che mancano. Se non resta nulla compare un promemoria dei principi di apertura.
+- **AI: verifica col motore delle mosse citate** — se nella chat chiedi di una mossa ("e se gioco Nxa2?", anche con lettere italiane come Cxa2), l'app la analizza con una seconda istanza di Stockfish e passa all'AI valutazione e continuazione migliore, così la risposta individua la confutazione vera invece di indovinarla.
+- **Idee per le prossime versioni** aggiunte al `TODO.md` (con e senza AI, Play Store); segnate come fatte le voci già realizzate.
+
+### Changed
+- **Modelli Gemini** — il nuovo SDK usava l'endpoint `v1`, dove gli alias `gemini-*-latest` e i modelli recenti non esistono (errore "modello non disponibile"): ora usa `v1beta`. Default: **Gemini Flash-Lite (latest)** per la chat (veloce, quota gratuita ampia) e **Gemini Flash (latest)** per le analisi, con catena di fallback `flash-latest → 2.5-flash → flash-lite-latest → 2.5-flash-lite` in caso di sovraccarico (503), quota o modello assente. L'elenco nelle Impostazioni mostra **solo modelli testuali** (esclusi immagini/Nano Banana, TTS, audio, Live, trascrizione, embedding, agenti, robotica).
+- **Contesto AI più preciso** — per ogni mossa descritta l'app calcola chi dà scacco (anche di scoperta) e quali pezzi nemici attacca il pezzo mosso; la valutazione è spiegata a parole ("l'avversario sta meglio di circa 1,5 pedoni") per evitare inversioni di segno.
+
+### Fixed
+- **Teoria: 0 aperture disponibili** dopo una prima mossa poco comune (es. 1.d3 o 1.e3): ora restano gli schemi compatibili per entrambi i lati.
+- **Risultato salvato sbagliato giocando col Nero** — a fine partita la sessione salvava "vittoria"/"sconfitta" come se il giocatore fosse sempre il Bianco (le statistiche erano corrette, ma lobby, riepilogo ed export no).
+- **Export PGN** — intestazioni duplicate esportando una partita dalla Home (le partite salvate contengono già gli header) ed etichetta ELO diversa da quella mostrata nell'app (es. 1200 invece di 1225).
+
 ## [0.2.0] - 2026-11-22
 
 Release dedicata ai "motori" dell'app (scacchi, AI, audio, piattaforme) e alla preparazione per il Play Store, più la nuova sezione **Teoria**.

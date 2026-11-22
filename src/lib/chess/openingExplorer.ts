@@ -18,6 +18,8 @@ export interface MainOpening extends OpeningLine {
     owner: 'w' | 'b';
     /** Position key after each ply (index 0 = start position). */
     keys: string[];
+    /** Final position of the line. */
+    finalFen: string;
 }
 
 export interface OpeningsDb {
@@ -25,7 +27,13 @@ export interface OpeningsDb {
     main: MainOpening[];
 }
 
-export type MainStatus = 'possible' | 'reached';
+/**
+ * - possible: the game still follows the exact line (or transposes into it)
+ * - reached:  the line has been played
+ * - setup:    the exact line is gone, but the owner's pieces still fit the
+ *             opening's setup (e.g. after 1.e3 Black can still aim for a Sicilian)
+ */
+export type MainStatus = 'possible' | 'reached' | 'setup';
 
 export interface MainOpeningState {
     opening: MainOpening;
@@ -39,6 +47,8 @@ export interface MainOpeningState {
     /** UCI of the next move from the current position (for board preview). */
     nextUci?: string;
     transposed: boolean;
+    /** For 'setup': the owner's moves still missing (e.g. ["c5", "Nc6"]). */
+    missing?: string[];
 }
 
 export interface BookMove {
@@ -78,7 +88,7 @@ export const loadOpenings = (): Promise<OpeningsDb> => {
                     chess.move(san);
                     keys.push(positionKey(chess.fen()));
                 }
-                return { eco, name, moves: sans, owner, keys };
+                return { eco, name, moves: sans, owner, keys, finalFen: chess.fen() };
             });
             return { lines, main };
         });
@@ -99,6 +109,76 @@ const sanToUci = (fen: string, san: string): string | undefined => {
     } catch {
         return undefined;
     }
+};
+
+type Board = ReturnType<Chess['board']>;
+const START_BOARD: Board = new Chess().board();
+const sqName = (r: number, f: number) => String.fromCharCode(97 + f) + (8 - r);
+const PIECE_LETTER: Record<string, string> = { k: 'K', q: 'Q', r: 'R', b: 'B', n: 'N', p: '' };
+
+/**
+ * Checks whether `side`'s pieces on the current board still fit the setup of an
+ * opening's final position. Moved pieces must already stand on their target
+ * square, or be pawns still advancing on the right file. Returns the moves the
+ * side still needs, or null when the setup is no longer reachable.
+ */
+const setupMissing = (current: Board, target: Board, side: 'w' | 'b'): string[] | null => {
+    const count = (b: Board) => {
+        const c: Record<string, number> = {};
+        b.flat().forEach(p => { if (p && p.color === side) c[p.type] = (c[p.type] || 0) + 1; });
+        return c;
+    };
+    const have = count(current);
+    const need = count(target);
+    for (const t of Object.keys(need)) if ((have[t] || 0) < need[t]) return null; // material captured
+    // Lines built on the owner's pawn exchanges (…cxd4, …dxc4) are not "setups".
+    if ((need.p || 0) < 8) return null;
+    let deviations = 0;
+
+    const forward = side === 'w' ? -1 : 1; // board rows: 0 = rank 8
+    for (let r = 0; r < 8; r++) {
+        for (let f = 0; f < 8; f++) {
+            const p = current[r][f];
+            if (!p || p.color !== side) continue;
+            const start = START_BOARD[r][f];
+            const unmoved = start && start.type === p.type && start.color === p.color;
+            const t = target[r][f];
+            const inPlace = t && t.type === p.type && t.color === side;
+            if (unmoved || inPlace) continue;
+            if (p.type === 'p') {
+                // a pawn still on its way to a target square on the same file
+                let rr = r + forward, ok = false;
+                while (rr >= 0 && rr < 8) {
+                    const tt = target[rr][f];
+                    if (tt && tt.type === 'p' && tt.color === side) { ok = true; break; }
+                    rr += forward;
+                }
+                if (ok) continue;
+                // an extra pawn push on a file the setup doesn't touch (e.g. 1.e3 before a Queen's Gambit)
+                const startRow = side === 'w' ? 6 : 1;
+                const tp = target[startRow][f];
+                if (tp && tp.type === 'p' && tp.color === side && ++deviations <= 2) continue;
+            }
+            return null; // a piece went somewhere the setup doesn't use
+        }
+    }
+
+    const missing: string[] = [];
+    for (let r = 0; r < 8; r++) {
+        for (let f = 0; f < 8; f++) {
+            const t = target[r][f];
+            if (!t || t.color !== side) continue;
+            const start = START_BOARD[r][f];
+            if (start && start.type === t.type && start.color === side) continue; // stays home
+            const c = current[r][f];
+            if (c && c.type === t.type && c.color === side) continue; // already there
+            if (t.type === 'k' && (sqName(r, f) === 'g1' || sqName(r, f) === 'g8')) missing.push('O-O');
+            else if (t.type === 'k' && (sqName(r, f) === 'c1' || sqName(r, f) === 'c8')) missing.push('O-O-O');
+            else if (t.type === 'r' && ['f1', 'f8', 'd1', 'd8'].includes(sqName(r, f))) continue; // comes with castling
+            else missing.push(PIECE_LETTER[t.type] + sqName(r, f));
+        }
+    }
+    return missing;
 };
 
 /**
@@ -125,7 +205,13 @@ export const exploreOpenings = (db: OpeningsDb, history: string[], fen: string, 
             const j = op.keys.lastIndexOf(currentKey);
             if (j > 0) state = { opening: op, status: j === n ? 'reached' : 'possible', progress: j, transposed: true };
         }
-        if (!state) continue;
+        if (!state) {
+            const missing = setupMissing(new Chess(fen).board(), new Chess(op.finalFen).board(), op.owner);
+            if (missing && missing.length) {
+                main.push({ opening: op, status: 'setup', progress: 0, transposed: false, missing });
+            }
+            continue;
+        }
         if (state.status === 'possible') {
             state.nextSan = op.moves[state.progress];
             state.nextBy = state.progress % 2 === 0 ? 'w' : 'b';

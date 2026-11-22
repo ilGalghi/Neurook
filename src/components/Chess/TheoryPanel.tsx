@@ -3,7 +3,10 @@ import { useTranslation } from 'react-i18next';
 import type { ExplorerResult, MainOpeningState } from '@/lib/chess/openingExplorer';
 import { openingFamily } from '@/lib/chess/openingExplorer';
 import { analyzeEndgames, type EndgameEntry } from '@/lib/chess/endgames';
+import { ENDGAME_DEMOS } from '@/lib/chess/endgameDemos';
+import { OPENING_IDEAS, suggestionsFor } from '@/lib/chess/openingIdeas';
 import { Chip, CircularProgress, Icon, LinearProgress, SegmentedButton } from '@/components/m3';
+import { LinePlayer } from './LinePlayer';
 import { cn } from '@/lib/utils';
 
 interface TheoryPanelProps {
@@ -11,6 +14,8 @@ interface TheoryPanelProps {
     fen: string;
     playerColor: 'w' | 'b';
     plies: number;
+    /** Player rating, used to pick the suggested opening. */
+    rating: number;
     /** Shows / clears a preview arrow on the board (UCI). */
     onPreview: (uci: string | null) => void;
     previewUci: string | null;
@@ -38,48 +43,90 @@ const LineMoves = ({ moves, progress }: { moves: string[]; progress: number }) =
     </span>
 );
 
-const OpeningRow = ({ s, active, onToggle, myTurn }: { s: MainOpeningState; active: boolean; onToggle: () => void; myTurn: boolean }) => {
+const useIdea = (name: string) => {
+    const { i18n } = useTranslation();
+    const idea = OPENING_IDEAS[name] ?? OPENING_IDEAS[openingFamily(name)];
+    return idea ? (i18n.language.startsWith('it') ? idea.it : idea.en) : null;
+};
+
+/** Expanded content: animated line + explanation. */
+const OpeningDetails = ({ s, playerColor }: { s: MainOpeningState; playerColor: 'w' | 'b' }) => {
+    const { t } = useTranslation();
+    const idea = useIdea(s.opening.name);
+    return (
+        <div className="flex flex-col gap-3 pt-1 animate-fade-in sm:flex-row sm:items-start" onClick={e => e.stopPropagation()}>
+            <LinePlayer moves={s.opening.moves} orientation={playerColor} className="w-full max-w-[220px] shrink-0 self-center sm:self-start" />
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <p className="text-body-medium">{idea ?? t('theoryNoIdea')}</p>
+                {s.status === 'setup' && s.missing && (
+                    <p className="text-body-small opacity-80">{t('theorySetupMissing')}: <span className="font-mono">{s.missing.join(' · ')}</span></p>
+                )}
+            </div>
+        </div>
+    );
+};
+
+const OpeningRow = ({ s, expanded, onToggle, myTurn, playerColor }: {
+    s: MainOpeningState;
+    expanded: boolean;
+    onToggle: () => void;
+    myTurn: boolean;
+    playerColor: 'w' | 'b';
+}) => {
     const { t } = useTranslation();
     const reached = s.status === 'reached';
+    const setup = s.status === 'setup';
     return (
-        <button
-            type="button"
-            onClick={reached ? undefined : onToggle}
+        <div
+            role="button"
+            tabIndex={0}
+            onClick={onToggle}
+            onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && onToggle()}
             className={cn(
-                'state-layer flex w-full flex-col gap-1.5 rounded-md px-3 py-2.5 text-left transition-colors',
-                reached ? 'bg-primary-container text-on-primary-container' : active ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-high',
+                'state-layer flex w-full cursor-pointer flex-col gap-1.5 rounded-md px-3 py-2.5 text-left transition-colors',
+                reached ? 'bg-primary-container text-on-primary-container' : expanded ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-high',
             )}
         >
             <div className="flex w-full items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-label-large">{s.opening.name}</span>
                 <span className="font-mono text-label-small opacity-70">{s.opening.eco}</span>
                 {reached && <Icon name="check_circle" filled size={18} />}
-                {!reached && s.nextSan && (
+                {s.status === 'possible' && s.nextSan && (
                     <span className={cn('rounded-sm px-1.5 font-mono text-label-medium', myTurn && s.nextBy === s.opening.owner ? 'bg-primary text-on-primary' : 'bg-surface-container-highest text-on-surface')}>
                         {s.nextSan}
                     </span>
                 )}
+                {setup && s.missing && (
+                    <span className="rounded-sm bg-surface-container-highest px-1.5 font-mono text-label-medium text-on-surface">
+                        {s.missing.slice(0, 3).join(' ')}{s.missing.length > 3 ? '…' : ''}
+                    </span>
+                )}
+                <Icon name={expanded ? 'keyboard_arrow_up' : 'keyboard_arrow_down'} size={18} className="opacity-70" />
             </div>
-            {!reached && (
+            {s.status === 'possible' && (
                 <>
                     <LineMoves moves={s.opening.moves} progress={s.progress} />
                     <LinearProgress value={(s.progress / s.opening.moves.length) * 100} className="h-1 bg-surface-container-highest" />
                 </>
             )}
             {reached && s.transposed && <span className="text-body-small opacity-80">{t('theoryTransposed')}</span>}
-        </button>
+            {expanded && <OpeningDetails s={s} playerColor={playerColor} />}
+        </div>
     );
 };
 
-const EndgameRow = ({ e, current }: { e: EndgameEntry; current?: boolean }) => {
+const EndgameRow = ({ e, current, playerColor }: { e: EndgameEntry; current?: boolean; playerColor: 'w' | 'b' }) => {
     const { t } = useTranslation();
     const [open, setOpen] = useState(!!current);
+    const demo = ENDGAME_DEMOS[e.def.id];
     const tone = e.def.kind === 'draw' ? 'text-warning' : e.side === 'me' ? 'text-success' : e.side === 'opp' ? 'text-error' : 'text-on-surface-variant';
     return (
-        <button
-            type="button"
+        <div
+            role="button"
+            tabIndex={0}
             onClick={() => setOpen(o => !o)}
-            className={cn('state-layer flex w-full flex-col gap-1 rounded-md px-3 py-2.5 text-left', current ? 'bg-tertiary-container text-on-tertiary-container' : 'bg-surface-container-high')}
+            onKeyDown={ev => (ev.key === 'Enter' || ev.key === ' ') && setOpen(o => !o)}
+            className={cn('state-layer flex w-full cursor-pointer flex-col gap-1 rounded-md px-3 py-2.5 text-left', current ? 'bg-tertiary-container text-on-tertiary-container' : 'bg-surface-container-high')}
         >
             <div className="flex w-full items-center gap-2">
                 <span className="min-w-0 flex-1 text-label-large">{t(`eg_${e.def.id}`)}</span>
@@ -88,18 +135,68 @@ const EndgameRow = ({ e, current }: { e: EndgameEntry; current?: boolean }) => {
                 </span>
                 <Icon name={open ? 'keyboard_arrow_up' : 'keyboard_arrow_down'} size={18} />
             </div>
-            {open && <p className="text-body-small opacity-90 animate-fade-in">{t(`eg_${e.def.id}_tip`)}</p>}
-        </button>
+            {open && (
+                <div className="flex flex-col gap-3 pt-1 animate-fade-in sm:flex-row sm:items-start" onClick={ev => ev.stopPropagation()}>
+                    {demo && (
+                        <LinePlayer
+                            fen={demo.fen}
+                            moves={demo.moves}
+                            orientation={e.side === 'both' ? playerColor : 'w'}
+                            speed={900}
+                            className="w-full max-w-[220px] shrink-0 self-center sm:self-start"
+                        />
+                    )}
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <p className="text-body-medium">{t(`eg_${e.def.id}_tip`)}</p>
+                        {demo?.moves.length ? <p className="text-body-small opacity-75">{t('egDemoNote')}</p> : demo ? <p className="text-body-small opacity-75">{t('egExampleNote')}</p> : null}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+/** "Suggested attack / defence": first recommended opening still available to the player. */
+const SuggestionCard = ({ s, playerColor, onPreview }: { s: MainOpeningState; playerColor: 'w' | 'b'; onPreview: (uci: string | null) => void }) => {
+    const { t } = useTranslation();
+    const idea = useIdea(s.opening.name);
+    const next = s.status === 'possible' ? s.nextSan : s.missing?.[0];
+    return (
+        <div className="flex flex-col gap-3 rounded-lg bg-tertiary-container p-4 text-on-tertiary-container">
+            <div className="flex items-center gap-2">
+                <Icon name={playerColor === 'w' ? 'swords' : 'shield'} filled size={20} />
+                <span className="text-label-large">{playerColor === 'w' ? t('theorySuggestedAttack') : t('theorySuggestedDefense')}</span>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                <LinePlayer key={s.opening.name} moves={s.opening.moves} orientation={playerColor} className="w-full max-w-[200px] shrink-0 self-center sm:self-start" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <p className="text-title-medium">{s.opening.name}</p>
+                    <p className="text-body-medium opacity-90">{idea}</p>
+                    {next && (
+                        <button
+                            type="button"
+                            onClick={() => s.nextUci && onPreview(s.nextUci)}
+                            className="state-layer inline-flex w-fit items-center gap-2 rounded-full bg-tertiary px-3 py-1.5 text-label-large text-on-tertiary"
+                        >
+                            <Icon name="lightbulb" size={18} filled />
+                            {t('theoryNextStep')}: <span className="font-mono">{next}</span>
+                        </button>
+                    )}
+                </div>
+            </div>
+        </div>
     );
 };
 
 /**
- * "Theory" tab: openings still available to each side (updated move by move),
- * book continuations, and the endgames still reachable with the material left.
+ * "Theory" tab: suggested opening, openings still available to each side
+ * (updated move by move, exact lines + compatible setups), book continuations,
+ * and the endgames still reachable with the material left, with animated demos.
  */
-export const TheoryPanel = ({ explorer, fen, playerColor, plies, onPreview, previewUci }: TheoryPanelProps) => {
+export const TheoryPanel = ({ explorer, fen, playerColor, plies, rating, onPreview, previewUci }: TheoryPanelProps) => {
     const { t } = useTranslation();
     const [whose, setWhose] = useState<'mine' | 'opp'>('mine');
+    const [expanded, setExpanded] = useState<string | null>(null);
     const oppColor = playerColor === 'w' ? 'b' : 'w';
     const sideToMove = fen.split(' ')[1] as 'w' | 'b';
     const myTurn = sideToMove === playerColor;
@@ -108,18 +205,51 @@ export const TheoryPanel = ({ explorer, fen, playerColor, plies, onPreview, prev
 
     const lists = useMemo(() => {
         const main = explorer?.main ?? [];
+        const rank = (s: MainOpeningState) => (s.status === 'reached' ? 0 : s.status === 'possible' ? 1 : 2);
         const sort = (a: MainOpeningState, b: MainOpeningState) =>
-            (a.status === 'reached' ? -1 : 0) - (b.status === 'reached' ? -1 : 0) || b.progress - a.progress || a.opening.name.localeCompare(b.opening.name);
+            rank(a) - rank(b) || b.progress - a.progress || (a.missing?.length ?? 0) - (b.missing?.length ?? 0) || a.opening.name.localeCompare(b.opening.name);
         return {
             mine: main.filter(s => s.opening.owner === playerColor).sort(sort),
             opp: main.filter(s => s.opening.owner === oppColor).sort(sort),
         };
     }, [explorer, playerColor, oppColor]);
 
+    const suggestion = useMemo(() => {
+        const available = lists.mine.filter(s => s.status !== 'reached');
+        for (const name of suggestionsFor(playerColor, rating)) {
+            const found = available.find(s => s.opening.name === name);
+            if (found) return found;
+        }
+        return null;
+    }, [lists.mine, playerColor, rating]);
+
     const shown = whose === 'mine' ? lists.mine : lists.opp;
+    const exact = shown.filter(s => s.status !== 'setup');
+    const setups = shown.filter(s => s.status === 'setup');
     const forYou = endgames.reachable.filter(e => e.side === 'me' && e.def.kind === 'win');
     const forOpp = endgames.reachable.filter(e => e.side === 'opp' && e.def.kind === 'win');
     const other = endgames.reachable.filter(e => !(e.def.kind === 'win' && e.side !== 'both'));
+
+    const toggle = (s: MainOpeningState) => {
+        const key = s.opening.name;
+        setExpanded(prev => (prev === key ? null : key));
+        if (s.nextUci && s.status === 'possible') onPreview(previewUci === s.nextUci ? null : s.nextUci);
+    };
+
+    const renderRows = (items: MainOpeningState[]) => (
+        <div className="flex flex-col gap-2">
+            {items.map(s => (
+                <OpeningRow
+                    key={s.opening.name}
+                    s={s}
+                    myTurn={myTurn}
+                    playerColor={playerColor}
+                    expanded={expanded === s.opening.name}
+                    onToggle={() => toggle(s)}
+                />
+            ))}
+        </div>
+    );
 
     return (
         <div className="flex flex-col gap-5 p-4">
@@ -138,7 +268,6 @@ export const TheoryPanel = ({ explorer, fen, playerColor, plies, onPreview, prev
                     <p className="text-body-medium text-on-surface-variant">{plies === 0 ? t('theoryStart') : t('theoryOutOfBook')}</p>
                 )}
 
-                {/* Book moves for the side to move */}
                 {explorer && explorer.book.length > 0 && (
                     <div className="flex flex-col gap-2">
                         <p className="text-label-medium text-on-surface-variant">
@@ -163,6 +292,9 @@ export const TheoryPanel = ({ explorer, fen, playerColor, plies, onPreview, prev
                 )}
             </section>
 
+            {/* Suggested attack / defence */}
+            {explorer && suggestion && <SuggestionCard s={suggestion} playerColor={playerColor} onPreview={onPreview} />}
+
             {/* Openings still available */}
             <section className="flex flex-col gap-3">
                 <SectionTitle icon="flag" count={shown.length}>{t('theoryAvailable')}</SectionTitle>
@@ -177,19 +309,21 @@ export const TheoryPanel = ({ explorer, fen, playerColor, plies, onPreview, prev
                 />
                 <p className="text-body-small text-on-surface-variant">{whose === 'mine' ? t('theoryMineDesc') : t('theoryOpponentDesc')}</p>
                 {shown.length === 0 ? (
-                    <p className="py-3 text-center text-body-medium text-on-surface-variant">{t('theoryNoneLeft')}</p>
-                ) : (
-                    <div className="flex flex-col gap-2">
-                        {shown.map(s => (
-                            <OpeningRow
-                                key={s.opening.name}
-                                s={s}
-                                myTurn={myTurn}
-                                active={!!s.nextUci && previewUci === s.nextUci}
-                                onToggle={() => onPreview(previewUci === s.nextUci ? null : s.nextUci ?? null)}
-                            />
-                        ))}
+                    <div className="flex flex-col gap-1 rounded-lg bg-surface-container-high p-4">
+                        <p className="text-label-large text-on-surface">{t('theoryNoneLeft')}</p>
+                        <p className="text-body-small text-on-surface-variant">{t('theoryPrinciples')}</p>
                     </div>
+                ) : (
+                    <>
+                        {exact.length > 0 && renderRows(exact)}
+                        {setups.length > 0 && (
+                            <>
+                                <p className="pt-1 text-label-medium text-on-surface-variant">{t('theorySetups')}</p>
+                                <p className="-mt-2 text-body-small text-on-surface-variant">{t('theorySetupsDesc')}</p>
+                                {renderRows(setups)}
+                            </>
+                        )}
+                    </>
                 )}
             </section>
 
@@ -200,7 +334,7 @@ export const TheoryPanel = ({ explorer, fen, playerColor, plies, onPreview, prev
                 {endgames.current.length > 0 && (
                     <div className="flex flex-col gap-2">
                         <p className="text-label-medium text-tertiary">{t('theoryEndgameNow')}</p>
-                        {endgames.current.map(e => <EndgameRow key={`${e.def.id}-${e.side}`} e={e} current />)}
+                        {endgames.current.map(e => <EndgameRow key={`${e.def.id}-${e.side}`} e={e} current playerColor={playerColor} />)}
                     </div>
                 )}
                 {[
@@ -210,7 +344,7 @@ export const TheoryPanel = ({ explorer, fen, playerColor, plies, onPreview, prev
                 ].filter(g => g.items.length).map(g => (
                     <div key={g.label} className="flex flex-col gap-2">
                         <p className="text-label-medium text-on-surface-variant">{g.label}</p>
-                        {g.items.map(e => <EndgameRow key={`${e.def.id}-${e.side}`} e={e} />)}
+                        {g.items.map(e => <EndgameRow key={`${e.def.id}-${e.side}`} e={e} playerColor={playerColor} />)}
                     </div>
                 ))}
                 {endgames.reachable.length === 0 && endgames.current.length === 0 && (

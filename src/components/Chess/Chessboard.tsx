@@ -312,8 +312,10 @@ export const Chessboard = ({
     useEffect(() => {
         if (onSaveState) {
             const isComplete = !!gameOverReason;
-            const result = gameOverReason ? 
-                (winner === 'white' ? 'win' : winner === 'black' ? 'loss' : 'draw') 
+            // Result from the player's point of view (the player may be Black)
+            const playerSide = playerColor === 'w' ? 'white' : 'black';
+            const result = gameOverReason
+                ? (winner === 'draw' || winner === null ? 'draw' : winner === playerSide ? 'win' : 'loss')
                 : undefined;
             onSaveState(fen, game.pgn(), difficulty, isComplete, result);
         }
@@ -1162,6 +1164,7 @@ export const Chessboard = ({
                         fen={fen}
                         playerColor={playerColor}
                         plies={game.history().length}
+                        rating={stats.currentRating}
                         previewUci={previewUci}
                         onPreview={setPreviewUci}
                     />

@@ -67,6 +67,10 @@ const PieceSVGs: Record<string, (color: 'white' | 'black') => React.ReactNode> =
 
 interface MiniBoardProps {
     fen: string;
+    /** Squares to highlight (e.g. last move). */
+    highlight?: string[];
+    /** Side shown at the bottom. */
+    orientation?: 'w' | 'b';
 }
 
 // Parse FEN to get board state
@@ -90,25 +94,34 @@ const parseFen = (fen: string): (string | null)[][] => {
     return board;
 };
 
-export const MiniBoard: React.FC<MiniBoardProps> = ({ fen }) => {
-    const board = parseFen(fen);
+export const MiniBoard: React.FC<MiniBoardProps> = ({ fen, highlight, orientation = 'w' }) => {
+    const parsed = parseFen(fen);
     const { boardColors } = useTheme();
-    
+    // Board seen from Black: flip both ranks and files
+    const rows = orientation === 'b' ? parsed.map(r => [...r].reverse()).reverse() : parsed;
+
     return (
         <div className="grid grid-cols-8 w-full h-full">
-            {board.map((row, rowIndex) => (
+            {rows.map((row, rowIndex) => (
                 row.map((piece, colIndex) => {
                     const isLight = (rowIndex + colIndex) % 2 === 0;
+                    const file = orientation === 'b' ? 7 - colIndex : colIndex;
+                    const rank = orientation === 'b' ? rowIndex + 1 : 8 - rowIndex;
+                    const square = String.fromCharCode(97 + file) + rank;
+                    const lit = highlight?.includes(square);
                     const pieceType = piece?.toUpperCase() as keyof typeof PieceSVGs;
                     const pieceColor = piece && piece === piece.toUpperCase() ? 'white' : 'black';
-                    
+
                     return (
                         <div
                             key={`${rowIndex}-${colIndex}`}
-                            className="aspect-square flex items-center justify-center p-[2px]"
+                            className="relative aspect-square flex items-center justify-center p-[2px]"
                             style={{ backgroundColor: isLight ? boardColors.light : boardColors.dark }}
                         >
-                            {piece && PieceSVGs[pieceType] && PieceSVGs[pieceType](pieceColor)}
+                            {lit && <span className="absolute inset-0 bg-yellow-300/55" />}
+                            <span className="relative h-full w-full">
+                                {piece && PieceSVGs[pieceType] && PieceSVGs[pieceType](pieceColor)}
+                            </span>
                         </div>
                     );
                 })
@@ -116,4 +129,3 @@ export const MiniBoard: React.FC<MiniBoardProps> = ({ fen }) => {
         </div>
     );
 };
-

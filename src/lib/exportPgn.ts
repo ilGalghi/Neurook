@@ -1,3 +1,5 @@
+import { difficultyToElo } from '@/lib/chess/eval';
+
 export interface PgnMeta {
     playerName?: string;
     playerColor?: 'w' | 'b';
@@ -5,15 +7,13 @@ export interface PgnMeta {
     result?: 'win' | 'loss' | 'draw';
 }
 
-const difficultyToEloLabel = (d: number) => {
-    if (d === 24) return 'MAX';
-    if (d === 0)  return '800';
-    if (d === 5)  return '1200';
-    if (d === 10) return '1600';
-    if (d === 15) return '2000';
-    if (d === 20) return '2500';
-    return String(Math.round(800 + (d / 20) * 1700));
-};
+const difficultyToEloLabel = (d: number) => (d === 24 ? 'MAX' : String(difficultyToElo(d)));
+
+/** Keeps only the move text (saved games may already contain PGN headers and a result). */
+const moveText = (pgn: string) => pgn
+    .replace(/\[[^\]]*\]\s*/g, '')
+    .replace(/\s*(1-0|0-1|1\/2-1\/2|\*)\s*$/, '')
+    .trim();
 
 export function buildPgn(moves: string, meta: PgnMeta = {}): string {
     const date = new Date().toISOString().slice(0, 10).replace(/-/g, '.');
@@ -33,7 +33,7 @@ export function buildPgn(moves: string, meta: PgnMeta = {}): string {
         `[White "${white}"]\n` +
         `[Black "${black}"]\n` +
         `[Result "${resultStr}"]\n\n` +
-        `${moves} ${resultStr}\n`
+        `${moveText(moves)} ${resultStr}\n`
     );
 }
 

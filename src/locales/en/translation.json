@@ -386,5 +386,19 @@
     "helpTheoryTitle": "Theory: openings and endgames",
     "helpTheoryDesc": "The Theory tab shows the current opening, book moves, the openings still possible for you and your opponent (updated every move) and the endgames reachable with the remaining material, with tips on how to play them.",
     "privacyPolicy": "Privacy",
-    "privacyPolicyDesc": "How your data is handled"
+    "privacyPolicyDesc": "How your data is handled",
+    "theoryNoIdea": "Book line: follow the animation to see how the pieces are developed.",
+    "theorySetupMissing": "Still missing",
+    "theorySuggestedAttack": "Suggested attack",
+    "theorySuggestedDefense": "Suggested defence",
+    "theoryNextStep": "Next step",
+    "theoryPrinciples": "The game has taken its own path. Follow the principles: control the centre, develop your minor pieces, castle early and don't move the same piece twice without a reason.",
+    "theorySetups": "Setups still possible",
+    "theorySetupsDesc": "The exact line can no longer be played, but your pieces still fit the setup: the missing moves are shown.",
+    "egDemoNote": "Demonstration: Stockfish vs Stockfish.",
+    "egExampleNote": "Example position.",
+    "pause": "Pause",
+    "playLine": "Play",
+    "restart": "Restart",
+    "startPosition": "Start position"
 }

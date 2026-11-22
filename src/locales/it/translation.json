@@ -386,5 +386,19 @@
     "helpTheoryTitle": "Teoria: aperture e finali",
     "helpTheoryDesc": "Nella scheda Teoria vedi l'apertura in corso, le mosse di teoria, le aperture ancora possibili per te e per l'avversario (si aggiornano a ogni mossa) e i finali raggiungibili con il materiale rimasto, con i consigli per giocarli.",
     "privacyPolicy": "Privacy",
-    "privacyPolicyDesc": "Come vengono trattati i tuoi dati"
+    "privacyPolicyDesc": "Come vengono trattati i tuoi dati",
+    "theoryNoIdea": "Linea di teoria: segui la sequenza animata per vedere come si sviluppano i pezzi.",
+    "theorySetupMissing": "Ti mancano",
+    "theorySuggestedAttack": "Attacco suggerito",
+    "theorySuggestedDefense": "Difesa suggerita",
+    "theoryNextStep": "Prossimo passo",
+    "theoryPrinciples": "La partita ha preso una strada propria. Segui i principi: controlla il centro, sviluppa i pezzi minori, arrocca presto e non muovere due volte lo stesso pezzo senza motivo.",
+    "theorySetups": "Schemi ancora possibili",
+    "theorySetupsDesc": "La linea esatta non è più giocabile, ma i tuoi pezzi sono ancora compatibili con lo schema: a destra le mosse che mancano.",
+    "egDemoNote": "Dimostrazione: Stockfish contro Stockfish.",
+    "egExampleNote": "Posizione d'esempio.",
+    "pause": "Pausa",
+    "playLine": "Riproduci",
+    "restart": "Ricomincia",
+    "startPosition": "Posizione iniziale"
 }
