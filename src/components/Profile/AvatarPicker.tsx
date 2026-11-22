@@ -201,7 +201,8 @@ export const AvatarPicker: React.FC<AvatarPickerProps> = ({
 
             {/* Color Selection */}
             <p className="mb-2 text-label-large text-on-surface-variant">{t('avatarColor')}</p>
-            <div className="flex flex-wrap justify-between gap-2">
+            {/* p-1: room for the selection ring (ring-2 + offset-2 = 4px outside the swatch) */}
+            <div className="flex flex-wrap justify-between gap-2 p-1">
                 {AVATAR_COLORS.map(color => {
                     const selected = tempColorId === color.id;
                     return (
