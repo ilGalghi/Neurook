@@ -25,6 +25,13 @@ npm run android:sync          # build + copia dist/ in android/
 npm run android:open          # apre il progetto in Android Studio
 ```
 
+`android:open` cerca Android Studio da solo (`scripts/open-android.mjs`), nell'ordine:
+1. la variabile `CAPACITOR_ANDROID_STUDIO_PATH`;
+2. snap (`/snap/bin/android-studio`);
+3. `~/android-studio`, `/opt/android-studio` o JetBrains Toolbox.
+
+Il percorso predefinito di Capacitor su Linux punta a una revisione fissa dello snap e smette di funzionare a ogni aggiornamento di Android Studio. Se Android Studio è installato altrove: `export CAPACITOR_ANDROID_STUDIO_PATH=/percorso/android-studio/bin/studio.sh`.
+
 Da Android Studio: collega un telefono (debug USB) o avvia un emulatore e premi **Run**.
 
 ## Note tecniche
