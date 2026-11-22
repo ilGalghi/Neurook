@@ -511,7 +511,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                     Made with <Icon name="favorite" filled size={16} className="text-error" /> by Leonardo
                 </p>
                 <p className="mt-1 text-body-small text-on-surface-variant/70">
-                    © {new Date().getFullYear()} {APP_NAME} · GPL-3.0
+                    © {new Date().getFullYear()} {APP_NAME} · AGPL-3.0
                 </p>
             </footer>
         </div>
