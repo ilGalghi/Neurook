@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import { storageService } from '@/lib/storage';
 
+// Legacy key from the old app name (Caissa Node): keep it, or saved data is lost.
 const GAME_SESSIONS_KEY = 'caissa_game_sessions';
 const MAX_COMPLETED_SESSIONS = 50;
 

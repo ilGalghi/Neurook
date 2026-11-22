@@ -1,6 +1,6 @@
 # Android (Capacitor) — build e pubblicazione
 
-Caissa Node è una web app React impacchettata per Android con [Capacitor](https://capacitorjs.com/) (`appId: com.ilgalghi.caissa`, vedi `capacitor.config.ts`). La cartella `android/` è generata da Capacitor e **non è nel repository** (è in `.gitignore`).
+Neurook è una web app React impacchettata per Android con [Capacitor](https://capacitorjs.com/) (`appId: com.ilgalghi.neurook`, vedi `capacitor.config.ts`). La cartella `android/` è generata da Capacitor e **non è nel repository** (è in `.gitignore`).
 
 ## Prerequisiti
 
@@ -40,7 +40,7 @@ Da Android Studio: collega un telefono (debug USB) o avvia un emulatore e premi 
 - **Stockfish 18 Lite** (`public/stockfish/`, ~7 MB) gira in un Web Worker WebAssembly single-thread: non servono header COOP/COEP e funziona offline.
 - I percorsi degli asset sono relativi (`base: './'` in `vite.config.ts`), quindi funzionano sia in Capacitor sia in Electron.
 - **Tasto Indietro**: gestito con `@capacitor/app` (`src/lib/backHandler.ts`): chiude dialog e schermate a tutto schermo, poi torna alla Home, poi mette l'app in background.
-- **Plugin nativo `caissa-native`** (`native/caissa-native/`, installato come dipendenza `file:`): piccolo plugin Capacitor dell'app.
+- **Plugin nativo `neurook-native`** (`native/neurook-native/`, installato come dipendenza `file:`): piccolo plugin Capacitor dell'app.
   - `haptic()` usa il feedback aptico di sistema (`View.performHapticFeedback`: tick, click, conferma, rifiuto) invece di far vibrare il motore. È calibrato dal produttore e rispetta l'impostazione di sistema "Feedback al tocco".
   - `getSystemColors()` legge il colore dello sfondo (Material You, Android 12+), usato dalla palette "Sistema".
 - **Gradle da terminale** richiede JDK 21: `JAVA_HOME=~/.jdks/jbr-21* ./gradlew assembleDebug` (il JBR integrato nello snap di Android Studio è Java 25, non supportato da Gradle 8.14).

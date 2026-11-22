@@ -102,7 +102,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onNewGame, onRes
             {/* Top app bar */}
             <header className="flex h-16 items-center gap-3 md:h-20">
                 <img src={`${import.meta.env.BASE_URL}logo/web/icon-192.png`} alt="" className="size-8 rounded-sm md:hidden" />
-                <span className="flex-1 text-title-large text-on-surface md:hidden">Caissa Node</span>
+                <span className="flex-1 text-title-large text-on-surface md:hidden">Neurook</span>
                 <span className="hidden flex-1 md:block" />
                 <button type="button" onClick={() => onNavigate('profile')} className="state-layer rounded-full" aria-label={t('profile')}>
                     <AvatarDisplay avatarId={stats.avatarId || 'king'} colorId={stats.avatarColor || 'blue'} size="sm" />

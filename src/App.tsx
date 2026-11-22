@@ -507,7 +507,7 @@ function App() {
           onChange={handleNavigate}
           header={
             <>
-              <img src={`${import.meta.env.BASE_URL}logo/web/icon-192.png`} alt="Caissa Node" className="size-10 rounded-md" />
+              <img src={`${import.meta.env.BASE_URL}logo/web/icon-192.png`} alt="Neurook" className="size-10 rounded-md" />
               <Fab icon="add" lowered color="tertiary" aria-label={t('newGame')} title={t('newGame')} onClick={handleNewGame} data-newgame />
             </>
           }

@@ -390,7 +390,7 @@ export class GeminiService {
     private systemPrompt(language: string, playerColor: 'w' | 'b'): string {
         const isItalian = language.startsWith('it');
         return [
-            `You are an expert chess coach inside the app "Caissa Node". The user plays ${playerColor === 'w' ? 'White' : 'Black'} against the Stockfish engine.`,
+            `You are an expert chess coach inside the app "Neurook". The user plays ${playerColor === 'w' ? 'White' : 'Black'} against the Stockfish engine.`,
             'Be clear, concise, constructive and honest. Explain ideas (piece activity, king safety, pawn structure, tactics), not just moves.',
             'GROUNDING RULES (very important):',
             '- The board description and the Stockfish data you receive are the ground truth. Never contradict them.',
@@ -658,7 +658,7 @@ Write a coaching report with these sections:
 1. **Overall assessment** — level and strengths
 2. **Main weaknesses** — backed by the numbers (accuracy, blunders, loss phases)
 3. **Patterns** — e.g. short vs long games, stronger opponents, White vs Black
-4. **Training plan** — 3–4 concrete actions using Caissa Node features (AI Tutor chat, game report, move annotations, hint button, opening explorer, difficulty levels)
+4. **Training plan** — 3–4 concrete actions using Neurook features (AI Tutor chat, game report, move annotations, hint button, opening explorer, difficulty levels)
 5. **Rating outlook** — realistic target if the plan is followed
 
 Rules: under 400 words, use **bold** for key terms, cite actual numbers, be encouraging but honest. Ratings are rating points. Never mention other chess sites or apps.`;

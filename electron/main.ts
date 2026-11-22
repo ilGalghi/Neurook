@@ -70,6 +70,7 @@ function createWindow() {
         win.webContents.openDevTools()
     } else {
         // win.loadFile('dist/index.html')
+        // Host kept from the old app name: it is the localStorage origin (saved games, profile).
         win.loadURL(`${APP_SCHEME}://caissa/index.html`)
     }
 

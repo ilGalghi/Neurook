@@ -116,7 +116,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                         <div className="flex flex-col gap-5">
                             <div className="relative w-fit">
                                 <div className="flex size-24 items-center justify-center rounded-xl bg-primary-container">
-                                    <img src={`${import.meta.env.BASE_URL}logo/web/icon-192.png`} alt="Caissa Node" className="size-16 rounded-lg" />
+                                    <img src={`${import.meta.env.BASE_URL}logo/web/icon-192.png`} alt="Neurook" className="size-16 rounded-lg" />
                                 </div>
                                 <span className="absolute -right-2 -top-2 flex size-9 items-center justify-center rounded-full bg-tertiary-container text-on-tertiary-container shadow-elevation-1">
                                     <Icon name="wand_stars" size={20} />

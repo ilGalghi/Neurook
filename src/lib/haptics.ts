@@ -1,7 +1,7 @@
-import { CaissaNative, hasNative, type HapticType } from './native';
+import { NeurookNative, hasNative, type HapticType } from './native';
 
 /**
- * System haptics (Android View.performHapticFeedback via the CaissaNative plugin):
+ * System haptics (Android View.performHapticFeedback via the NeurookNative plugin):
  * short, crisp clicks tuned by the device instead of raw vibration.
  * Respects the system "touch feedback" setting. No-op elsewhere.
  */
@@ -19,7 +19,7 @@ export class HapticsService {
 
   private play(type: HapticType) {
     if (!this.enabled || !this.isSupported()) return;
-    CaissaNative.haptic({ type }).catch(e => console.warn('[Haptics]', e));
+    NeurookNative.haptic({ type }).catch(e => console.warn('[Haptics]', e));
   }
 
   /** UI tap — lightest; throttled so fast taps don't buzz continuously */

@@ -1084,7 +1084,7 @@ export const Chessboard = ({
                         <div className="relative aspect-square min-w-0 flex-1 overflow-hidden rounded-lg shadow-elevation-1">
                             <ReactChessboard
                                 options={{
-                                    id: 'caissa-main-board',
+                                    id: 'neurook-main-board',
                                     showAnimations: isVisible,
                                     position: displayFen,
                                     boardOrientation: playerColor === 'b' ? 'black' : 'white',

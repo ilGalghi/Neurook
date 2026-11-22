@@ -30,7 +30,7 @@ export function buildPgn(moves: string, meta: PgnMeta = {}): string {
             : meta.result === 'draw' ? '1/2-1/2' : '*';
 
     return (
-        `[Event "Caissa Node"]\n` +
+        `[Event "Neurook"]\n` +
         `[Date "${date}"]\n` +
         `[White "${white}"]\n` +
         `[Black "${black}"]\n` +
@@ -75,11 +75,11 @@ export async function sharePgn(pgn: string, filename = 'partita.pgn'): Promise<'
         try {
             const file = new File([pgn], filename, { type: 'application/x-chess-pgn' });
             if (navigator.canShare?.({ files: [file] })) {
-                await navigator.share({ files: [file], title: 'Chess PGN — Caissa Node' });
+                await navigator.share({ files: [file], title: 'Chess PGN — Neurook' });
                 return 'shared';
             }
             // Text-only share (no file support)
-            await navigator.share({ text: pgn, title: 'Chess PGN — Caissa Node' });
+            await navigator.share({ text: pgn, title: 'Chess PGN — Neurook' });
             return 'shared';
         } catch (e: any) {
             // User cancelled or permission denied — fall through to download

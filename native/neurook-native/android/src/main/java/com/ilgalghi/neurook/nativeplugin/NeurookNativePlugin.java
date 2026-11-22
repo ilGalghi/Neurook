@@ -1,4 +1,4 @@
-package com.ilgalghi.caissa.nativeplugin;
+package com.ilgalghi.neurook.nativeplugin;
 
 import android.os.Build;
 import android.view.HapticFeedbackConstants;
@@ -17,8 +17,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  *   vibrator waveforms;
  * - getSystemColors(): the Material You wallpaper accent (Android 12+).
  */
-@CapacitorPlugin(name = "CaissaNative")
-public class CaissaNativePlugin extends Plugin {
+@CapacitorPlugin(name = "NeurookNative")
+public class NeurookNativePlugin extends Plugin {
 
     @PluginMethod
     public void haptic(PluginCall call) {

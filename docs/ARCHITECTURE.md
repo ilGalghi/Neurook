@@ -1,6 +1,6 @@
 # Architettura
 
-Caissa Node (CaissaChess su Android) è una singola web app **React 19 + TypeScript** costruita con **Vite**, distribuita come:
+Neurook è una singola web app **React 19 + TypeScript** costruita con **Vite**, distribuita come:
 
 - **Android** con Capacitor (vedi [ANDROID.md](ANDROID.md));
 - **Desktop** con Electron (`electron/`);
@@ -18,7 +18,7 @@ Caissa Node (CaissaChess su Android) è una singola web app **React 19 + TypeScr
 | AI | Google Gemini con `@google/genai` (caricato on-demand) |
 | Grafici | `recharts` |
 | i18n | `i18next` + `react-i18next`, traduzioni incluse nel bundle (`src/locales/{it,en}`) |
-| Mobile | Capacitor 8 (`@capacitor/app`) + plugin locale `native/caissa-native` (aptica di sistema, colori Material You) |
+| Mobile | Capacitor 8 (`@capacitor/app`) + plugin locale `native/neurook-native` (aptica di sistema, colori Material You) |
 
 ## Struttura
 
@@ -43,7 +43,7 @@ src/
 │   ├── theme/              # Tema M3, ripple
 │   └── audio.ts, haptics.ts, native.ts, storage.ts, exportPgn.ts, notify.ts, backHandler.ts
 └── locales/                # it / en
-native/caissa-native/       # Plugin Capacitor Android (Java)
+native/neurook-native/       # Plugin Capacitor Android (Java)
 scripts/                    # generate-openings.py, add-icon.py, android-icons.py, open-android.mjs
 docs/                       # Documentazione
 ```

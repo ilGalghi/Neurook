@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import { storageService } from '@/lib/storage';
 
+// Legacy key from the old app name (Caissa Node): keep it, or saved data is lost.
 const PLAYER_STATS_KEY = 'caissa_player_stats';
 
 export interface RatingHistoryEntry {

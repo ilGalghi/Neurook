@@ -296,7 +296,7 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
                     <div className="mx-auto w-full max-w-[280px] shrink-0 overflow-hidden rounded-lg sm:mx-0 sm:w-[260px]">
                         <ReactChessboard
                             options={{
-                                id: 'caissa-report-board',
+                                id: 'neurook-report-board',
                                 position: fenAfter,
                                 boardOrientation: playerColor === 'b' ? 'black' : 'white',
                                 darkSquareStyle: { backgroundColor: boardColors.dark },
@@ -362,7 +362,7 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
             title={t('gameReport')}
             actions={
                 <div className="flex items-center">
-                    <PgnActions getPgn={reportPgn} filename={`caissa-${Date.now()}.pgn`} />
+                    <PgnActions getPgn={reportPgn} filename={`neurook-${Date.now()}.pgn`} />
                 </div>
             }
         >

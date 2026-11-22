@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-11-22
+
+L'app cambia nome: **Caissa Node / CaissaChess diventa Neurook** (*neuro*, la rete neurale, + *rook*, la torre: scacchi + intelligenza artificiale). Nome verificato su TMview, Play Store e Google prima della scelta.
+
+### Changed
+- **Nome dell'app "Neurook"** ovunque: titolo della finestra, Home, onboarding, Impostazioni, testi IT/EN, prompt del tutor AI, intestazione dei PGN esportati (`[Event "Neurook"]`, file `neurook-….pgn`), README e documentazione.
+- **ID dell'app Android `com.ilgalghi.neurook`** (prima `com.ilgalghi.caissa`), cambiato ora perché dopo la prima pubblicazione sul Play Store non si può più modificare. Sul telefono viene installata come app nuova: la vecchia "CaissaChess" va disinstallata a mano e i suoi dati non vengono trasferiti.
+- **Plugin nativo rinominato** in `neurook-native` (`NeurookNative`, package Java `com.ilgalghi.neurook.nativeplugin`).
+
+### Note
+- Restano volutamente i vecchi identificativi interni che conservano i dati: le chiavi `caissa_*` della `localStorage` (partite e profilo) e l'origine `app://caissa` della versione desktop, così su web e desktop non si perde nulla.
+- I link al repository GitHub puntano ancora a `ilGalghi/Caissa-Node`: dopo un'eventuale rinomina del repo GitHub reindirizza automaticamente.
+
 ## [0.3.4] - 2026-11-22
 
 Seconda prova su telefono: spazio sopra la scacchiera usato meglio e righe tagliate nelle Impostazioni.

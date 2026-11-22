@@ -1,8 +1,8 @@
 {
-  "name": "caissa-node",
+  "name": "neurook",
   "private": true,
   "license": "GPL-3.0-only",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "main": "dist-electron/main.js",
   "type": "module",
   "scripts": {
@@ -22,7 +22,7 @@
     "@google/genai": "^3.6.1",
     "@material-symbols/svg-400": "^0.49.0",
     "@material/material-color-utilities": "^0.4.0",
-    "caissa-native": "file:native/caissa-native",
+    "neurook-native": "file:native/neurook-native",
     "chess.js": "^1.4.0",
     "clsx": "^2.1.1",
     "i18next": "^25.7.3",

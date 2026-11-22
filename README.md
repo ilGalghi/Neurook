@@ -1,8 +1,8 @@
-# ♟️ Caissa Node
+# ♟️ Neurook
 
 A modern chess app with an on-device Stockfish engine, opening/endgame theory and an optional AI tutor. Built with React + TypeScript and a Material 3 / Material You design; runs on Android (Capacitor), desktop (Electron) and the web.
 
-![Caissa Node screenshot](./docs/images/screenshot.png)
+![Neurook screenshot](./docs/images/screenshot.png)
 
 ## ✨ Features
 

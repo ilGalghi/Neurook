@@ -1,4 +1,4 @@
-# Privacy Policy — Caissa Node / CaissaChess
+# Privacy Policy — Neurook
 
 _Last updated: 22 November 2026_
 
@@ -8,7 +8,7 @@ _Last updated: 22 November 2026_
 
 ## Italiano
 
-**Caissa Node** ("l'app") è un'app per giocare a scacchi contro il motore Stockfish e ricevere spiegazioni da un tutor basato su intelligenza artificiale.
+**Neurook** ("l'app") è un'app per giocare a scacchi contro il motore Stockfish e ricevere spiegazioni da un tutor basato su intelligenza artificiale.
 
 ### Dati salvati sul dispositivo
 L'app non ha account e non ha server propri. Restano **solo sul tuo dispositivo**:
@@ -43,7 +43,7 @@ Per domande: apri una issue su [github.com/ilGalghi/Caissa-Node](https://github.
 
 ## English
 
-**Caissa Node** ("the app") lets you play chess against the Stockfish engine and get explanations from an AI tutor.
+**Neurook** ("the app") lets you play chess against the Stockfish engine and get explanations from an AI tutor.
 
 ### Data stored on your device
 The app has no accounts and no servers of its own. The following stays **on your device only**:
