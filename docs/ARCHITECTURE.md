@@ -11,7 +11,7 @@ Neurook è una singola web app **React 19 + TypeScript** costruita con **Vite**,
 | Area | Tecnologia |
 |------|------------|
 | UI | React 19, Tailwind CSS v4, design system Material 3 / Material You in `src/components/m3` |
-| Colori | Generati a runtime da un colore seme con `@material/material-color-utilities` (`src/lib/theme`); su Android 12+ il seme predefinito è il colore dello sfondo |
+| Colori | Generati a runtime da un colore seme con `@material/material-color-utilities` (`src/lib/theme`); seme predefinito viola `#4A2A9E` (colore dell'icona); su Android 12+ il predefinito è il colore dello sfondo |
 | Icone / font | Material Symbols Rounded (SVG, `@material-symbols/svg-400`), Roboto Flex / Roboto Mono (`@fontsource-variable`) |
 | Scacchi | `chess.js` (regole, FEN/PGN), `react-chessboard` (scacchiera) |
 | Motore | Stockfish 18 Lite WASM single-thread (`public/stockfish/`, da `stockfish` di nmrugg, GPLv3) |

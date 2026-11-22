@@ -22,15 +22,19 @@ export type BoardThemeId = 'classic' | 'wood' | 'ocean' | 'dynamic';
 
 /** Seed colors offered in Settings (Material You-style palette picker). */
 export const SEED_COLORS: { id: string; hex: string; labelKey: string }[] = [
+    { id: 'violet', hex: '#4A2A9E', labelKey: 'seedViolet' }, // brand color (app icon)
     { id: 'green', hex: '#2E7D4F', labelKey: 'seedGreen' },
     { id: 'teal', hex: '#00796B', labelKey: 'seedTeal' },
     { id: 'blue', hex: '#3F65B5', labelKey: 'seedBlue' },
-    { id: 'violet', hex: '#6750A4', labelKey: 'seedViolet' },
     { id: 'rose', hex: '#B4446C', labelKey: 'seedRose' },
     { id: 'amber', hex: '#9A6A1B', labelKey: 'seedAmber' },
 ];
 
 export const DEFAULT_SEED = SEED_COLORS[0].hex;
+
+/** Seeds renamed over time, mapped to their current value. */
+const LEGACY_SEEDS: Record<string, string> = { '#6750a4': '#4A2A9E' };
+export const migrateSeed = (seed: string) => LEGACY_SEEDS[seed.toLowerCase()] ?? seed;
 
 /** Seed value meaning "use the Material You wallpaper colors" (Android 12+). */
 export const SYSTEM_SEED = 'system';

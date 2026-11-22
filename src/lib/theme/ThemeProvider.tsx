@@ -4,6 +4,7 @@ import { storageService } from '@/lib/storage';
 import { getSystemAccent, hasNative } from '@/lib/native';
 import {
     DEFAULT_SEED,
+    migrateSeed,
     SYSTEM_SEED,
     applyTheme,
     generateTheme,
@@ -38,7 +39,7 @@ const readSync = <T,>(key: string, fallback: T): T => {
     }
 };
 
-/** Default palette: wallpaper colors on Android, the app green elsewhere. */
+/** Default palette: wallpaper colors on Android, the brand violet elsewhere. */
 const defaultSeed = () => (hasNative() ? SYSTEM_SEED : DEFAULT_SEED);
 
 /** 'system' resolves to the wallpaper accent (cached for the first paint). */
@@ -49,7 +50,7 @@ const prefersDark = () => window.matchMedia('(prefers-color-scheme: dark)').matc
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     const [mode, setMode] = useState<ThemeMode>(() => readSync<ThemeMode>('theme', 'system'));
-    const [seed, setSeed] = useState<string>(() => readSync<string>('seed_color', defaultSeed()));
+    const [seed, setSeed] = useState<string>(() => migrateSeed(readSync<string>('seed_color', defaultSeed())));
     const [systemAccent, setSystemAccent] = useState<string | null>(() => readSync<string | null>('system_accent', null));
     const [boardTheme, setBoardTheme] = useState<BoardThemeId>(() => readSync<BoardThemeId>('board_theme', 'classic'));
     const [systemDark, setSystemDark] = useState(prefersDark);
@@ -64,7 +65,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
                 storageService.get<BoardThemeId>('board_theme'),
             ]);
             if (m) setMode(m);
-            if (s) setSeed(s);
+            if (s) setSeed(migrateSeed(s));
             if (b) setBoardTheme(b);
             setLoaded(true);
         })();
@@ -124,7 +125,7 @@ export const useTheme = () => {
 // eslint-disable-next-line react-refresh/only-export-components
 export const bootstrapTheme = () => {
     const mode = readSync<ThemeMode>('theme', 'system');
-    const seed = resolveSeed(readSync<string>('seed_color', defaultSeed()), readSync<string | null>('system_accent', null));
+    const seed = resolveSeed(migrateSeed(readSync<string>('seed_color', defaultSeed())), readSync<string | null>('system_accent', null));
     const isDark = mode === 'dark' || (mode === 'system' && prefersDark());
     applyTheme(generateTheme(seed, isDark), isDark);
 };

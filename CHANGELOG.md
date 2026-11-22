@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2026-11-22
+
+### Changed
+- **Viola come colore dell'app**: la palette predefinita è ora il viola dell'icona (`#4A2A9E`), prima voce nella scelta dei colori in Impostazioni. Vale su web, desktop e Android fino alla versione 11; su Android 12+ resta predefinita la palette "Sistema (sfondo)", che usa il viola solo se il colore dello sfondo non è disponibile. Chi aveva scelto il vecchio viola (`#6750A4`) passa automaticamente al nuovo; chi aveva il verde lo mantiene. La scacchiera "Classica" resta verde.
+
 ## [0.4.1] - 2026-11-22
 
 ### Changed
