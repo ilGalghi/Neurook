@@ -32,8 +32,8 @@ const GEMINI_MODELS = [
     { value: 'gemini-flash-lite-latest',    label: 'Gemini Flash-Lite Latest — Always updated ($0.10/$0.40)' },
 ];
 
-// Versione dell'app - presa direttamente per semplicità
-const APP_VERSION = "0.0.18";
+// Versione dell'app, iniettata da Vite a partire da package.json
+const APP_VERSION = __APP_VERSION__;
 const APP_NAME = "Caissa-Node";
 const REPO_URL = "https://github.com/ilGalghi/Caissa-Node";
 
