@@ -52,7 +52,7 @@ const parseJson = <T,>(raw: string | undefined): T | null => {
 
 /** Validates a backup file and describes what it contains (shown before restoring). */
 export const readBackup = (text: string): { file: BackupFile; summary: BackupSummary } => {
-    const file = parseJson<BackupFile>(text.replace(/^﻿/, ''));
+    const file = parseJson<BackupFile>(text.replace(/^\uFEFF/, ''));
     if (!file || file.app !== APP || typeof file.data !== 'object' || file.data === null) throw new BackupError('invalid');
     if (typeof file.format !== 'number' || file.format > FORMAT) throw new BackupError('newer');
     // Only known keys with string values are restored
