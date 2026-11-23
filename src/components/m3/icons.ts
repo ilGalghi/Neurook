@@ -175,6 +175,22 @@ import eventRepeatIcon from '@material-symbols/svg-400/rounded/event_repeat.svg?
 import eventRepeatIconFill from '@material-symbols/svg-400/rounded/event_repeat-fill.svg?raw';
 import hourglassEmptyIcon from '@material-symbols/svg-400/rounded/hourglass_empty.svg?raw';
 import hourglassEmptyIconFill from '@material-symbols/svg-400/rounded/hourglass_empty-fill.svg?raw';
+import reportIcon from '@material-symbols/svg-400/rounded/report.svg?raw';
+import reportIconFill from '@material-symbols/svg-400/rounded/report-fill.svg?raw';
+import feedbackIcon from '@material-symbols/svg-400/rounded/feedback.svg?raw';
+import feedbackIconFill from '@material-symbols/svg-400/rounded/feedback-fill.svg?raw';
+import rateReviewIcon from '@material-symbols/svg-400/rounded/rate_review.svg?raw';
+import rateReviewIconFill from '@material-symbols/svg-400/rounded/rate_review-fill.svg?raw';
+import uploadFileIcon from '@material-symbols/svg-400/rounded/upload_file.svg?raw';
+import uploadFileIconFill from '@material-symbols/svg-400/rounded/upload_file-fill.svg?raw';
+import gavelIcon from '@material-symbols/svg-400/rounded/gavel.svg?raw';
+import gavelIconFill from '@material-symbols/svg-400/rounded/gavel-fill.svg?raw';
+import mailIcon from '@material-symbols/svg-400/rounded/mail.svg?raw';
+import mailIconFill from '@material-symbols/svg-400/rounded/mail-fill.svg?raw';
+import settingsBackupRestoreIcon from '@material-symbols/svg-400/rounded/settings_backup_restore.svg?raw';
+import settingsBackupRestoreIconFill from '@material-symbols/svg-400/rounded/settings_backup_restore-fill.svg?raw';
+import fileSaveIcon from '@material-symbols/svg-400/rounded/file_save.svg?raw';
+import fileSaveIconFill from '@material-symbols/svg-400/rounded/file_save-fill.svg?raw';
 
 export const ICONS = {
     home: [home, homeFill],
@@ -263,6 +279,14 @@ export const ICONS = {
     bookmark_add: [bookmarkAddIcon, bookmarkAddIconFill],
     event_repeat: [eventRepeatIcon, eventRepeatIconFill],
     hourglass_empty: [hourglassEmptyIcon, hourglassEmptyIconFill],
+    report: [reportIcon, reportIconFill],
+    feedback: [feedbackIcon, feedbackIconFill],
+    rate_review: [rateReviewIcon, rateReviewIconFill],
+    upload_file: [uploadFileIcon, uploadFileIconFill],
+    gavel: [gavelIcon, gavelIconFill],
+    mail: [mailIcon, mailIconFill],
+    settings_backup_restore: [settingsBackupRestoreIcon, settingsBackupRestoreIconFill],
+    file_save: [fileSaveIcon, fileSaveIconFill],
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -77,9 +77,9 @@ function createWindow() {
         win.loadURL(`${APP_SCHEME}://caissa/index.html`)
     }
 
-    // External links (API key guide, GitHub…) open in the system browser.
+    // External links (API key guide, GitHub…) open in the system browser, mailto: in the mail app.
     win.webContents.setWindowOpenHandler(({ url }) => {
-        if (/^https?:/.test(url)) shell.openExternal(url)
+        if (/^(https?|mailto):/.test(url)) shell.openExternal(url)
         return { action: 'deny' }
     })
 

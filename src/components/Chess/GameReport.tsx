@@ -19,6 +19,7 @@ import { computeGameStats } from '@/lib/chess/gameStats';
 import { exploreOpenings, loadOpenings, positionKey } from '@/lib/chess/openingExplorer';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { ChatInterface, type ChatMessage } from '@/components/AI/ChatInterface';
+import { ReportAiButton } from '@/components/AI/ReportAiButton';
 import { Button, Card, CircularProgress, FullScreenDialog, Icon, IconButton, Markdown } from '@/components/m3';
 import { cn } from '@/lib/utils';
 import { localOpeningName } from '@/lib/chess/openingNames';
@@ -239,7 +240,7 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
                 selected: sel ? { label: moveLabel(sel), fenBefore: sel.fenBefore, fenAfter: fenAfterMove(sel), san: sel.san } : undefined,
                 history: chat,
             });
-            setChat(prev => [...prev, { role: 'ai', content: answer }]);
+            setChat(prev => [...prev, { role: 'ai', content: answer, generated: true }]);
         } catch (e) {
             setChat(prev => [...prev, { role: 'ai', content: `⚠️ ${aiErrorMessage(e, t)}` }]);
         } finally {
@@ -333,8 +334,13 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
                         )}
 
                         {explanations[idx] ? (
-                            <div className={cn('rounded-lg p-3', ann ? ANNOTATION_BG[ann] : 'bg-surface-container-highest')}>
-                                <Markdown compact>{explanations[idx]}</Markdown>
+                            <div className="flex flex-col items-start gap-0.5">
+                                <div className={cn('rounded-lg p-3', ann ? ANNOTATION_BG[ann] : 'bg-surface-container-highest')}>
+                                    <Markdown compact>{explanations[idx]}</Markdown>
+                                </div>
+                                {!explanations[idx].startsWith('⚠️') && (
+                                    <ReportAiButton key={idx} text={explanations[idx]} source="move" className="-ml-1" />
+                                )}
                             </div>
                         ) : (
                             <Button

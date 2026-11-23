@@ -5,6 +5,7 @@ import { formatLine, geminiService, uciLineToSan } from '@/lib/ai/gemini';
 import { analyzePosition, PIECE_GLYPH } from '@/lib/chess/positionInfo';
 import { aiErrorMessage } from '@/lib/ai/errors';
 import { Button, Icon, LinearProgress, Markdown } from '@/components/m3';
+import { ReportAiButton } from '@/components/AI/ReportAiButton';
 import { getPlayerEval, winPctFromCp } from '@/lib/chess/eval';
 import { cn } from '@/lib/utils';
 import { localOpeningName } from '@/lib/chess/openingNames';
@@ -247,8 +248,11 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
                     )}
 
                     {analysis && (
-                        <div className="max-h-[260px] overflow-y-auto rounded-md bg-surface-container-lowest p-3 text-on-surface animate-fade-in">
-                            <Markdown compact>{analysis}</Markdown>
+                        <div className="flex flex-col items-start gap-0.5">
+                            <div className="max-h-[260px] w-full overflow-y-auto rounded-md bg-surface-container-lowest p-3 text-on-surface animate-fade-in">
+                                <Markdown compact>{analysis}</Markdown>
+                            </div>
+                            <ReportAiButton key={analysis} text={analysis} source="position" className="-ml-1" />
                         </div>
                     )}
                 </div>

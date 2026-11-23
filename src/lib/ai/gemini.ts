@@ -315,6 +315,8 @@ export class GeminiService {
     private client: Promise<GoogleGenAI> | null = null;
     private chatModel = DEFAULT_CHAT_MODEL;
     private analysisModel = DEFAULT_ANALYSIS_MODEL;
+    /** Model that produced the latest answer (after fallbacks), quoted in AI content reports. */
+    lastModel: string | null = null;
 
     init(apiKey: string, chatModel?: string, analysisModel?: string) {
         if (!apiKey) {
@@ -385,6 +387,7 @@ export class GeminiService {
                 const text = res.text?.trim();
                 if (!text) throw new AiError('blocked', 'Empty response');
                 window.ipcRenderer?.send('log', `Gemini ${model}: ${text.length} chars`);
+                this.lastModel = model;
                 return text;
             } catch (e) {
                 lastError = toAiError(e);

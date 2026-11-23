@@ -2,11 +2,14 @@ import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { geminiService } from '@/lib/ai/gemini';
 import { Chip, Icon, IconButton, Markdown, TextField } from '@/components/m3';
+import { ReportAiButton } from '@/components/AI/ReportAiButton';
 import { cn } from '@/lib/utils';
 
 export interface ChatMessage {
     role: 'user' | 'ai';
     content: string;
+    /** Written by Gemini (not an app message such as an opening announcement): can be reported. */
+    generated?: boolean;
 }
 
 /** Sentinel for the tutor's greeting, rendered in the current UI language. */
@@ -32,6 +35,13 @@ export const ChatInterface = ({
     const [input, setInput] = useState('');
     const [apiKey, setApiKey] = useState('');
     const [hasKey, setHasKey] = useState(false);
+    // Reported answers are hidden (can be shown again); objects are stable per conversation
+    const [hidden, setHidden] = useState<Set<ChatMessage>>(() => new Set());
+    const toggleHidden = (m: ChatMessage, hide: boolean) => setHidden(prev => {
+        const next = new Set(prev);
+        if (hide) next.add(m); else next.delete(m);
+        return next;
+    });
 
     // Ref for auto-scrolling
     const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -77,19 +87,39 @@ export const ChatInterface = ({
                     return (
                         <div key={i} className={cn('flex items-end gap-2 animate-fade-in', isUser ? 'justify-end' : 'justify-start')}>
                             {!isUser && (
-                                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-tertiary-container text-on-tertiary-container">
+                                <div className={cn('flex size-8 shrink-0 items-center justify-center rounded-full bg-tertiary-container text-on-tertiary-container', m.generated && 'mb-[34px]')}>
                                     <Icon name="wand_stars" size={18} />
                                 </div>
                             )}
-                            <div
-                                className={cn(
-                                    'max-w-[85%] px-4 py-2.5',
-                                    isUser
-                                        ? 'rounded-[20px] rounded-br-xs bg-primary text-on-primary'
-                                        : 'rounded-[20px] rounded-bl-xs bg-surface-container-highest text-on-surface',
+                            <div className={cn('flex max-w-[85%] flex-col', isUser ? 'items-end' : 'items-start')}>
+                                <div
+                                    className={cn(
+                                        'px-4 py-2.5',
+                                        isUser
+                                            ? 'rounded-[20px] rounded-br-xs bg-primary text-on-primary'
+                                            : 'rounded-[20px] rounded-bl-xs bg-surface-container-highest text-on-surface',
+                                    )}
+                                >
+                                    {isUser ? <p className="text-body-medium">{content}</p>
+                                        : hidden.has(m) ? (
+                                            <p className="flex flex-wrap items-center gap-x-2 text-body-medium italic text-on-surface-variant">
+                                                {t('aiReportHidden')}
+                                                <button type="button" onClick={() => toggleHidden(m, false)} className="state-layer rounded-full px-2 py-1 not-italic text-label-large text-primary">
+                                                    {t('aiReportShow')}
+                                                </button>
+                                            </p>
+                                        )
+                                        : <Markdown compact>{content}</Markdown>}
+                                </div>
+                                {m.generated && (
+                                    <ReportAiButton
+                                        text={m.content}
+                                        source="chat"
+                                        question={messages[i - 1]?.role === 'user' ? messages[i - 1].content : undefined}
+                                        onReported={() => toggleHidden(m, true)}
+                                        className="-ml-1 mt-0.5"
+                                    />
                                 )}
-                            >
-                                {isUser ? <p className="text-body-medium">{content}</p> : <Markdown compact>{content}</Markdown>}
                             </div>
                         </div>
                     );

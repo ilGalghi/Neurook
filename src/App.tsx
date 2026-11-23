@@ -248,7 +248,7 @@ function App() {
 
       try {
           const response = await geminiService.chat(input, chatContext());
-          setChatMessages(prev => [...prev, { role: 'ai', content: response }]);
+          setChatMessages(prev => [...prev, { role: 'ai', content: response, generated: true }]);
       } catch (error) {
           setChatMessages(prev => [...prev, { role: 'ai', content: `⚠️ ${aiErrorMessage(error, t)}` }]);
       } finally {
@@ -376,7 +376,7 @@ function App() {
 
         const response = await geminiService.chat(prompt, chatContext());
 
-        setChatMessages(prev => [...prev, { role: 'ai', content: response }]);
+        setChatMessages(prev => [...prev, { role: 'ai', content: response, generated: true }]);
     } catch (error) {
         setChatMessages(prev => [...prev, { role: 'ai', content: `⚠️ ${aiErrorMessage(error, t)}` }]);
     } finally {

@@ -16,6 +16,7 @@ import { geminiService } from '@/lib/ai/gemini';
 import { aiErrorMessage } from '@/lib/ai/errors';
 import { storageService } from '@/lib/storage';
 import { GameReport } from '@/components/Chess/GameReport';
+import { ReportAiButton } from '@/components/AI/ReportAiButton';
 import type { MoveReportData } from '@/components/Chess/Chessboard';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import {
@@ -591,8 +592,11 @@ export const ProfilePage: React.FC = () => {
                                 {t('aiAnalysisNewGames', { count: stats.gamesPlayed - shownAnalysis.gamesPlayed })}
                             </p>
                         )}
-                        <div className="rounded-lg bg-surface p-4 text-on-surface">
-                            <Markdown compact>{shownAnalysis.text}</Markdown>
+                        <div className="flex flex-col items-start gap-0.5">
+                            <div className="w-full rounded-lg bg-surface p-4 text-on-surface">
+                                <Markdown compact>{shownAnalysis.text}</Markdown>
+                            </div>
+                            <ReportAiButton key={shownAnalysis.createdAt} text={shownAnalysis.text} source="profile" className="-ml-1" />
                         </div>
                         {isAnalyzing ? (
                             <div className="flex items-center gap-3 py-2 text-tertiary">
