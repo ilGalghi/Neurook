@@ -156,37 +156,28 @@ function App() {
   // Messages from anywhere in the app (e.g. "PGN copied")
   useEffect(() => onNotify(({ message, tone }) => showSnackbar(message, tone)), []);
 
+  // Saved settings are applied first; only then are changes written back
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   useEffect(() => {
-    const loadHintStrength = async () => {
-        const saved = await storageService.get<number>('hint_strength');
-        if (saved !== null && saved !== undefined) {
-            setHintStrength(saved);
-        }
-    };
-    loadHintStrength();
+    (async () => {
+      const [savedStrength, savedEnabled, savedMode] = await Promise.all([
+        storageService.get<number>('hint_strength'),
+        storageService.get<boolean>('annotations_enabled'),
+        storageService.get<'all' | 'standard' | 'serious'>('annotation_mode'),
+      ]);
+      if (typeof savedStrength === 'number') setHintStrength(savedStrength);
+      if (typeof savedEnabled === 'boolean') setAnnotationsEnabled(savedEnabled);
+      if (savedMode) setAnnotationMode(savedMode);
+      setSettingsLoaded(true);
+    })();
   }, []);
 
   useEffect(() => {
-    const loadAnnotationSettings = async () => {
-        const savedEnabled = await storageService.get<boolean>('annotations_enabled');
-        if (savedEnabled !== null && savedEnabled !== undefined) setAnnotationsEnabled(savedEnabled);
-        const savedMode = await storageService.get<'all' | 'standard' | 'serious'>('annotation_mode');
-        if (savedMode) setAnnotationMode(savedMode);
-    };
-    loadAnnotationSettings();
-  }, []);
-
-  useEffect(() => {
+    if (!settingsLoaded) return;
     storageService.set('hint_strength', hintStrength);
-  }, [hintStrength]);
-
-  useEffect(() => {
     storageService.set('annotations_enabled', annotationsEnabled);
-  }, [annotationsEnabled]);
-
-  useEffect(() => {
     storageService.set('annotation_mode', annotationMode);
-  }, [annotationMode]);
+  }, [hintStrength, annotationsEnabled, annotationMode, settingsLoaded]);
 
   // Game Report state
   const [gameReportData, setGameReportData] = useState<MoveReportData[] | null>(null);

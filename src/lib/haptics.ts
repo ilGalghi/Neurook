@@ -1,4 +1,5 @@
 import { NeurookNative, hasNative, type HapticType } from './native';
+import { localStore } from '@/lib/storage';
 
 /**
  * System haptics (Android View.performHapticFeedback via the NeurookNative plugin):
@@ -50,7 +51,7 @@ export class HapticsService {
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
-    localStorage.setItem('chess_haptics', String(enabled));
+    localStore.setItem('chess_haptics', String(enabled));
   }
 
   isEnabled() {

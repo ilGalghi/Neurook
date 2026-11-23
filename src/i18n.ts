@@ -4,6 +4,7 @@ import LanguageDetector from 'i18next-browser-languagedetector';
 import en from './locales/en/translation.json';
 import it from './locales/it/translation.json';
 import es from './locales/es/translation.json';
+import { localStore } from '@/lib/storage';
 
 export const LANGUAGES = ['it', 'en', 'es'] as const;
 export type AppLanguage = typeof LANGUAGES[number];
@@ -48,8 +49,8 @@ export const getLanguagePref = readPref;
 
 export const setLanguagePref = (pref: LanguagePref) => {
     try {
-        if (pref === 'system') localStorage.removeItem(PREF_KEY);
-        else localStorage.setItem(PREF_KEY, pref);
+        if (pref === 'system') localStore.removeItem(PREF_KEY);
+        else localStore.setItem(PREF_KEY, pref);
     } catch { /* storage unavailable: the choice lasts for this session */ }
     return i18n.changeLanguage(pref === 'system' ? systemLanguage() : pref);
 };

@@ -7,6 +7,7 @@ import { Button, Icon, IconButton, Radio, SelectField, TextField, type IconName 
 import { cn } from '@/lib/utils';
 import { RepertoirePicker } from '@/components/Repertoire/RepertoirePicker';
 import { CALIBRATION_DIFFICULTY } from '@/lib/chess/eloEstimate';
+import { localStore } from '@/lib/storage';
 
 type LevelId = 'beginner' | 'casual' | 'intermediate' | 'advanced' | 'guess';
 
@@ -90,9 +91,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
         setOnboardingComplete();
 
         if (!skipKey && apiKey.trim()) {
-            localStorage.setItem('GEMINI_API_KEY', apiKey.trim());
-            localStorage.setItem('GEMINI_DEFAULT_MODEL', defaultModel);
-            localStorage.setItem('GEMINI_ANALYSIS_MODEL', analysisModel);
+            localStore.setItem('GEMINI_API_KEY', apiKey.trim());
+            localStore.setItem('GEMINI_DEFAULT_MODEL', defaultModel);
+            localStore.setItem('GEMINI_ANALYSIS_MODEL', analysisModel);
             geminiService.init(apiKey.trim(), defaultModel, analysisModel);
         }
 

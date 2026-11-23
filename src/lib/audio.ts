@@ -1,3 +1,5 @@
+import { localStore } from '@/lib/storage';
+
 type SoundName = 'move' | 'capture' | 'notify';
 
 const BASE = import.meta.env.BASE_URL;
@@ -144,7 +146,7 @@ export class AudioService {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    localStorage.setItem('chess_muted', String(this.muted));
+    localStore.setItem('chess_muted', String(this.muted));
     console.log('[Audio] setMuted:', muted);
   }
 

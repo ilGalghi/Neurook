@@ -27,6 +27,7 @@ import {
 } from '@/components/m3';
 import { cn } from '@/lib/utils';
 import { LANGUAGES, LANGUAGE_NAMES, getLanguagePref, setLanguagePref, systemLanguage, type LanguagePref } from '@/i18n';
+import { localStore } from '@/lib/storage';
 
 
 // Versione dell'app, iniettata da Vite a partire da package.json
@@ -99,9 +100,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
 
     const saveAiSettings = () => {
         const key = apiKeyInput.trim();
-        localStorage.setItem('GEMINI_API_KEY', key);
-        localStorage.setItem('GEMINI_DEFAULT_MODEL', defaultModel);
-        localStorage.setItem('GEMINI_ANALYSIS_MODEL', analysisModel);
+        localStore.setItem('GEMINI_API_KEY', key);
+        localStore.setItem('GEMINI_DEFAULT_MODEL', defaultModel);
+        localStore.setItem('GEMINI_ANALYSIS_MODEL', analysisModel);
         if (key) geminiService.init(key, defaultModel, analysisModel);
         setApiKey(key);
         setEditingKey(false);
@@ -431,7 +432,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                                 onChange={(e) => {
                                     const val = e.target.value;
                                     setDefaultModel(val);
-                                    localStorage.setItem('GEMINI_DEFAULT_MODEL', val);
+                                    localStore.setItem('GEMINI_DEFAULT_MODEL', val);
                                     geminiService.init(apiKey, val, analysisModel);
                                 }}
                             >
@@ -446,7 +447,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                                 onChange={(e) => {
                                     const val = e.target.value;
                                     setAnalysisModel(val);
-                                    localStorage.setItem('GEMINI_ANALYSIS_MODEL', val);
+                                    localStore.setItem('GEMINI_ANALYSIS_MODEL', val);
                                     geminiService.init(apiKey, defaultModel, val);
                                 }}
                             >

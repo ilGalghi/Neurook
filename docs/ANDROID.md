@@ -46,7 +46,7 @@ In Android Studio, connect a phone (USB debugging) or start an emulator and pres
 - **Gradle from the terminal** needs JDK 21: `JAVA_HOME=~/.jdks/jbr-21* ./gradlew assembleDebug` (the JBR bundled with the Android Studio snap is Java 25, which Gradle 8.14 doesn't support).
 - **Network**: `android.permission.INTERNET` is only needed for the AI features (Gemini).
 - **PGN**: on Android the export copies to the clipboard (file downloads are awkward in the WebView).
-- **Data**: profile, games and settings live in the WebView's `localStorage`; see the TODO about `@capacitor/preferences`.
+- **Data**: profile, games and settings live in the WebView's `localStorage` (synchronous, ready for the first paint) and every write is mirrored to `@capacitor/preferences` (SharedPreferences, outside the WebView, included in Auto Backup). `initStorage()` in `src/main.tsx` reconciles the two before the app starts: keys missing from `localStorage` are restored, data found only there is copied over. "Clear cache" keeps everything; "Clear storage" wipes both, so Settings → *Data and backup* exports/imports a JSON file.
 
 ## Play Store checklist
 

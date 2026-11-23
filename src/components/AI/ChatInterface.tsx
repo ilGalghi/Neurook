@@ -4,6 +4,7 @@ import { geminiService } from '@/lib/ai/gemini';
 import { Chip, Icon, IconButton, Markdown, TextField } from '@/components/m3';
 import { ReportAiButton } from '@/components/AI/ReportAiButton';
 import { cn } from '@/lib/utils';
+import { localStore } from '@/lib/storage';
 
 export interface ChatMessage {
     role: 'user' | 'ai';
@@ -63,7 +64,7 @@ export const ChatInterface = ({
 
     const saveKey = () => {
         if (apiKey.trim()) {
-            localStorage.setItem('GEMINI_API_KEY', apiKey.trim());
+            localStore.setItem('GEMINI_API_KEY', apiKey.trim());
             geminiService.init(apiKey.trim());
             setHasKey(true);
         }
