@@ -342,14 +342,16 @@ const phoneHtml = (img, title, subtitle) => `<!doctype html><html><head><style>$
   body { width: 1080px; height: 1920px; }
   .g1 { width: 760px; height: 760px; left: -260px; top: -200px; background: rgba(160,130,255,.45); }
   .g2 { width: 700px; height: 700px; right: -280px; bottom: 120px; background: rgba(255,170,220,.18); }
-  .cap { position: absolute; top: 92px; left: 0; right: 0; text-align: center; padding: 0 64px; }
+  .layout { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 64px; }
+  .cap { align-self: stretch; text-align: center; padding: 0 64px; }
   h1 { font-size: 78px; font-weight: 760; letter-spacing: -1px; line-height: 1.06; white-space: nowrap; }
   p { margin-top: 20px; font-size: 37px; font-weight: 430; color: rgba(243,238,255,.8); line-height: 1.25; }
-  .stage { position: absolute; left: 50%; top: 372px; transform: translateX(-50%); }
 </style></head><body>
   <div class="glow g1"></div><div class="glow g2"></div>
-  <div class="cap"><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>
-  <div class="stage">${pixelPhone(img, 708)}</div>
+  <div class="layout">
+    <div class="cap"><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>
+    ${pixelPhone(img, 680)}
+  </div>
   <script>${SAMPLE_JS}</script>
 </body></html>`;
 
