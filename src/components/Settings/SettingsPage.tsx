@@ -394,7 +394,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                                 trailing={
                                     <IconButton
                                         icon={showKey ? 'visibility_off' : 'visibility'}
-                                        label={showKey ? 'Hide' : 'Show'}
+                                        label={t(showKey ? 'hidePassword' : 'showPassword')}
                                         onClick={() => setShowKey(v => !v)}
                                     />
                                 }

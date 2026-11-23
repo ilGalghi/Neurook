@@ -581,7 +581,7 @@
     "backupExportDialog": "I dati restano solo sul dispositivo: conserva il file in un posto sicuro (Drive, PC, chiavetta) per non perderli se cancelli i dati dell'app o cambi telefono.",
     "backupExportAction": "Esporta",
     "backupIncludeKey": "Includi la chiave API Gemini",
-    "backupIncludeKeyWarning": "Chi ha il file può usare la tua chiave: non condividerlo.",
+    "backupIncludeKeyWarning": "La chiave viene cifrata con questa password: senza, non si può recuperare (partite e impostazioni sì).",
     "backupExported": "Backup salvato",
     "backupExportError": "Impossibile salvare il backup",
     "backupInvalid": "Il file non è un backup di Neurook valido",
@@ -596,7 +596,7 @@
     "backupGames_other": "{{count}} partite giocate",
     "backupSavedGames_one": "{{count}} partita salvata",
     "backupSavedGames_other": "{{count}} partite salvate",
-    "backupHasKey": "Contiene la chiave API Gemini",
+    "backupHasKey": "Chiave API Gemini (protetta da password)",
     "contactMe": "Contattami",
     "contactEmailSubject": "Neurook – Feedback",
     "rateApp": "Valuta Neurook",
@@ -616,5 +616,14 @@
     "reviewFeedback": "Qualcosa non va? Scrivimi",
     "reviewLater": "Più tardi",
     "reviewNever": "No, grazie",
-    "onboardingRestore": "Hai un backup? Ripristinalo"
+    "onboardingRestore": "Hai un backup? Ripristinalo",
+    "backupPassword": "Password del backup",
+    "backupPasswordConfirm": "Ripeti la password",
+    "backupPasswordShort": "Almeno {{count}} caratteri",
+    "backupPasswordMismatch": "Le password non coincidono",
+    "backupKeyPassword": "Password per la chiave API",
+    "backupKeyPasswordHint": "Lascia vuoto per ripristinare senza la chiave",
+    "backupWrongPassword": "Password errata",
+    "showPassword": "Mostra",
+    "hidePassword": "Nascondi"
 }

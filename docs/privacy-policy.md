@@ -26,7 +26,7 @@ Lo sviluppatore non può accedervi. Disinstallando l'app o cancellandone i dati 
 
 **Backup di Android.** Se nelle impostazioni del telefono hai attivato il backup su Google, Android può includere questi dati (chiave API compresa) nel backup del tuo account Google, secondo le impostazioni e le condizioni di Google. Puoi disattivarlo dalle impostazioni di sistema.
 
-**File di backup.** Con *Impostazioni → Dati e backup* puoi esportare i tuoi dati in un file e reimportarlo. Il file viene salvato solo dove scegli tu; la chiave API è inclusa solo se lo chiedi esplicitamente.
+**File di backup.** Con *Impostazioni → Dati e backup* puoi esportare i tuoi dati in un file e reimportarlo. Il file viene salvato solo dove scegli tu; la chiave API è inclusa solo se lo chiedi esplicitamente, ed è cifrata con una password che scegli tu (senza la password non si può leggere né ripristinare).
 
 ### 2. Motore scacchistico
 Stockfish viene eseguito **localmente**: giocare contro il motore non invia dati in rete.
@@ -80,7 +80,7 @@ The developer cannot access it. Uninstalling the app or clearing its data ("Clea
 
 **Android backup.** If you turned on Google backup in your phone settings, Android may include this data (API key included) in your Google account backup, under Google's settings and terms. You can turn it off in the system settings.
 
-**Backup file.** *Settings → Data and backup* exports your data to a file and imports it back. The file is saved only where you choose; the API key is included only if you explicitly ask.
+**Backup file.** *Settings → Data and backup* exports your data to a file and imports it back. The file is saved only where you choose; the API key is included only if you explicitly ask, encrypted with a password you choose (it can't be read or restored without that password).
 
 ### 2. Chess engine
 Stockfish runs **locally**: playing against the engine sends no data over the network.

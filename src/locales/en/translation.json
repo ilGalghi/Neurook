@@ -581,7 +581,7 @@
     "backupExportDialog": "Your data only lives on this device: keep the file somewhere safe (Drive, PC, USB stick) so you don't lose it if you clear the app's data or change phone.",
     "backupExportAction": "Export",
     "backupIncludeKey": "Include the Gemini API key",
-    "backupIncludeKeyWarning": "Anyone with the file can use your key: don't share it.",
+    "backupIncludeKeyWarning": "The key is encrypted with this password: without it the key can't be recovered (games and settings can).",
     "backupExported": "Backup saved",
     "backupExportError": "Couldn't save the backup",
     "backupInvalid": "This file isn't a valid Neurook backup",
@@ -596,7 +596,7 @@
     "backupGames_other": "{{count}} games played",
     "backupSavedGames_one": "{{count}} saved game",
     "backupSavedGames_other": "{{count}} saved games",
-    "backupHasKey": "Includes the Gemini API key",
+    "backupHasKey": "Gemini API key (password-protected)",
     "contactMe": "Contact me",
     "contactEmailSubject": "Neurook – Feedback",
     "rateApp": "Rate Neurook",
@@ -616,5 +616,14 @@
     "reviewFeedback": "Something's wrong? Write to me",
     "reviewLater": "Later",
     "reviewNever": "No, thanks",
-    "onboardingRestore": "Have a backup? Restore it"
+    "onboardingRestore": "Have a backup? Restore it",
+    "backupPassword": "Backup password",
+    "backupPasswordConfirm": "Repeat the password",
+    "backupPasswordShort": "At least {{count}} characters",
+    "backupPasswordMismatch": "Passwords don't match",
+    "backupKeyPassword": "Password for the API key",
+    "backupKeyPasswordHint": "Leave empty to restore without the key",
+    "backupWrongPassword": "Wrong password",
+    "showPassword": "Show",
+    "hidePassword": "Hide"
 }

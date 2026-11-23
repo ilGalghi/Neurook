@@ -240,7 +240,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                                 trailing={
                                     <IconButton
                                         icon={showKey ? 'visibility_off' : 'visibility'}
-                                        label={showKey ? 'Hide' : 'Show'}
+                                        label={t(showKey ? 'hidePassword' : 'showPassword')}
                                         onClick={() => setShowKey(v => !v)}
                                     />
                                 }

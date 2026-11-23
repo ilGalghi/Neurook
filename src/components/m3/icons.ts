@@ -191,6 +191,8 @@ import settingsBackupRestoreIcon from '@material-symbols/svg-400/rounded/setting
 import settingsBackupRestoreIconFill from '@material-symbols/svg-400/rounded/settings_backup_restore-fill.svg?raw';
 import fileSaveIcon from '@material-symbols/svg-400/rounded/file_save.svg?raw';
 import fileSaveIconFill from '@material-symbols/svg-400/rounded/file_save-fill.svg?raw';
+import lockIcon from '@material-symbols/svg-400/rounded/lock.svg?raw';
+import lockIconFill from '@material-symbols/svg-400/rounded/lock-fill.svg?raw';
 
 export const ICONS = {
     home: [home, homeFill],
@@ -287,6 +289,7 @@ export const ICONS = {
     mail: [mailIcon, mailIconFill],
     settings_backup_restore: [settingsBackupRestoreIcon, settingsBackupRestoreIconFill],
     file_save: [fileSaveIcon, fileSaveIconFill],
+    lock: [lockIcon, lockIconFill],
 } as const;
 
 export type IconName = keyof typeof ICONS;
