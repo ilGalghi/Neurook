@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Restore a backup from the first screen**: a "Have a backup? Restore it" button under the name field, for users who reinstalled the app or changed phone. Restoring goes straight to Home with the profile and games, skipping the rest of onboarding.
 
 ### Changed
-- **The API key in a backup is encrypted with a password**: turning on "Include the Gemini API key" asks for a password (at least 6 characters, typed twice). The key is encrypted with AES-128-GCM and a key derived from the password with PBKDF2-SHA256 (600,000 iterations); games, profile and settings stay readable. On import, a wrong password is rejected without touching any data, and leaving it empty restores everything except the key.
+- **The API key in a backup is encrypted with a password**: turning on "Include the Gemini API key" asks for a password (at least 6 characters, typed twice). The key is encrypted with AES-128-GCM and a key derived from the password with PBKDF2-SHA256 (300,000 iterations); games, profile and settings stay readable. On import, a wrong password is rejected without touching any data, and leaving it empty restores everything except the key.
 
 ### Fixed
 - The Show/Hide labels of the API key fields were always in English.
