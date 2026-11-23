@@ -6,6 +6,10 @@ export type HapticType = 'tap' | 'pickup' | 'tick' | 'capture' | 'confirm' | 're
 interface NeurookNativePlugin {
     haptic(options: { type: HapticType }): Promise<{ performed: boolean }>;
     getSystemColors(): Promise<{ supported: boolean; accent?: string }>;
+    /** System "save as" picker; saved = false when the user cancels. */
+    saveTextFile(options: { filename: string; mimeType: string; data: string }): Promise<{ saved: boolean }>;
+    /** System file picker; cancelled = true when the user backs out. */
+    openTextFile(): Promise<{ cancelled: boolean; data?: string }>;
 }
 
 /** Local Capacitor plugin (native/neurook-native), Android only. */

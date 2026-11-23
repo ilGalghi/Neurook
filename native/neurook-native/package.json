@@ -2,7 +2,7 @@
   "name": "neurook-native",
   "version": "1.0.0",
   "private": true,
-  "description": "Neurook Android plugin: system haptic feedback and Material You system colors",
+  "description": "Neurook Android plugin: system haptic feedback, Material You system colors, file picker, portrait lock on phones",
   "license": "AGPL-3.0-only",
   "files": ["android/src/main/", "android/build.gradle"],
   "capacitor": {
