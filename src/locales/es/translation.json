@@ -609,5 +609,11 @@
     "licensesAll_other": "{{count}} bibliotecas más",
     "licensesAppText": "Licencia de Neurook (GNU AGPL v3)",
     "licensesSource": "Código fuente",
-    "licensesError": "No se pudieron cargar las licencias"
+    "licensesError": "No se pudieron cargar las licencias",
+    "reviewTitle": "¿Te gusta Neurook?",
+    "reviewDesc": "¡Ya has ganado {{wins}} partidas! Neurook es gratis y sin anuncios: una reseña en Play Store ayuda a otros jugadores a encontrarlo.",
+    "reviewRate": "Dejar una reseña",
+    "reviewFeedback": "¿Algo no va bien? Escríbeme",
+    "reviewLater": "Más tarde",
+    "reviewNever": "No, gracias"
 }

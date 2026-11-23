@@ -43,6 +43,7 @@ import { localOpeningName } from '@/lib/chess/openingNames'
 import { CALIBRATION_DIFFICULTY, difficultyForRating, estimateElo, type EloEstimate } from '@/lib/chess/eloEstimate'
 import { dueEntries, type RepertoireEntry } from '@/lib/chess/repertoire'
 import { RepertoireTrainer } from '@/components/Repertoire/RepertoireTrainer'
+import { ReviewPrompt } from '@/components/ReviewPrompt'
 
 type View = 'home' | 'chess' | 'profile' | 'settings';
 type GameTab = 'analysis' | 'theory' | 'tutor' | 'moves';
@@ -708,6 +709,9 @@ function App() {
         onResult={recordRepertoireReview}
         onClose={() => setRepertoireQueue(null)}
       />
+
+      {/* Play Store review request after a few wins (Android) */}
+      <ReviewPrompt active={view === 'home' && !showColorPicker && !calibrationResult && !repertoireQueue && !showHelp} />
 
       {/* Help Dialog */}
       <HelpDialog isOpen={showHelp} onClose={() => setShowHelp(false)} />

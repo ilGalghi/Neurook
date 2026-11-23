@@ -609,5 +609,11 @@
     "licensesAll_other": "{{count}} more libraries",
     "licensesAppText": "Neurook license (GNU AGPL v3)",
     "licensesSource": "Source code",
-    "licensesError": "Couldn't load the licenses"
+    "licensesError": "Couldn't load the licenses",
+    "reviewTitle": "Enjoying Neurook?",
+    "reviewDesc": "You've already won {{wins}} games! Neurook is free and ad-free: a Play Store review helps other players find it.",
+    "reviewRate": "Leave a review",
+    "reviewFeedback": "Something's wrong? Write to me",
+    "reviewLater": "Later",
+    "reviewNever": "No, thanks"
 }
