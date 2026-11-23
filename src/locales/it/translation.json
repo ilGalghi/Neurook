@@ -615,5 +615,6 @@
     "reviewRate": "Lascia una recensione",
     "reviewFeedback": "Qualcosa non va? Scrivimi",
     "reviewLater": "Più tardi",
-    "reviewNever": "No, grazie"
+    "reviewNever": "No, grazie",
+    "onboardingRestore": "Hai un backup? Ripristinalo"
 }

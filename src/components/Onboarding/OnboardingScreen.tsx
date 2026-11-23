@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { RepertoirePicker } from '@/components/Repertoire/RepertoirePicker';
 import { CALIBRATION_DIFFICULTY } from '@/lib/chess/eloEstimate';
 import { localStore } from '@/lib/storage';
+import { useBackupImport } from '@/components/Settings/useBackupImport';
 
 type LevelId = 'beginner' | 'casual' | 'intermediate' | 'advanced' | 'guess';
 
@@ -54,6 +55,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
     const total = steps.length;
     const next = () => setStepIndex(i => Math.min(i + 1, total - 1));
     const { models: availableModels } = useGeminiModels(step === 'ai' ? apiKey : '');
+    // Reinstalled or new phone: restore a backup instead of starting from scratch
+    const backupImport = useBackupImport({ fresh: true });
 
     const handleNameContinue = () => {
         if (name.trim()) next();
@@ -175,6 +178,11 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                             autoFocus
                             supportingText={`${name.length}/20`}
                         />
+                    )}
+                    {step === 'name' && (
+                        <Button variant="text" icon="upload_file" onClick={backupImport.pick} className="-mt-2 w-fit self-start" data-restore-backup>
+                            {t('onboardingRestore')}
+                        </Button>
                     )}
 
                     {/* Step 2 — Experience level */}
@@ -312,6 +320,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                     )}
                 </div>
             </div>
+            {backupImport.dialog}
         </div>
     );
 };

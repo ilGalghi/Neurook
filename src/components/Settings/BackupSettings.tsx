@@ -1,26 +1,18 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, Divider, Icon, ListItem, Switch } from '@/components/m3';
-import {
-    BackupError,
-    createBackup,
-    pickBackupFile,
-    readBackup,
-    restoreBackup,
-    saveBackupFile,
-    type BackupFile,
-    type BackupSummary,
-} from '@/lib/backup';
+import { createBackup, saveBackupFile } from '@/lib/backup';
 import { localStore } from '@/lib/storage';
 import { notify } from '@/lib/notify';
+import { useBackupImport } from './useBackupImport';
 
 /** Settings → Data: export / import a backup file. */
 export const BackupSettings = () => {
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
     const [exportOpen, setExportOpen] = useState(false);
     const [includeKey, setIncludeKey] = useState(false);
     const [busy, setBusy] = useState(false);
-    const [pending, setPending] = useState<{ file: BackupFile; summary: BackupSummary } | null>(null);
+    const backupImport = useBackupImport();
     const hasKey = !!localStore.getItem('GEMINI_API_KEY');
 
     const doExport = async () => {
@@ -37,31 +29,6 @@ export const BackupSettings = () => {
         }
     };
 
-    const doPick = async () => {
-        try {
-            const text = await pickBackupFile();
-            if (text === null) return;
-            setPending(readBackup(text));
-        } catch (e) {
-            const code = e instanceof BackupError ? e.code : 'invalid';
-            notify(t(code === 'newer' ? 'backupNewer' : 'backupInvalid'), 'error');
-        }
-    };
-
-    const doRestore = async () => {
-        if (!pending) return;
-        setBusy(true);
-        try {
-            await restoreBackup(pending.file); // reloads the app
-        } catch (e) {
-            console.error('Backup restore failed:', e);
-            notify(t('backupImportError'), 'error');
-            setBusy(false);
-        }
-    };
-
-    const s = pending?.summary;
-
     return (
         <>
             <ListItem
@@ -73,7 +40,7 @@ export const BackupSettings = () => {
             />
             <Divider />
             <ListItem
-                onClick={doPick}
+                onClick={backupImport.pick}
                 leadingIcon="upload_file"
                 headline={t('backupImport')}
                 supporting={t('backupImportDesc')}
@@ -110,37 +77,7 @@ export const BackupSettings = () => {
                 )}
             </Dialog>
 
-            <Dialog
-                open={!!pending}
-                onClose={() => !busy && setPending(null)}
-                icon="settings_backup_restore"
-                headline={t('backupRestoreTitle')}
-                className="max-w-[440px]"
-                actions={
-                    <>
-                        <Button variant="text" onClick={() => setPending(null)} disabled={busy}>{t('cancel')}</Button>
-                        <Button variant="danger" onClick={doRestore} loading={busy}>{t('backupRestoreAction')}</Button>
-                    </>
-                }
-            >
-                {s && (
-                    <div className="flex flex-col gap-3 text-body-medium text-on-surface-variant">
-                        <ul className="flex flex-col gap-1 rounded-lg bg-surface-container-highest p-3 text-on-surface">
-                            {s.createdAt > 0 && (
-                                <li>{t('backupCreatedAt', { date: new Date(s.createdAt).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }) })}</li>
-                            )}
-                            {s.playerName && <li>{t('backupPlayer', { name: s.playerName })}</li>}
-                            <li>{t('backupGames', { count: s.gamesPlayed })}</li>
-                            <li>{t('backupSavedGames', { count: s.savedGames })}</li>
-                            {s.hasApiKey && <li>{t('backupHasKey')}</li>}
-                        </ul>
-                        <p className="flex items-start gap-2 text-error">
-                            <Icon name="warning" size={18} className="mt-0.5 shrink-0" />
-                            {t('backupRestoreWarning')}
-                        </p>
-                    </div>
-                )}
-            </Dialog>
+            {backupImport.dialog}
         </>
     );
 };
