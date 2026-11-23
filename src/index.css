@@ -188,6 +188,14 @@
     outline-offset: 2px;
   }
 
+  /* Recharts makes the chart focusable: tapping it on Android drew the browser's
+     focus ring around the plot. The tooltip and cursor already show the selection. */
+  .recharts-wrapper,
+  .recharts-wrapper :focus,
+  .recharts-wrapper :focus-visible {
+    outline: none;
+  }
+
   button {
     cursor: pointer;
   }
