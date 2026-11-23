@@ -26,6 +26,7 @@ import {
     type IconName,
 } from '@/components/m3';
 import { cn } from '@/lib/utils';
+import { BackupSettings } from './BackupSettings';
 import { LANGUAGES, LANGUAGE_NAMES, getLanguagePref, setLanguagePref, systemLanguage, type LanguagePref } from '@/i18n';
 import { localStore } from '@/lib/storage';
 
@@ -466,6 +467,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                         </Block>
                     </>
                 )}
+            </Section>
+
+            {/* Data */}
+            <Section title={t('dataBackup')} icon="settings_backup_restore">
+                <BackupSettings />
             </Section>
 
             {/* About */}
