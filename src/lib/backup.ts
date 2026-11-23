@@ -1,7 +1,7 @@
 /**
  * Backup file: every DATA_KEYS value as stored (raw strings), so a restore puts back
  * exactly what the app had. The Gemini API key is only included on request, and then
- * only encrypted with a password chosen by the user (AES-256-GCM, key derived with
+ * only encrypted with a password chosen by the user (AES-128-GCM, key derived with
  * PBKDF2-SHA256): games and settings stay readable, the key doesn't.
  */
 import { DATA_KEYS, SECRET_KEYS, flushStorage, localStore } from '@/lib/storage';
@@ -68,7 +68,7 @@ const deriveKey = async (password: string, salt: Uint8Array, iterations: number)
     return crypto.subtle.deriveKey(
         { name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations },
         base,
-        { name: 'AES-GCM', length: 256 },
+        { name: 'AES-GCM', length: 128 },
         false,
         ['encrypt', 'decrypt'],
     );
