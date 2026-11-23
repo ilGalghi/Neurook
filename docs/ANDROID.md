@@ -56,5 +56,5 @@ In Android Studio, connect a phone (USB debugging) or start an emulator and pres
 2. Create an upload keystore and set up signing (Android Studio → *Build → Generate Signed Bundle*).
 3. Build the release **AAB**.
 4. Publish the [privacy policy](privacy-policy.md) at a public URL and add it to the listing.
-5. **Data safety**: no data collected by the developer; AI requests (position, questions, statistics) go straight to Google with the user's own key.
+5. Listing texts, graphics, data safety, content rating and target audience: see [PLAY_STORE.md](PLAY_STORE.md).
 6. Test on a real device: Android 15 edge-to-edge, Back button, sounds after the app was in the background, rotation.

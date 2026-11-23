@@ -41,10 +41,10 @@ src/
 │   ├── chess/              # eval (engine strength, move classification), openings, endgames, statistics
 │   ├── engine/             # analysisEngine.ts: second Stockfish instance for the AI and the report
 │   ├── theme/              # M3 theme, ripple
-│   └── audio.ts, haptics.ts, native.ts, storage.ts, exportPgn.ts, notify.ts, backHandler.ts
+│   └── audio.ts, haptics.ts, native.ts, storage.ts, backup.ts, contact.ts, exportPgn.ts, notify.ts, backHandler.ts
 └── locales/                # it / en / es
 native/neurook-native/      # Android Capacitor plugin (Java)
-scripts/                    # generate-openings.py, add-icon.py, make-icons.py, android-icons.py, open-android.mjs
+scripts/                    # generate-openings.py, generate-licenses.mjs, store-graphics.cjs, add-icon.py, make-icons.py, android-icons.py, open-android.mjs
 docs/                       # Documentation
 ```
 
@@ -73,6 +73,13 @@ docs/                       # Documentation
 ## AI (Gemini)
 
 `src/lib/ai/gemini.ts` never sends just a FEN: every prompt includes an explicit description of the pieces, the legal moves, Stockfish's evaluation from the player's point of view (also in words), best move and main line in SAN, computed consequences of moves (checks, attacked pieces) and, when relevant, the verdict computed by the app. The default models are the `gemini-flash-lite-latest` (chat) and `gemini-flash-latest` (analysis) aliases, with a fallback chain; the model list is read from the user's account. The key stays on the device.
+
+## Storage, backup, licenses
+
+- **Storage** (`storage.ts`): `localStorage` is the synchronous working copy; on Android every write is mirrored (debounced) to `@capacitor/preferences`. `initStorage()` runs in `main.tsx` before the app modules load and reconciles the two. Write through `localStore` / `storageService`, never `localStorage` directly; app data keys are listed in `DATA_KEYS` (also what a backup contains).
+- **Backup** (`backup.ts`): JSON file with every `DATA_KEYS` value; the API key only on request. Android uses the native SAF file pickers of `neurook-native`.
+- **Licenses**: `scripts/generate-licenses.mjs` writes `public/licenses.json` (gitignored) before `dev` and `build`; shown in Settings → Open source licenses.
+- **AI reports** (`components/AI/ReportAiButton.tsx`): every Gemini answer has a "Report" action (Play AI-generated content policy) that e-mails the developer through the user's mail app. Mark new Gemini outputs in the chat with `generated: true`.
 
 ## Conventions
 
