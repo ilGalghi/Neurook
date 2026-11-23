@@ -623,8 +623,8 @@ Answer using the data above; refer to concrete moves of the game. Be concise.`;
         return this.generate(prompt, { kind: 'chat', system: this.systemPrompt(context.language, context.playerColor), temperature: 0.5 });
     }
 
+    /** The player's name is not sent: Google only receives game statistics. */
     async analyzeProfile(stats: {
-        playerName: string;
         gamesPlayed: number;
         wins: number;
         losses: number;
@@ -653,7 +653,6 @@ Answer using the data above; refer to concrete moves of the game. Be concise.`;
 
         const prompt = `
 PLAYER PROFILE:
-- Name: ${stats.playerName || 'Player'}
 - Rating: ${stats.currentRating} (best: ${stats.bestRating})
 - Record: ${stats.wins}W / ${stats.losses}L / ${stats.draws}D (${stats.gamesPlayed} games)
 - Average accuracy: ${stats.averageAccuracy || 0}%

@@ -229,7 +229,6 @@ export const ProfilePage: React.FC = () => {
         setAnalysisError(null);
         try {
             const result = await geminiService.analyzeProfile({
-                playerName: stats.playerName,
                 gamesPlayed: stats.gamesPlayed,
                 wins: stats.wins,
                 losses: stats.losses,
