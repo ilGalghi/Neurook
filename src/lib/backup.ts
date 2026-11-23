@@ -56,7 +56,7 @@ const parseJson = <T,>(raw: string | undefined): T | null => {
 
 /* ── Encryption of the secrets ───────────────────────────────────────────── */
 
-const ITERATIONS = 200_000; // PBKDF2-SHA256; stored in the file, so it can change without breaking old backups
+const ITERATIONS = 300_000; // PBKDF2-SHA256; stored in the file, so it can change without breaking old backups
 /** Upper bound for iterations read from a file, so a crafted file can't freeze the app. */
 const MAX_ITERATIONS = 5_000_000;
 
