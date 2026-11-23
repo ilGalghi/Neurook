@@ -596,5 +596,18 @@
     "backupGames_other": "{{count}} partidas jugadas",
     "backupSavedGames_one": "{{count}} partida guardada",
     "backupSavedGames_other": "{{count}} partidas guardadas",
-    "backupHasKey": "Incluye la clave API de Gemini"
+    "backupHasKey": "Incluye la clave API de Gemini",
+    "contactMe": "Contáctame",
+    "contactEmailSubject": "Neurook – Comentarios",
+    "rateApp": "Valora Neurook",
+    "rateAppDesc": "Deja una reseña en Play Store",
+    "licensesTitle": "Licencias de código abierto",
+    "licensesDesc": "Stockfish, bibliotecas, fuentes y datos usados por la app",
+    "licensesIntro": "Neurook es software libre: puedes usarlo, estudiarlo, modificarlo y compartirlo según la GNU AGPL v3. Incluye los componentes de código abierto listados abajo, cada uno con su licencia.",
+    "licensesMain": "Componentes principales",
+    "licensesAll_one": "{{count}} biblioteca más",
+    "licensesAll_other": "{{count}} bibliotecas más",
+    "licensesAppText": "Licencia de Neurook (GNU AGPL v3)",
+    "licensesSource": "Código fuente",
+    "licensesError": "No se pudieron cargar las licencias"
 }

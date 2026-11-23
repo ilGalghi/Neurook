@@ -596,5 +596,18 @@
     "backupGames_other": "{{count}} games played",
     "backupSavedGames_one": "{{count}} saved game",
     "backupSavedGames_other": "{{count}} saved games",
-    "backupHasKey": "Includes the Gemini API key"
+    "backupHasKey": "Includes the Gemini API key",
+    "contactMe": "Contact me",
+    "contactEmailSubject": "Neurook – Feedback",
+    "rateApp": "Rate Neurook",
+    "rateAppDesc": "Leave a review on the Play Store",
+    "licensesTitle": "Open source licenses",
+    "licensesDesc": "Stockfish, libraries, fonts and data used by the app",
+    "licensesIntro": "Neurook is free software: you can use, study, modify and share it under the GNU AGPL v3. It includes the open source components listed below, each under its own license.",
+    "licensesMain": "Main components",
+    "licensesAll_one": "{{count}} more library",
+    "licensesAll_other": "{{count}} more libraries",
+    "licensesAppText": "Neurook license (GNU AGPL v3)",
+    "licensesSource": "Source code",
+    "licensesError": "Couldn't load the licenses"
 }

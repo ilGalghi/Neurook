@@ -27,15 +27,14 @@ import {
 } from '@/components/m3';
 import { cn } from '@/lib/utils';
 import { BackupSettings } from './BackupSettings';
+import { LicensesDialog } from './LicensesDialog';
+import { APP_VERSION, PRIVACY_URL, REPO_URL, STORE_URL, SUPPORT_EMAIL, diagnosticsFooter, mailtoSupport, openExternal } from '@/lib/contact';
+import { Capacitor } from '@capacitor/core';
 import { LANGUAGES, LANGUAGE_NAMES, getLanguagePref, setLanguagePref, systemLanguage, type LanguagePref } from '@/i18n';
 import { localStore } from '@/lib/storage';
 
 
-// Versione dell'app, iniettata da Vite a partire da package.json
-const APP_VERSION = __APP_VERSION__;
 const APP_NAME = "Neurook";
-const REPO_URL = "https://github.com/ilGalghi/Neurook";
-const PRIVACY_URL = `${REPO_URL}/blob/main/docs/privacy-policy.md`;
 
 interface SettingsPageProps {
     showBestMove: boolean;
@@ -73,7 +72,7 @@ const BlockLabel = ({ title, desc }: { title: React.ReactNode; desc?: React.Reac
 );
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setShowBestMove, hintStrength, setHintStrength, annotationsEnabled, setAnnotationsEnabled, annotationMode, setAnnotationMode, onOpenHelp }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const { mode: theme, setMode: setTheme, seed, setSeed, systemAccent, boardTheme, setBoardTheme, isDark } = useTheme();
     const [soundEnabled, setSoundEnabled] = useState(!audioService.isMuted());
     const [hapticsEnabled, setHapticsEnabled] = useState(hapticsService.isEnabled());
@@ -144,6 +143,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
     const currentTheme = useMemo(() => generateTheme(effectiveSeed, isDark), [effectiveSeed, isDark]);
 
     const hintLevel = getHintStrengthLevel(hintStrength);
+    const [licensesOpen, setLicensesOpen] = useState(false);
+    const contact = () => openExternal(mailtoSupport(t('contactEmailSubject'), diagnosticsFooter(i18n.language)));
 
     return (
         <div className="mx-auto flex w-full max-w-3xl animate-page-in flex-col gap-6 px-4 pb-10 sm:px-8">
@@ -503,7 +504,27 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                 />
                 <Divider />
                 <ListItem
-                    onClick={() => window.open(PRIVACY_URL, '_blank', 'noopener,noreferrer')}
+                    onClick={contact}
+                    leadingIcon="mail"
+                    headline={t('contactMe')}
+                    supporting={SUPPORT_EMAIL}
+                    trailing={<Icon name="open_in_new" size={20} />}
+                />
+                <Divider />
+                {Capacitor.getPlatform() === 'android' && (
+                    <>
+                        <ListItem
+                            onClick={() => openExternal(STORE_URL)}
+                            leadingIcon="rate_review"
+                            headline={t('rateApp')}
+                            supporting={t('rateAppDesc')}
+                            trailing={<Icon name="open_in_new" size={20} />}
+                        />
+                        <Divider />
+                    </>
+                )}
+                <ListItem
+                    onClick={() => openExternal(PRIVACY_URL)}
                     leadingIcon="info"
                     headline={t('privacyPolicy')}
                     supporting={t('privacyPolicyDesc')}
@@ -511,13 +532,22 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                 />
                 <Divider />
                 <ListItem
-                    onClick={() => window.open(REPO_URL, '_blank', 'noopener,noreferrer')}
+                    onClick={() => setLicensesOpen(true)}
+                    leadingIcon="gavel"
+                    headline={t('licensesTitle')}
+                    supporting={t('licensesDesc')}
+                    trailing={<Icon name="chevron_right" />}
+                />
+                <Divider />
+                <ListItem
+                    onClick={() => openExternal(REPO_URL)}
                     leadingIcon="code"
                     headline={t('githubRepo')}
                     supporting={t('githubRepoDesc')}
                     trailing={<Icon name="open_in_new" size={20} />}
                 />
             </Section>
+            <LicensesDialog open={licensesOpen} onClose={() => setLicensesOpen(false)} />
 
             {/* Footer */}
             <footer className="pt-2 text-center">
