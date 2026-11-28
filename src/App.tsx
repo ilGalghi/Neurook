@@ -44,6 +44,8 @@ import { CALIBRATION_DIFFICULTY, difficultyForRating, estimateElo, type EloEstim
 import { dueEntries, type RepertoireEntry } from '@/lib/chess/repertoire'
 import { RepertoireTrainer } from '@/components/Repertoire/RepertoireTrainer'
 import { ReviewPrompt } from '@/components/ReviewPrompt'
+import { AgeDialog } from '@/components/AgeGate/AgeDialog'
+import { useAgeDeclared, useAiAllowed } from '@/lib/age'
 
 type View = 'home' | 'chess' | 'profile' | 'settings';
 type GameTab = 'analysis' | 'theory' | 'tutor' | 'moves';
@@ -64,6 +66,9 @@ function App() {
   const isWide = useMediaQuery('(min-width: 768px)');
   const { recordGameResult, stats, isLoaded: isStatsLoaded, setDefaultDifficulty, recordRepertoireReview } = usePlayerStats();
   const [calibrationResult, setCalibrationResult] = useState<EloEstimate | null>(null);
+  // Installs that finished onboarding before the age screen existed are asked once (see lib/age)
+  const ageDeclared = useAgeDeclared();
+  const aiAllowed = useAiAllowed();
   const [repertoireQueue, setRepertoireQueue] = useState<RepertoireEntry[] | null>(null);
 
   // Apply default difficulty from onboarding once stats are loaded
@@ -627,7 +632,7 @@ function App() {
                 setShowGameReport(false);
               }}
               playerColor={currentSession?.playerColor ?? 'w'}
-              onAnalyzeGame={handleAnalyzeGame}
+              onAnalyzeGame={aiAllowed ? handleAnalyzeGame : undefined}
               onGameReport={(moves) => {
                 setGameReportData(moves);
                 if (currentSessionId) {
@@ -711,7 +716,10 @@ function App() {
       />
 
       {/* Play Store review request after a few wins (Android) */}
-      <ReviewPrompt active={view === 'home' && !showColorPicker && !calibrationResult && !repertoireQueue && !showHelp} />
+      <ReviewPrompt active={ageDeclared && view === 'home' && !showColorPicker && !calibrationResult && !repertoireQueue && !showHelp} />
+
+      {/* One-time age question for existing installs: AI features are 18+ only */}
+      <AgeDialog open={!ageDeclared} />
 
       {/* Help Dialog */}
       <HelpDialog isOpen={showHelp} onClose={() => setShowHelp(false)} />

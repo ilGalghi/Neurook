@@ -37,6 +37,7 @@ import {
 import { cn } from '@/lib/utils';
 import { OpeningStatsCard } from './OpeningStatsCard';
 import { RepertoireCard } from './RepertoireCard';
+import { useAiAllowed } from '@/lib/age';
 
 interface Achievement {
     id: string;
@@ -106,6 +107,7 @@ const StatTile = ({ value, label, tone = 'text-on-surface' }: { value: React.Rea
 
 export const ProfilePage: React.FC = () => {
     const { t, i18n } = useTranslation();
+    const aiAllowed = useAiAllowed();
     const { stats, isLoaded, setPlayerName, setAvatar, resetStats, setRatingGoal } = usePlayerStats();
     const { sessions } = useGameSessions();
     const { colors } = useTheme();
@@ -539,8 +541,8 @@ export const ProfilePage: React.FC = () => {
                 )}
             </Card>
 
-            {/* AI Coach */}
-            <Card variant="filled" className="flex flex-col gap-4 rounded-xl bg-tertiary-container/60 p-5 text-on-surface">
+            {/* AI Coach (18+ only, see lib/age) */}
+            {aiAllowed && <Card variant="filled" className="flex flex-col gap-4 rounded-xl bg-tertiary-container/60 p-5 text-on-surface">
                 <CardHeader
                     icon="wand_stars"
                     iconClassName="bg-tertiary text-on-tertiary"
@@ -628,7 +630,7 @@ export const ProfilePage: React.FC = () => {
                         <span className="text-body-medium text-on-surface-variant">{t('analyzingProfile') || 'Analyzing your profile...'}</span>
                     </div>
                 )}
-            </Card>
+            </Card>}
 
             {/* Match History */}
             <Card id="match-history" variant="filled" className="flex scroll-mt-4 flex-col gap-2 rounded-xl bg-surface-container p-5">

@@ -9,6 +9,7 @@ import { ReportAiButton } from '@/components/AI/ReportAiButton';
 import { getPlayerEval, winPctFromCp } from '@/lib/chess/eval';
 import { cn } from '@/lib/utils';
 import { localOpeningName } from '@/lib/chess/openingNames';
+import { useAiAllowed } from '@/lib/age';
 
 export interface LastMoveInfo {
     san: string;
@@ -46,6 +47,7 @@ const Stat = ({ label, value, className }: { label: string; value: React.ReactNo
 
 export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, lastMove, pgn, openingName, plies = 0, showBestMove = true, playerColor = 'w', isReviewMode = false }) => {
     const { t, i18n } = useTranslation();
+    const aiAllowed = useAiAllowed();
     const [analysis, setAnalysis] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [analyzingWhat, setAnalyzingWhat] = useState<'best' | 'last' | null>(null);
@@ -204,7 +206,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({ evaluation, fen, l
             )}
 
             {/* AI Analysis Section */}
-            {(showBestMove && evaluation?.bestMove || lastMove) && (
+            {aiAllowed && (showBestMove && evaluation?.bestMove || lastMove) && (
                 <div className="flex flex-col gap-3 rounded-lg bg-surface-container-high p-4">
                     <div className="flex items-center gap-2">
                         <Icon name="wand_stars" size={20} className="text-tertiary" />

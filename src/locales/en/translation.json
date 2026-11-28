@@ -625,5 +625,12 @@
     "backupKeyPasswordHint": "Leave empty to restore without the key",
     "backupWrongPassword": "Wrong password",
     "showPassword": "Show",
-    "hidePassword": "Hide"
+    "hidePassword": "Hide",
+    "birthMonth": "Month of birth",
+    "birthYear": "Year of birth",
+    "birthMonthHint": "The AI features are available from age 18. Month and year stay on this device.",
+    "ageDialogTitle": "One quick question",
+    "ageDialogText": "Before you continue, tell us your month and year of birth.",
+    "aiAdultsOnly": "The AI features are available only to users aged 18 or over. Everything else in the app works as usual.",
+    "aiError_age": "The AI features are available only to users aged 18 or over."
 }

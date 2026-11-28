@@ -625,5 +625,12 @@
     "backupKeyPasswordHint": "Déjalo vacío para restaurar sin la clave",
     "backupWrongPassword": "Contraseña incorrecta",
     "showPassword": "Mostrar",
-    "hidePassword": "Ocultar"
+    "hidePassword": "Ocultar",
+    "birthMonth": "Mes de nacimiento",
+    "birthYear": "Año de nacimiento",
+    "birthMonthHint": "Las funciones de IA están disponibles a partir de los 18 años. El mes y el año se quedan en este dispositivo.",
+    "ageDialogTitle": "Una pregunta rápida",
+    "ageDialogText": "Antes de continuar, indica tu mes y año de nacimiento.",
+    "aiAdultsOnly": "Las funciones de IA solo están disponibles para mayores de 18 años. El resto de la app funciona con normalidad.",
+    "aiError_age": "Las funciones de IA solo están disponibles para mayores de 18 años."
 }

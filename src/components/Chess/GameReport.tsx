@@ -23,6 +23,7 @@ import { ReportAiButton } from '@/components/AI/ReportAiButton';
 import { Button, Card, CircularProgress, FullScreenDialog, Icon, IconButton, Markdown } from '@/components/m3';
 import { cn } from '@/lib/utils';
 import { localOpeningName } from '@/lib/chess/openingNames';
+import { useAiAllowed } from '@/lib/age';
 
 const ANNOTATION_COLOR: Record<string, string> = {
     '??': 'text-error',
@@ -112,6 +113,7 @@ const StatBox = ({ label, value, sub, tone }: { label: string; value: React.Reac
 
 export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, result, playerColor, accuracy, difficulty }) => {
     const { t, i18n } = useTranslation();
+    const aiAllowed = useAiAllowed();
     const { stats: playerStats } = usePlayerStats();
     const { colors, boardColors } = useTheme();
     const [selected, setSelected] = useState<number | null>(null);
@@ -342,7 +344,7 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
                                     <ReportAiButton key={idx} text={explanations[idx]} source="move" className="-ml-1" />
                                 )}
                             </div>
-                        ) : (
+                        ) : aiAllowed && (
                             <Button
                                 variant="tonal"
                                 icon="wand_stars"
@@ -505,7 +507,7 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
                 </section>
 
                 {/* Coach chat about the game */}
-                <Card variant="filled" className="overflow-hidden rounded-xl bg-surface-container-low [--field-bg:var(--md-sys-color-surface-container-low)]">
+                {aiAllowed && <Card variant="filled" className="overflow-hidden rounded-xl bg-surface-container-low [--field-bg:var(--md-sys-color-surface-container-low)]">
                     <div className="flex items-center gap-3 px-4 pt-4">
                         <div className="flex size-10 items-center justify-center rounded-full bg-tertiary-container text-on-tertiary-container">
                             <Icon name="forum" size={20} />
@@ -522,7 +524,7 @@ export const GameReport: React.FC<GameReportProps> = ({ isOpen, onClose, moves, 
                         suggestions={[t('reportChatSuggest1'), t('reportChatSuggest2'), t('reportChatSuggest3')]}
                         className="min-h-[360px]"
                     />
-                </Card>
+                </Card>}
             </div>
         </FullScreenDialog>
     );

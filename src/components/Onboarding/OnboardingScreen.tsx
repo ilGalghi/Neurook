@@ -9,6 +9,8 @@ import { RepertoirePicker } from '@/components/Repertoire/RepertoirePicker';
 import { CALIBRATION_DIFFICULTY } from '@/lib/chess/eloEstimate';
 import { localStore } from '@/lib/storage';
 import { useBackupImport } from '@/components/Settings/useBackupImport';
+import { BirthMonthField } from '@/components/AgeGate/BirthMonthField';
+import { getBirthMonth, isCompleteDraft, setBirthMonth, useAiAllowed, type BirthMonthDraft } from '@/lib/age';
 
 type LevelId = 'beginner' | 'casual' | 'intermediate' | 'advanced' | 'guess';
 
@@ -49,25 +51,34 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
     const [showKey, setShowKey] = useState(false);
     const [defaultModel, setDefaultModel] = useState(DEFAULT_CHAT_MODEL);
     const [analysisModel, setAnalysisModel] = useState(DEFAULT_ANALYSIS_MODEL);
-    // The repertoire step is skipped for beginners (no openings to choose yet)
-    const steps: Step[] = ['name', 'level', ...(levelId === 'beginner' ? [] : ['repertoire' as const]), 'ai'];
+    const [birth, setBirth] = useState<BirthMonthDraft>(() => getBirthMonth() ?? { year: null, month: null });
+    const aiAllowed = useAiAllowed();
+    // The repertoire step is skipped for beginners (no openings to choose yet);
+    // the AI step only exists for a declared age of 18+ (Gemini API terms, see lib/age)
+    const steps: Step[] = ['name', 'level', ...(levelId === 'beginner' ? [] : ['repertoire' as const]), ...(aiAllowed ? ['ai' as const] : [])];
     const step = steps[stepIndex];
     const total = steps.length;
+    const isLast = stepIndex === total - 1;
     const next = () => setStepIndex(i => Math.min(i + 1, total - 1));
     const { models: availableModels } = useGeminiModels(step === 'ai' ? apiKey : '');
     // Reinstalled or new phone: restore a backup instead of starting from scratch
     const backupImport = useBackupImport({ fresh: true });
 
     const handleNameContinue = () => {
-        if (name.trim()) next();
+        if (!name.trim() || !isCompleteDraft(birth)) return;
+        setBirthMonth(birth);
+        next();
     };
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === 'Enter' && name.trim()) handleNameContinue();
+        if (e.key === 'Enter') handleNameContinue();
     };
 
+    /** Next step, or finish when this is the last one (no AI step under 18). */
+    const advance = () => (isLast ? handleComplete(true) : next());
+
     const handleLevelContinue = () => {
-        if (levelId !== null) next();
+        if (levelId !== null) advance();
     };
 
     const toggleRepertoire = (opening: string, owner: 'w' | 'b') => {
@@ -93,7 +104,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
         }
         setOnboardingComplete();
 
-        if (!skipKey && apiKey.trim()) {
+        if (!skipKey && aiAllowed && apiKey.trim()) {
             localStore.setItem('GEMINI_API_KEY', apiKey.trim());
             localStore.setItem('GEMINI_DEFAULT_MODEL', defaultModel);
             localStore.setItem('GEMINI_ANALYSIS_MODEL', analysisModel);
@@ -178,6 +189,9 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                             autoFocus
                             supportingText={`${name.length}/20`}
                         />
+                    )}
+                    {step === 'name' && (
+                        <BirthMonthField value={birth} onChange={setBirth} />
                     )}
                     {step === 'name' && (
                         <Button variant="text" icon="upload_file" onClick={backupImport.pick} className="-mt-2 w-fit self-start" data-restore-backup>
@@ -289,23 +303,35 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                 {/* Bottom actions */}
                 <div className="flex items-center justify-end gap-2 pt-8">
                     {step === 'name' && (
-                        <Button size="lg" trailingIcon="chevron_right" onClick={handleNameContinue} disabled={!name.trim()} className="pr-6">
+                        <Button size="lg" trailingIcon="chevron_right" onClick={handleNameContinue} disabled={!name.trim() || !isCompleteDraft(birth)} className="pr-6">
                             {t('continue')}
                         </Button>
                     )}
                     {step === 'level' && (
-                        <Button size="lg" trailingIcon="chevron_right" onClick={handleLevelContinue} disabled={levelId === null} className="pr-6">
-                            {t('continue')}
-                        </Button>
+                        isLast ? (
+                            <Button size="lg" icon="play_arrow" onClick={handleLevelContinue} disabled={levelId === null} className="pl-6">
+                                {t('startPlaying')}
+                            </Button>
+                        ) : (
+                            <Button size="lg" trailingIcon="chevron_right" onClick={handleLevelContinue} disabled={levelId === null} className="pr-6">
+                                {t('continue')}
+                            </Button>
+                        )
                     )}
                     {step === 'repertoire' && (
                         <>
                             {repertoire.size === 0 && (
-                                <Button variant="text" size="lg" onClick={next} className="px-4">{t('aiKeySkip')}</Button>
+                                <Button variant="text" size="lg" onClick={advance} className="px-4">{t('aiKeySkip')}</Button>
                             )}
-                            <Button size="lg" trailingIcon="chevron_right" onClick={next} disabled={repertoire.size === 0} className="pr-6">
-                                {repertoire.size ? t('repertoireContinue', { count: repertoire.size }) : t('continue')}
-                            </Button>
+                            {isLast ? (
+                                <Button size="lg" icon="play_arrow" onClick={advance} disabled={repertoire.size === 0} className="pl-6">
+                                    {t('startPlaying')}
+                                </Button>
+                            ) : (
+                                <Button size="lg" trailingIcon="chevron_right" onClick={advance} disabled={repertoire.size === 0} className="pr-6">
+                                    {repertoire.size ? t('repertoireContinue', { count: repertoire.size }) : t('continue')}
+                                </Button>
+                            )}
                         </>
                     )}
                     {step === 'ai' && (

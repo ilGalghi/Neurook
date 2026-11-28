@@ -32,6 +32,8 @@ import { APP_VERSION, PRIVACY_URL, REPO_URL, STORE_URL, SUPPORT_EMAIL, diagnosti
 import { Capacitor } from '@capacitor/core';
 import { LANGUAGES, LANGUAGE_NAMES, getLanguagePref, setLanguagePref, systemLanguage, type LanguagePref } from '@/i18n';
 import { localStore } from '@/lib/storage';
+import { isCompleteDraft, setBirthMonth, useAiAllowed, useBirthMonth, type BirthMonthDraft } from '@/lib/age';
+import { BirthMonthField } from '@/components/AgeGate/BirthMonthField';
 
 
 const APP_NAME = "Neurook";
@@ -97,6 +99,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
         setDefaultModel(localStorage.getItem('GEMINI_DEFAULT_MODEL') || DEFAULT_CHAT_MODEL);
         setAnalysisModel(localStorage.getItem('GEMINI_ANALYSIS_MODEL') || DEFAULT_ANALYSIS_MODEL);
     }, []);
+
+    const aiAllowed = useAiAllowed();
+    // Stored value (may be set by the age dialog while Settings is mounted) + a draft while incomplete
+    const storedBirth = useBirthMonth();
+    const [birthDraft, setBirthDraft] = useState<BirthMonthDraft | null>(null);
+    const birth = birthDraft ?? storedBirth ?? { year: null, month: null };
+    const changeBirth = (d: BirthMonthDraft) => {
+        if (isCompleteDraft(d)) { setBirthMonth(d); setBirthDraft(null); } else setBirthDraft(d);
+    };
 
     const saveAiSettings = () => {
         const key = apiKeyInput.trim();
@@ -358,6 +369,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
             {/* AI Settings */}
             <Section title={t('aiSettings')} icon="wand_stars">
                 <Block>
+                    <BirthMonthField value={birth} onChange={changeBirth} />
+                </Block>
+                <Divider />
+                {!aiAllowed ? (
+                    <Block>
+                        <p className="flex items-start gap-2 text-body-medium text-on-surface-variant" data-ai-adults-only>
+                            <Icon name="lock" size={20} className="shrink-0" /> {t('aiAdultsOnly')}
+                        </p>
+                    </Block>
+                ) : (<>
+                <Block>
                     <div className="flex items-center gap-4">
                         <Icon name="key" className="text-on-surface-variant" />
                         <div className="min-w-0 flex-1">
@@ -468,6 +490,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
                         </Block>
                     </>
                 )}
+                </>)}
             </Section>
 
             {/* Data */}

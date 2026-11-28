@@ -625,5 +625,12 @@
     "backupKeyPasswordHint": "Lascia vuoto per ripristinare senza la chiave",
     "backupWrongPassword": "Password errata",
     "showPassword": "Mostra",
-    "hidePassword": "Nascondi"
+    "hidePassword": "Nascondi",
+    "birthMonth": "Mese di nascita",
+    "birthYear": "Anno di nascita",
+    "birthMonthHint": "Le funzioni AI sono disponibili dai 18 anni. Mese e anno restano su questo dispositivo.",
+    "ageDialogTitle": "Una domanda veloce",
+    "ageDialogText": "Prima di continuare, indica mese e anno di nascita.",
+    "aiAdultsOnly": "Le funzioni AI sono disponibili solo per chi ha almeno 18 anni. Tutto il resto dell'app funziona normalmente.",
+    "aiError_age": "Le funzioni AI sono disponibili solo per chi ha almeno 18 anni."
 }

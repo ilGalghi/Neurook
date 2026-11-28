@@ -55,6 +55,7 @@ No account, no ads, no tracking.
 ### 🤖 AI tutor (optional)
 - Ask about the position or the game in your language; answers are **grounded on Stockfish data** (piece list, legal moves, evaluation and main line), and moves the AI mentions are checked with the engine.
 - Uses **your own free Google Gemini API key**. Without it, everything else works the same.
+- Available from age 18, as required by the Gemini API terms: the app asks for month and year of birth (kept on the device) and leaves the AI features off for younger players.
 
 ### 👤 Profile
 - Rating history, statistics by colour and by opening, losses by game phase, achievements.

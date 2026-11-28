@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 First public release: the source code is now public on GitHub under the AGPL-3.0, and this is the version submitted to Google Play.
 
 ### Added
+- **Age check, AI features 18+ only**: onboarding asks for month and year of birth (existing installs get a one-time dialog; both can be changed in Settings → AI). The Gemini API terms forbid its use by minors, so below 18 every AI feature is turned off: the tutor, the AI analysis buttons, the report coach chat and the profile analysis are replaced by a short note, and the Gemini service refuses any request. Everything else works at any age. The data stays on the device; the privacy policy is updated.
 - **Signed release build**: `npm run android:release` builds the signed Android App Bundle for Google Play (asks for the upload keystore password without echoing it).
 
 ### Changed

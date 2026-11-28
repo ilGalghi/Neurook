@@ -5,6 +5,7 @@ import { Chip, Icon, IconButton, Markdown, TextField } from '@/components/m3';
 import { ReportAiButton } from '@/components/AI/ReportAiButton';
 import { cn } from '@/lib/utils';
 import { localStore } from '@/lib/storage';
+import { useAiAllowed } from '@/lib/age';
 
 export interface ChatMessage {
     role: 'user' | 'ai';
@@ -33,6 +34,7 @@ export const ChatInterface = ({
     className,
 }: ChatInterfaceProps) => {
     const { t } = useTranslation();
+    const aiAllowed = useAiAllowed();
     const [input, setInput] = useState('');
     const [apiKey, setApiKey] = useState('');
     const [hasKey, setHasKey] = useState(false);
@@ -71,7 +73,7 @@ export const ChatInterface = ({
     };
 
     const handleSend = (text = input) => {
-        if (!text.trim() || !hasKey || loading) return;
+        if (!text.trim() || !hasKey || !aiAllowed || loading) return;
         onSendMessage(text);
         setInput('');
     };
@@ -83,6 +85,7 @@ export const ChatInterface = ({
         <div className={cn('flex h-full min-h-[420px] flex-col', className)}>
             <div ref={messagesContainerRef} className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
                 {messages.map((m, i) => {
+                    if (!aiAllowed && m.content === AI_GREETING) return null;
                     const isUser = m.role === 'user';
                     const content = m.content === AI_GREETING ? t('aiGreeting') : m.content;
                     return (
@@ -137,7 +140,7 @@ export const ChatInterface = ({
                         </div>
                     </div>
                 )}
-                {hasKey && onlyGreeting && !loading && (
+                {aiAllowed && hasKey && onlyGreeting && !loading && (
                     <div className="mt-2 flex flex-wrap gap-2 pl-10">
                         {suggestions.map(s => (
                             <Chip key={s} kind="suggestion" onClick={() => handleSend(s)}>{s}</Chip>
@@ -147,7 +150,11 @@ export const ChatInterface = ({
             </div>
 
             <div className="border-t border-outline-variant p-3">
-                {!hasKey ? (
+                {!aiAllowed ? (
+                    <p className="flex items-start gap-2 px-1 py-2 text-body-small text-on-surface-variant" data-ai-adults-only>
+                        <Icon name="lock" size={16} className="mt-0.5 shrink-0" /> {t('aiAdultsOnly')}
+                    </p>
+                ) : !hasKey ? (
                     <div className="flex flex-col gap-2">
                         <p className="flex items-center gap-2 px-1 text-body-small text-error">
                             <Icon name="key" size={16} /> {t('chatNeedsKey')}

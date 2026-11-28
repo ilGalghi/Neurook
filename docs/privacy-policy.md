@@ -1,6 +1,6 @@
 # Privacy Policy — Neurook
 
-_Last updated: 23 November 2026_
+_Last updated: 28 November 2026_
 
 🇮🇹 [Italiano](#italiano) · 🇬🇧 [English](#english)
 
@@ -18,6 +18,7 @@ _Last updated: 23 November 2026_
 ### 1. Dati salvati sul dispositivo
 Restano **solo sul tuo dispositivo** (memoria dell'app):
 - nome giocatore, avatar, statistiche, rating, cronologia, partite salvate e repertorio di aperture;
+- mese e anno di nascita, indicati da te: servono solo a decidere se attivare le funzioni AI (vedi sezione 6);
 - preferenze (tema, lingua, suoni, livelli);
 - la tua **chiave API Gemini** e i modelli scelti;
 - le analisi del profilo generate dall'AI.
@@ -49,8 +50,10 @@ Le risposte sono generate automaticamente e possono contenere errori.
 ### 5. Pubblicità, tracciamento, permessi
 Nessuna pubblicità, nessun sistema di analytics, crash reporting o tracciamento, nessun dato venduto o condiviso per scopi commerciali. Permessi Android: accesso a Internet (solo per le funzioni AI e i link esterni) e vibrazione (feedback aptico).
 
-### 6. Minori
-L'app non è rivolta ai minori di 13 anni e non raccoglie consapevolmente i loro dati. Per ottenere una chiave Gemini bisogna rispettare i limiti di età dei servizi Google (18 anni per la Gemini API).
+### 6. Minori ed età
+L'app è rivolta a utenti dai 13 anni in su. Al primo avvio chiede mese e anno di nascita, che restano sul dispositivo e non vengono inviati a nessuno.
+
+**Le funzioni AI sono riservate a chi ha almeno 18 anni**, come richiesto dai termini della Gemini API: se l'età indicata è inferiore, il tutor e le altre funzioni AI restano disattivati e l'app non invia nulla a Google. Tutto il resto dell'app (motore, analisi, teoria, statistiche) funziona a qualsiasi età e senza connessione.
 
 ### 7. Modifiche
 Eventuali modifiche a questa informativa saranno pubblicate a questo indirizzo con una nuova data di aggiornamento.
@@ -72,6 +75,7 @@ ilgalghi.developer@gmail.com · [github.com/ilGalghi/Neurook](https://github.com
 ### 1. Data stored on your device
 The following stays **on your device only** (app storage):
 - player name, avatar, statistics, rating, history, saved games and opening repertoire;
+- the month and year of birth you enter: used only to decide whether the AI features are enabled (see section 6);
 - preferences (theme, language, sounds, levels);
 - your **Gemini API key** and selected models;
 - AI-generated profile reports.
@@ -103,8 +107,10 @@ Answers are generated automatically and may contain mistakes.
 ### 5. Ads, tracking, permissions
 No ads, no analytics, crash reporting or tracking, no data sold or shared for commercial purposes. Android permissions: Internet access (AI features and external links only) and vibration (haptic feedback).
 
-### 6. Children
-The app is not directed at children under 13 and does not knowingly collect their data. Getting a Gemini key is subject to Google's age requirements (18 for the Gemini API).
+### 6. Children and age
+The app is intended for users aged 13 and over. On first launch it asks for your month and year of birth, which stay on the device and are not sent to anyone.
+
+**The AI features are available only to users aged 18 or over**, as required by the Gemini API terms: if the age entered is lower, the tutor and the other AI features stay off and the app sends nothing to Google. Everything else (engine, analysis, theory, statistics) works at any age and offline.
 
 ### 7. Changes
 Changes to this policy will be published at this address with a new "last updated" date.

@@ -1,6 +1,7 @@
 import type { GoogleGenAI } from '@google/genai';
 import { Chess, type Square } from 'chess.js';
 import { quickEvaluate } from '@/lib/engine/analysisEngine';
+import { isAiAllowed } from '@/lib/age';
 
 /* ──────────────────────────────── Models ──────────────────────────────── */
 
@@ -48,7 +49,7 @@ const mergeModels = (models: GeminiModelOption[]) => {
 
 /* ──────────────────────────────── Errors ──────────────────────────────── */
 
-export type AiErrorCode = 'no_key' | 'invalid_key' | 'quota' | 'overloaded' | 'model' | 'network' | 'blocked' | 'unknown';
+export type AiErrorCode = 'age' | 'no_key' | 'invalid_key' | 'quota' | 'overloaded' | 'model' | 'network' | 'blocked' | 'unknown';
 
 /** Language instruction for the model, with local chess terminology when asked. */
 const answerLanguage = (language: string, withTerms = false): string => {
@@ -332,10 +333,12 @@ export class GeminiService {
     }
 
     isReady() {
-        return !!this.apiKey;
+        return !!this.apiKey && isAiAllowed();
     }
 
     private getClient(): Promise<GoogleGenAI> {
+        // Gemini API terms: 18+ only (see lib/age). Checked on every call, whatever the UI shows.
+        if (!isAiAllowed()) throw new AiError('age');
         if (!this.apiKey) throw new AiError('no_key');
         if (!this.client) {
             this.client = createClient(this.apiKey).catch(e => {
@@ -349,6 +352,7 @@ export class GeminiService {
     /** Lists the models available to this key that can generate text. Cached locally. */
     async listModels(apiKey?: string): Promise<GeminiModelOption[]> {
         try {
+            if (!isAiAllowed()) throw new AiError('age');
             const ai = apiKey ? await createClient(apiKey) : await this.getClient();
             const pager = await ai.models.list({ config: { pageSize: 100 } });
             const found: GeminiModelOption[] = [];

@@ -34,6 +34,7 @@ export const DATA_KEYS = [
     'chess_haptics',
     'app_language',
     'review_prompt',
+    'birth_month',
     'GEMINI_DEFAULT_MODEL',
     'GEMINI_ANALYSIS_MODEL',
     'GEMINI_API_KEY',
