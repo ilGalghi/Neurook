@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "android:sync": "npm run build && npx cap sync android",
     "android:open": "node scripts/open-android.mjs",
+    "android:release": "node scripts/android-release.mjs",
     "licenses": "node scripts/generate-licenses.mjs"
   },
   "dependencies": {

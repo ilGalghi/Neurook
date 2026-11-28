@@ -34,6 +34,7 @@ npm run dev        # Vite dev server + Electron window
 | `npm run lint` | ESLint |
 | `npm run android:sync` | Build and copy the web app into the Android project |
 | `npm run android:open` | Open the Android project in Android Studio |
+| `npm run android:release` | Build the signed release AAB for the Play Store (asks for the upload keystore password) |
 
 **AI features (optional):** paste your [Gemini API key](https://aistudio.google.com/app/apikey) during onboarding or in **Settings → AI**. The key stays on the device.
 

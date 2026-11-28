@@ -53,8 +53,8 @@ In Android Studio, connect a phone (USB debugging) or start an emulator and pres
 ## Play Store checklist
 
 1. Update `versionCode` / `versionName` in `android/app/build.gradle` (in line with `package.json`).
-2. Create an upload keystore and set up signing (Android Studio → *Build → Generate Signed Bundle*).
-3. Build the release **AAB**.
+2. Upload keystore: `~/keystores/neurook-upload.jks`, alias `upload` (override the path with `NEUROOK_KEYSTORE`). It is the upload key only — Play App Signing holds the app signing key. Keep it outside the repo and back it up together with its password; if it is lost, request an upload key reset in the Play Console.
+3. `npm run android:release` (`scripts/android-release.mjs`): checks that `versionName` matches `package.json`, builds, syncs and runs `cap build android` with the signing options from `capacitor.config.ts`. It asks for the keystore password (hidden) or reads `NEUROOK_KEYSTORE_PASS`, and sets `JAVA_HOME` to `~/.jdks/jbr-21*` if unset. Output: `android/app/build/outputs/bundle/release/app-release-signed.aab`.
 4. The [privacy policy](privacy-policy.md) is published at `https://ilgalghi.github.io/neurook/privacy/` (static page in the `ilgalghi.github.io` repo): update it there whenever the policy changes.
 5. Listing texts, graphics, data safety, content rating and target audience: see [PLAY_STORE.md](PLAY_STORE.md).
 6. Test on a real device: Android 15 edge-to-edge, Back button, sounds after the app was in the background, rotation.
