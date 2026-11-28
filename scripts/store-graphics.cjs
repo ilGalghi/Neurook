@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Play Store graphics: localized phone screenshots (1080×1920) and the feature
- * graphic (1024×500) for it / en / es, written to store/<lang>/ (gitignored).
+ * graphic (1024×500) for it / en / es, written to store/<lang>/ (gitignored);
+ * non-English files get a language suffix (phone-1-it.png, feature-graphic-es.png).
  *
  * The app runs in headless Chromium at a phone viewport with demo data injected
  * in localStorage (profile, a game in progress, a finished game with its report).
@@ -382,16 +383,18 @@ const render = async (page, html, file) => {
 async function compose(browser, lang) {
     const dir = path.join(OUT, lang);
     fs.mkdirSync(dir, { recursive: true });
+    // Non-English files get a language suffix (phone-1-it.png), so uploads are not mixed up
+    const suffix = lang === 'en' ? '' : `-${lang}`;
     const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
     let n = 0;
     for (let i = 1; i <= 6; i++) {
         const raw = path.join(RAW, lang, `${i}.png`);
         if (!fs.existsSync(raw)) continue;
         const [title, subtitle] = TEXT[lang].shots[i - 1];
-        await render(page, phoneHtml(raw, title, subtitle), path.join(dir, `phone-${++n}.png`));
+        await render(page, phoneHtml(raw, title, subtitle), path.join(dir, `phone-${++n}${suffix}.png`));
     }
     await page.setViewportSize({ width: 1024, height: 500 });
-    await render(page, featureHtml(path.join(RAW, lang, '1.png'), path.join(RAW, lang, '6.png'), TEXT[lang].tagline), path.join(dir, 'feature-graphic.png'));
+    await render(page, featureHtml(path.join(RAW, lang, '1.png'), path.join(RAW, lang, '6.png'), TEXT[lang].tagline), path.join(dir, `feature-graphic${suffix}.png`));
     await page.close();
     console.log(`${lang}: ${n} screenshots + feature graphic → store/${lang}/`);
 }
