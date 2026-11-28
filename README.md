@@ -68,7 +68,7 @@ No accounts, no ads, no tracking. Games and stats stay on the device; AI request
 
 This project is licensed under the **GNU Affero General Public License v3.0** (see [`LICENSE`](LICENSE)): you can use, study, modify and share it, but any distributed version — and any modified version offered to users over a network, such as a hosted web app — must make its complete source code available under the same license.
 
-It includes Stockfish, licensed under GPLv3 (compatible with the AGPLv3: sections 13 of both licenses allow combining them). Opening data from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) is CC0.
+It includes Stockfish, licensed under GPLv3 (compatible with the AGPLv3: sections 13 of both licenses allow combining them). Opening data from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) is CC0. The sound effects are synthesized by `scripts/make-sounds.py` and released under CC0.
 
 ## 🙏 Acknowledgments
 

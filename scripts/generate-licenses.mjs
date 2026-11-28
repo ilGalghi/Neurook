@@ -75,6 +75,13 @@ const assets = [
         url: 'https://github.com/lichess-org/chess-openings',
         text: 'Opening names and lines from the lichess-org/chess-openings dataset, dedicated to the public domain under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).',
     },
+    {
+        name: 'Neurook sound effects (move, capture, notify)',
+        version: 'original',
+        license: 'CC0-1.0',
+        url: 'https://github.com/ilGalghi/Neurook/blob/main/scripts/make-sounds.py',
+        text: 'The sound effects in public/sounds/ are synthesized from scratch by scripts/make-sounds.py (no third-party samples) and dedicated to the public domain under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).',
+    },
 ];
 
 const packages = [...assets, ...[...found.values()].sort((a, b) => a.name.localeCompare(b.name))];
