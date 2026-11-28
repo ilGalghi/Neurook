@@ -45,6 +45,7 @@ In Android Studio, connect a phone (USB debugging) or start an emulator and pres
   - `getSystemColors()` reads the wallpaper color (Material You, Android 12+), used by the "System" palette.
   - `saveTextFile()` / `openTextFile()` use the system file picker (Storage Access Framework, no storage permission) for backup files.
   - On load it locks phones (`smallestScreenWidthDp < 600`) to portrait: the phone layout is designed for portrait; tablets and foldables keep rotating.
+  - It also asks for the display's highest refresh rate at the current resolution (`preferredDisplayModeId`, on load and on resume), as the Lichess app does: since Android 15, apps installed from Play as games run at 60 Hz by default unless they state a preference.
 - **Gradle from the terminal** needs JDK 21: `JAVA_HOME=~/.jdks/jbr-21* ./gradlew assembleDebug` (the JBR bundled with the Android Studio snap is Java 25, which Gradle 8.14 doesn't support).
 - **Network**: `android.permission.INTERNET` is only needed for the AI features (Gemini).
 - **PGN**: on Android the export copies to the clipboard (file downloads are awkward in the WebView).

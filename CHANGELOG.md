@@ -21,6 +21,7 @@ First public release: the source code is now public on GitHub under the AGPL-3.0
 - **README** rewritten with the store screenshots; personal notes are no longer in the repository.
 
 ### Fixed
+- **Smooth animations on 120 Hz screens**: since Android 15, apps installed from Google Play as games are limited to 60 Hz unless they ask for more. The app now requests the display's highest refresh rate, as the Lichess app does.
 - **Rating chart in Profile**: tapping it on Android drew a white focus border around the plot; it now behaves like the game report chart (tooltip and cursor only).
 
 ## [0.7.1] - 2026-11-23

@@ -6,8 +6,11 @@ import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
+import android.view.Display;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 
 import androidx.activity.result.ActivityResult;
 
@@ -31,7 +34,8 @@ import java.nio.charset.StandardCharsets;
  * - getSystemColors(): the Material You wallpaper accent (Android 12+);
  * - saveTextFile() / openTextFile(): backup files through the system file picker
  *   (Storage Access Framework: no storage permission needed);
- * - portrait lock on phones (the layout is designed for portrait there; tablets rotate).
+ * - portrait lock on phones (the layout is designed for portrait there; tablets rotate);
+ * - highest display refresh rate (see preferHighRefreshRate).
  */
 @CapacitorPlugin(name = "NeurookNative")
 public class NeurookNativePlugin extends Plugin {
@@ -46,6 +50,50 @@ public class NeurookNativePlugin extends Plugin {
         if (config.smallestScreenWidthDp < 600) {
             getActivity().setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         }
+        preferHighRefreshRate();
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        // The display may have changed meanwhile (foldables, external displays)
+        preferHighRefreshRate();
+    }
+
+    /**
+     * Asks for the display's highest refresh rate at the current resolution, as the Lichess
+     * app does. Since Android 15, apps installed as games run at 60 Hz by default unless they
+     * state a preference; the system can still lower it (battery saver, thermal throttling).
+     */
+    private void preferHighRefreshRate() {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            try {
+                Display display = Build.VERSION.SDK_INT >= 30
+                        ? activity.getDisplay()
+                        : activity.getWindowManager().getDefaultDisplay();
+                if (display == null) return;
+                Display.Mode active = display.getMode();
+                Display.Mode best = active;
+                for (Display.Mode mode : display.getSupportedModes()) {
+                    if (mode.getPhysicalWidth() == active.getPhysicalWidth()
+                            && mode.getPhysicalHeight() == active.getPhysicalHeight()
+                            && mode.getRefreshRate() > best.getRefreshRate()) {
+                        best = mode;
+                    }
+                }
+                Window window = activity.getWindow();
+                WindowManager.LayoutParams params = window.getAttributes();
+                if (params.preferredDisplayModeId != best.getModeId() || params.preferredRefreshRate != best.getRefreshRate()) {
+                    params.preferredDisplayModeId = best.getModeId();
+                    params.preferredRefreshRate = best.getRefreshRate();
+                    window.setAttributes(params);
+                }
+            } catch (RuntimeException e) {
+                // Never block the app over a refresh-rate preference
+            }
+        });
     }
 
     @PluginMethod
