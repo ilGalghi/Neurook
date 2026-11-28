@@ -55,6 +55,6 @@ In Android Studio, connect a phone (USB debugging) or start an emulator and pres
 1. Update `versionCode` / `versionName` in `android/app/build.gradle` (in line with `package.json`).
 2. Create an upload keystore and set up signing (Android Studio → *Build → Generate Signed Bundle*).
 3. Build the release **AAB**.
-4. Publish the [privacy policy](privacy-policy.md) at a public URL and add it to the listing.
+4. The [privacy policy](privacy-policy.md) is published at `https://ilgalghi.github.io/neurook/privacy/` (static page in the `ilgalghi.github.io` repo): update it there whenever the policy changes.
 5. Listing texts, graphics, data safety, content rating and target audience: see [PLAY_STORE.md](PLAY_STORE.md).
 6. Test on a real device: Android 15 edge-to-edge, Back button, sounds after the app was in the background, rotation.
