@@ -42,3 +42,8 @@ dist-electron
 # Agent skills installati localmente (npx skills)
 /.agents/
 /skills-lock.json
+
+# Personal notes, kept locally only
+/CLAUDE.md
+/docs/TODO.md
+/docs/PLAY_STORE.md

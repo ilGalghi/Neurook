@@ -44,7 +44,6 @@ npm run dev        # Vite dev server + Electron window
 |----------|---------|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack, project structure, engine, theory, AI, conventions |
 | [docs/ANDROID.md](docs/ANDROID.md) | Android build, Capacitor workflow, Play Store checklist |
-| [docs/TODO.md](docs/TODO.md) | Roadmap |
 | [docs/privacy-policy.md](docs/privacy-policy.md) | Privacy policy (IT/EN) |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 
