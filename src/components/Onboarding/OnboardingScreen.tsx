@@ -247,7 +247,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                             />
 
                             <a
-                                href="https://ilgalghi.github.io/app/caissachess/how-to-get-api-key"
+                                href="https://ilgalghi.github.io/app/neurook/how-to-get-api-key"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="state-layer -ml-3 inline-flex h-10 w-fit items-center gap-2 rounded-full px-3 text-label-large text-primary"

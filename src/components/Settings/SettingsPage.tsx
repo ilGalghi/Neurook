@@ -412,7 +412,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ showBestMove, setSho
 
                     <p className="text-body-small text-on-surface-variant">{t('apiKeyDesc')}</p>
                     <a
-                        href="https://ilgalghi.github.io/app/caissachess/how-to-get-api-key"
+                        href="https://ilgalghi.github.io/app/neurook/how-to-get-api-key"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="state-layer -ml-3 inline-flex h-10 w-fit items-center gap-2 rounded-full px-3 text-label-large text-primary"
