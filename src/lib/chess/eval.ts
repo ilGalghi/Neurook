@@ -1,4 +1,5 @@
 import type { EngineEvaluation } from '@/hooks/useStockfish';
+import type { TFunction } from 'i18next';
 
 export const cpToWinPercent = (cp: number) => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
 
@@ -48,7 +49,7 @@ export const difficultyToElo = (difficulty: number) => Math.floor(800 + (difficu
 export const DIFFICULTY_OPTIONS = [0, 5, 10, 15, 20, 24] as const;
 
 /** Human label for a difficulty value (matches the selector options). */
-export const difficultyLabel = (difficulty: number, t: (k: string, o?: Record<string, unknown>) => string) => {
+export const difficultyLabel = (difficulty: number, t: TFunction) => {
     if (difficulty === 24) return t('maxStrength');
     return t('levelElo', { level: difficulty === 0 ? 1 : difficulty, elo: difficultyToElo(difficulty) });
 };

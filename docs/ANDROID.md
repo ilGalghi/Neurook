@@ -4,7 +4,7 @@ Neurook is a React web app packaged for Android with [Capacitor](https://capacit
 
 ## Requirements
 
-- Node.js 20+
+- Node.js 22+
 - Android Studio (Android SDK, Platform Tools) and JDK 17+
 
 ## First setup

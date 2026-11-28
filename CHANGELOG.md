@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The API key in a backup is encrypted with a password**: turning on "Include the Gemini API key" asks for a password (at least 6 characters, typed twice). The key is encrypted with AES-128-GCM and a key derived from the password with PBKDF2-SHA256 (300,000 iterations); games, profile and settings stay readable. On import, a wrong password is rejected without touching any data, and leaving it empty restores everything except the key.
 - **New sound effects**: move, capture and notification sounds are now original, synthesized from scratch by `scripts/make-sounds.py` (a wooden knock, a double knock and a two-note chime) and released under CC0, listed in Open source licenses. The previous files came from Lichess's non-free standard set and could not be redistributed.
 - The "How to get an API key" link in onboarding and Settings points to the guide's new address, `ilgalghi.github.io/app/neurook/how-to-get-api-key` (the old one redirects there).
+- **Dependencies updated**: i18next 27 and react-i18next 18 (fixes a moderate i18next advisory, GHSA-6jcc-5g8w-32mx), Capacitor 8.6.3, React 19.3, Tailwind CSS 4.3 and other minor versions; Tailwind now runs as a Vite plugin instead of PostCSS. Node.js 22 or later is required to build.
 
 ### Fixed
 - **Rating chart in Profile**: tapping it on Android drew a white focus border around the plot; it now behaves like the game report chart (tooltip and cursor only).

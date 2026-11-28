@@ -33,7 +33,7 @@ interface HomePageProps {
 }
 
 /** "in 3 days" style label for the next repertoire review. */
-const formatDueIn = (due: number, t: (k: string, o?: Record<string, unknown>) => string) => {
+const formatDueIn = (due: number, t: TFunction) => {
     const hours = Math.max(0, (due - Date.now()) / 3_600_000);
     if (hours < 1) return t('inMinutes', { count: Math.max(1, Math.round(hours * 60)) });
     return hours < 24 ? t('inHours', { count: Math.max(1, Math.round(hours)) }) : t('inDays', { count: Math.round(hours / 24) });

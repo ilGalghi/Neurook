@@ -69,7 +69,7 @@ No account, no ads, no tracking.
 
 ## 🚀 Getting started
 
-Requirements: [Node.js](https://nodejs.org/) 20+.
+Requirements: [Node.js](https://nodejs.org/) 22+.
 
 ```bash
 git clone https://github.com/ilGalghi/Neurook.git

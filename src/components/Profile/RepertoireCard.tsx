@@ -7,8 +7,9 @@ import { RepertoireTrainer } from '@/components/Repertoire/RepertoireTrainer';
 import { localOpeningName } from '@/lib/chess/openingNames';
 import { MAX_BOX, dueEntries, isDue, type RepertoireEntry } from '@/lib/chess/repertoire';
 import { cn } from '@/lib/utils';
+import type { TFunction } from 'i18next';
 
-const formatDue = (e: RepertoireEntry, t: (k: string, o?: Record<string, unknown>) => string) => {
+const formatDue = (e: RepertoireEntry, t: TFunction) => {
     if (isDue(e)) return t('repertoireDueNow');
     const hours = (e.due - Date.now()) / 3_600_000;
     if (hours < 1) return t('inMinutes', { count: Math.max(1, Math.round(hours * 60)) });
