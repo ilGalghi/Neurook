@@ -5,19 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-11-28
+
+First public release: the source code is now public on GitHub under the AGPL-3.0, and this is the version submitted to Google Play.
+
+### Added
+- **Signed release build**: `npm run android:release` builds the signed Android App Bundle for Google Play (asks for the upload keystore password without echoing it).
+
+### Changed
+- **New sound effects**: move, capture and notification sounds are now original, synthesized from scratch by `scripts/make-sounds.py` (a wooden knock, a double knock and a two-note chime) and released under CC0, listed in Open source licenses. The previous files came from Lichess's non-free standard set and could not be redistributed.
+- **Faster backup password**: the key that encrypts the API key in a backup is derived with 300,000 PBKDF2 iterations instead of 600,000, so exporting and importing are quicker on slower phones. The count is stored in each file, so backups made with 0.7.1 still decrypt.
+- The "How to get an API key" link in onboarding and Settings points to the guide's new address, `ilgalghi.github.io/app/neurook/how-to-get-api-key` (the old one redirects there).
+- **Dependencies updated**: i18next 27 and react-i18next 18 (fixes a moderate i18next advisory, GHSA-6jcc-5g8w-32mx), Capacitor 8.6.3, React 19.3, Tailwind CSS 4.3 and other minor versions; Tailwind now runs as a Vite plugin instead of PostCSS. Node.js 22 or later is required to build.
+- **README** rewritten with the store screenshots; personal notes are no longer in the repository.
+
+### Fixed
+- **Rating chart in Profile**: tapping it on Android drew a white focus border around the plot; it now behaves like the game report chart (tooltip and cursor only).
+
 ## [0.7.1] - 2026-11-23
 
 ### Added
 - **Restore a backup from the first screen**: a "Have a backup? Restore it" button under the name field, for users who reinstalled the app or changed phone. Restoring goes straight to Home with the profile and games, skipping the rest of onboarding.
 
 ### Changed
-- **The API key in a backup is encrypted with a password**: turning on "Include the Gemini API key" asks for a password (at least 6 characters, typed twice). The key is encrypted with AES-128-GCM and a key derived from the password with PBKDF2-SHA256 (300,000 iterations); games, profile and settings stay readable. On import, a wrong password is rejected without touching any data, and leaving it empty restores everything except the key.
-- **New sound effects**: move, capture and notification sounds are now original, synthesized from scratch by `scripts/make-sounds.py` (a wooden knock, a double knock and a two-note chime) and released under CC0, listed in Open source licenses. The previous files came from Lichess's non-free standard set and could not be redistributed.
-- The "How to get an API key" link in onboarding and Settings points to the guide's new address, `ilgalghi.github.io/app/neurook/how-to-get-api-key` (the old one redirects there).
-- **Dependencies updated**: i18next 27 and react-i18next 18 (fixes a moderate i18next advisory, GHSA-6jcc-5g8w-32mx), Capacitor 8.6.3, React 19.3, Tailwind CSS 4.3 and other minor versions; Tailwind now runs as a Vite plugin instead of PostCSS. Node.js 22 or later is required to build.
+- **The API key in a backup is encrypted with a password**: turning on "Include the Gemini API key" asks for a password (at least 6 characters, typed twice). The key is encrypted with AES-128-GCM and a key derived from the password with PBKDF2-SHA256 (600,000 iterations); games, profile and settings stay readable. On import, a wrong password is rejected without touching any data, and leaving it empty restores everything except the key.
 
 ### Fixed
-- **Rating chart in Profile**: tapping it on Android drew a white focus border around the plot; it now behaves like the game report chart (tooltip and cursor only).
 - The Show/Hide labels of the API key fields were always in English.
 
 ## [0.7.0] - 2026-11-23
